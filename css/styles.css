@@ -1663,8 +1663,8 @@ html[data-tema="escuro"] .frase-dia .autor { color: #B8BECC; }
 .stats-materiais ul, .novidades-versao ul { padding: 0; margin: .75rem 0 0; list-style: none; }
 .stats-materiais li { display: grid; gap: .15rem; overflow-wrap: anywhere; }
 .stats-materiais li + li, .novidades-versao li + li { border-top: 1px solid var(--linha); margin-top: .75rem; padding-top: .75rem; }
-.novidades-tela { width: min(100%, 46rem); }
-.novidades-publica { margin-inline: auto; padding: 1.25rem; }
+.novidades-tela { width: min(100%, 46rem); margin-inline: auto; }
+.novidades-publica { padding: 1.25rem; }
 .novidades-tela > .sub { margin-bottom: 1.2rem; }
 .novidades-versao { margin-bottom: 1rem; }
 .novidades-versao h2 { margin: .25rem 0 0; }
