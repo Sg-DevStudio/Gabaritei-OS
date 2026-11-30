@@ -6,11 +6,13 @@ import org.json.JSONArray
 data class HomeArrangement(val order:List<String>,val hidden:Set<String>){val visible get()=order.filter{it !in hidden}}
 object HomeLayouts {
     val labels=linkedMapOf("quote" to "Frase do dia","study" to "Planejamento do dia","metrics" to "Desempenho e progresso","achievements" to "Conquistas","constancy" to "Constância","goals" to "Metas semanais","reviews" to "Revisões pendentes")
-    val defaults get()=HomeArrangement(labels.keys.toList(),emptySet())
+    val defaults = HomeArrangement(listOf("quote","achievements","study","goals","metrics","constancy","reviews"),emptySet())
     private fun strings(a:JSONArray?)=(0 until(a?.length()?:0)).mapNotNull{a?.opt(it) as? String}.filter{it.length in 1..40}.distinct().take(32)
     fun read(raw:String):HomeArrangement{
         val o=runCatching{JSONObject(raw).obj("config").optJSONObject("inicioLayout")}.getOrNull()
-        return HomeArrangement((strings(o?.optJSONArray("ordem")).filter{it in labels}+labels.keys).distinct(),strings(o?.optJSONArray("ocultos")).filter{it in labels}.toSet())
+        val saved = strings(o?.optJSONArray("ordem")).filter{it in labels}
+        val order = if(saved.isEmpty()) defaults.order else (saved + labels.keys).distinct()
+        return HomeArrangement(order,strings(o?.optJSONArray("ocultos")).filter{it in labels}.toSet())
     }
     fun content(o:JSONObject?):String=JSONArray().put(JSONArray(strings(o?.optJSONArray("ordem")))).put(JSONArray(strings(o?.optJSONArray("ocultos")).sorted())).toString()
     fun payload(raw:String,value:HomeArrangement):JSONObject{

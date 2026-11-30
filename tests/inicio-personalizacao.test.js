@@ -7,6 +7,13 @@ const D = loadDomain(), S = loadStore();
 vm.runInThisContext(fs.readFileSync('js/inicio-layout.js','utf8'));
 const L = window.InicioLayout;
 
+test('o arranjo publicado começa pela frase e mantém todos os cartões visíveis', () => {
+  assert.deepEqual(L.ler(), {
+    ordem: ['quote', 'achievements', 'study', 'exam', 'goals', 'performance', 'syllabus', 'week', 'subjects', 'reviews'],
+    ocultos: []
+  });
+});
+
 test('personalização do site aceita metadados parciais e migra os grupos antigos', () => {
   assert.equal(L.ler({ordem: 'inválido', ocultos: null}).ordem.length, 10);
   const old = L.ler({ordem: ['resumos', 'conquistas'], ocultos: ['apoio']});

@@ -78,6 +78,7 @@ import org.json.JSONObject
                 if("accuracy" in displayed)AccuracyCard(total)
                 if("questions" in displayed&&"accuracy" !in displayed)MetricTile("Questões resolvidas",StatisticsModel.number(total.questions.toDouble()),Modifier.fillMaxWidth())
                 if("time" in displayed)MetricTile("Tempo estudado",StudyMetrics.time(total.minutes),Modifier.fillMaxWidth())
+                StudyMaterialStatistics(data)
                 if("progress" in displayed){val topics=plan.disciplines.filter{discipline.isEmpty()||it.id==discipline}.flatMap{it.topics}.filter{topic.isEmpty()||it.id==topic};val done=topics.count{it.id in completed}
                     Block{Text("Progresso no edital",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold);Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)){Text(StatisticsModel.percent(if(topics.isEmpty())null else done*100.0/topics.size),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold);Text("$done de ${topics.size} tópicos",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)};LinearProgressIndicator(progress={if(topics.isEmpty())0f else done.toFloat()/topics.size},modifier=Modifier.fillMaxWidth());Text("Acumulado; não depende do período.",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
                 }

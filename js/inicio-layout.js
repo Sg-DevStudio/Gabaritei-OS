@@ -8,12 +8,14 @@
     week: 'Sua semana', subjects: 'Disciplinas do plano', reviews: 'Revisões'
   };
   const ids = Object.keys(labels);
+  const ordemPadrao = ['quote', ...ids.filter(id => id !== 'quote')];
   const antigos = { conquistas: ['achievements'], estudos: ['study', 'exam', 'goals'], resumos: ['performance', 'syllabus', 'quote'], apoio: ['week', 'subjects', 'reviews'] };
   function strings(value) { return Array.isArray(value) ? [...new Set(value.filter(v => typeof v === 'string' && v.length < 80))].slice(0, 40) : []; }
   function expandir(value) { return strings(value).flatMap(id => antigos[id] || [id]); }
   function ler(value) {
     value = value || {};
-    return { ordem: [...new Set(expandir(value.ordem).filter(id => ids.includes(id)).concat(ids))], ocultos: expandir(value.ocultos).filter(id => ids.includes(id)) };
+    const ordem = expandir(value.ordem).filter(id => ids.includes(id));
+    return { ordem: ordem.length ? [...new Set(ordem.concat(ids))] : [...ordemPadrao], ocultos: expandir(value.ocultos).filter(id => ids.includes(id)) };
   }
   function preparar(previous, draft) {
     previous = previous && typeof previous === 'object' ? previous : {};

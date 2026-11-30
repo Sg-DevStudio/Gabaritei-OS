@@ -113,6 +113,7 @@ private fun duration(seconds:Long):String = "%02d:%02d:%02d".format(seconds/3600
 @Composable fun PilotApp(vm:PilotViewModel=viewModel(),theme:String="system",onTheme:(String)->Unit={},fullscreen:Boolean=true,onFullscreen:(Boolean)->Unit={},onOpen:(String)->Unit,openTimerSession:String?=null,onTimerRequestHandled:()->Unit={}) {
     val updates:AppUpdates=viewModel()
     var updateDialog by rememberSaveable{mutableStateOf(false)}
+    var newsDialog by rememberSaveable{mutableStateOf(false)}
     val practiceBusy by vm.practice.busy.collectAsStateWithLifecycle()
     val practiceUnsaved by vm.practice.pendingBankSave.collectAsStateWithLifecycle()
     val plans by vm.plans.collectAsStateWithLifecycle()
@@ -239,6 +240,13 @@ private fun duration(seconds:Long):String = "%02d:%02d:%02d".format(seconds/3600
             else if(tab==9)NativeEssaysScreen(vm.practice,Modifier.padding(padding))
             else if(tab==2&&(notebookSection!=0||plans.isEmpty()))NativeQuestionScreen(vm.practice,if(notebookSection==0)1 else notebookSection,{notebookSection=it},Modifier.padding(padding))
             else if(tab==8&&outline!=null)EditalScreen(outline,progress,pageScroll,Modifier.padding(padding),onTopic={editalTopic=it},onManage={organizeDisciplines=true;tab=5})
+            else if(tab==3&&plan==null){
+                val free=remember(sessions,raw){StudyMetrics.freeActivities(sessions,raw)}
+                LazyColumn(Modifier.padding(padding).fillMaxSize(),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                    item{Text("Estudos livres",style=MaterialTheme.typography.titleMedium)}
+                    item{StudyMaterialStatistics(free)}
+                }
+            }
             else if(plans.isEmpty())Column(Modifier.padding(padding).padding(20.dp).fillMaxSize(),verticalArrangement=Arrangement.spacedBy(16.dp)){
                 Text("Seus cadernos não dependem de um plano",style=MaterialTheme.typography.titleLarge)
                 Text("Crie questões com seu material ou organize seus cadernos pessoais.")
@@ -393,7 +401,7 @@ private fun duration(seconds:Long):String = "%02d:%02d:%02d".format(seconds/3600
         Text(if(account==null)"Foto salva neste aparelho." else "Foto compartilhada com o site nesta conta.",style=MaterialTheme.typography.bodySmall)
         photoError?.let{Text(it,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)}
         Button(onClick={accountDialog=false;achievementFromSettings=true;achievementDialog=true},modifier=Modifier.fillMaxWidth()){Icon(Icons.Outlined.Star,null,Modifier.size(18.dp));Spacer(Modifier.width(8.dp));Text("Conquistas · ${achievements.count{it.earned}}/${achievements.size}")}
-        AppUpdateProfile(updates){updateDialog=true;updates.check(true)}
+        AppUpdateProfile(updates,onNews={newsDialog=true}){updateDialog=true;if(!updates.state.value.ready)updates.check(true)}
     },appearance={
         Text("Aparência",style=MaterialTheme.typography.titleSmall,fontWeight=FontWeight.SemiBold)
         Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){listOf("system" to "Auto","light" to "Claro","dark" to "Escuro").forEach{(key,label)->FilterChip(selected=theme==key,onClick={onTheme(key)},label={Text(label,fontSize=11.sp,lineHeight=15.sp)})}}
@@ -432,7 +440,8 @@ private fun duration(seconds:Long):String = "%02d:%02d:%02d".format(seconds/3600
             TextButton(onClick={vm.signOut();accountDialog=false}){Text("Sair desta conta")}
         }
     })
-    AppUpdateHost(updates,updateDialog,allowPrompt=ready&&!studyIntro&&tab==0&&!accountDialog&&!moreMenu&&!achievementDialog&&timer?.startedElapsed==null&&!practiceBusy&&record==null&&!freeStudy&&creatingPlan==null&&!timerScreen,installationBlock=when{timer?.startedElapsed!=null->"Pause o cronômetro antes de instalar a atualização.";practiceBusy->"Aguarde a operação de estudo terminar antes de instalar.";practiceUnsaved->"Salve o progresso do caderno antes de instalar.";else->null}){updateDialog=false}
+    AppUpdateHost(updates,updateDialog,allowPrompt=account!=null&&ready&&!studyIntro&&tab==0&&!accountDialog&&!newsDialog&&!moreMenu&&!achievementDialog&&timer?.startedElapsed==null&&!practiceBusy&&record==null&&!freeStudy&&creatingPlan==null&&!timerScreen,installationBlock=when{timer?.startedElapsed!=null->"Pause o cronômetro antes de instalar a atualização.";practiceBusy->"Aguarde a operação de estudo terminar antes de instalar.";practiceUnsaved->"Salve o progresso do caderno antes de instalar.";record!=null||freeStudy||creatingPlan!=null->"Salve o registro antes de instalar.";else->null}){updateDialog=false}
+    if(newsDialog)ReleaseNewsDialog(updates){newsDialog=false}
     if(reminderSettings)ReminderSettingsDialog{reminderSettings=false}
     if(achievementDialog)AchievementsDialog(achievements){achievementDialog=false;accountDialog=achievementFromSettings}
     creatingPlan?.let{p->CreatePlanDialog(p,onClose={creatingPlan=null},onCreate={routine,done->vm.createPlan(p,routine){message->if(message==null){creatingPlan=null;tab=0;focusMinutes=routine.blockMinutes}else done(message)}})}
@@ -481,6 +490,7 @@ private fun duration(seconds:Long):String = "%02d:%02d:%02d".format(seconds/3600
     var validationMessage by remember{mutableStateOf<String?>(null)}
     var category by rememberSaveable{mutableStateOf(initialCategory)}
     var studyDate by rememberSaveable{mutableStateOf(LocalDate.now().toString())}
+    var materialDraft by rememberSaveable(stateSaver=MaterialDraft.saver){mutableStateOf(MaterialDraft())}
     AlertDialog(onDismissRequest={if(!saving)onClose()},title={Text("Registrar estudo")},text={
         Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             Text(topic.name)
@@ -490,6 +500,7 @@ private fun duration(seconds:Long):String = "%02d:%02d:%02d".format(seconds/3600
             else Text("Tempo estudado: ${duration(timer.seconds)}")
             OutlinedTextField(questions,{questions=it},label={Text("Questões resolvidas")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),singleLine=true)
             OutlinedTextField(correct,{correct=it},label={Text("Acertos")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),singleLine=true)
+            StudyMaterialFields(materialDraft){materialDraft=it}
             Row(verticalAlignment=Alignment.CenterVertically){Checkbox(completed,{completed=it});Text("Concluir tópico no edital")}
             validationMessage?.let{Text(it,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)}
         }
@@ -500,7 +511,8 @@ private fun duration(seconds:Long):String = "%02d:%02d:%02d".format(seconds/3600
         val validation=StudyRules.error(input)
         if(validation!=null){validationMessage=validation;return@TextButton}
         val day=runCatching{LocalDate.parse(studyDate)}.getOrNull();if(day==null||day.isAfter(LocalDate.now())){validationMessage="Confira a data do estudo.";return@TextButton}
-        validationMessage=null;saving=true;vm.save(plan,topic,input,completed,timer,id,category,day,blockReference=blockReference,failed={saving=false;validationMessage="Não foi possível salvar. Tente novamente."}){onClose()}
+        val material=try{materialDraft.parse()}catch(e:IllegalArgumentException){validationMessage=e.message;return@TextButton}
+        validationMessage=null;saving=true;vm.save(plan,topic,input,completed,timer,id,category,day,blockReference=blockReference,material=material,failed={saving=false;validationMessage="Não foi possível salvar. Tente novamente."}){onClose()}
     }){Text(if(saving)"Salvando…" else "Salvar registro")}},dismissButton={TextButton(enabled=!saving,onClick=onClose){Text("Cancelar")}})
 }
 internal fun searchKey(value:String)=java.text.Normalizer.normalize(value,java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}"),"").lowercase(Locale.ROOT)

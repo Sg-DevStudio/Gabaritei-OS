@@ -62,10 +62,11 @@ internal object UpdateNetwork {
         }
         error("Redirecionamentos demais ao consultar a atualização.")
     }
-    suspend fun manifest(address:String):AndroidRelease{
+    suspend fun text(address:String):String{
         val c=connection(address)
-        return try{withContext(Dispatchers.IO){val bytes=c.inputStream.use{input->java.io.ByteArrayOutputStream().use{out->val buffer=ByteArray(4096);var total=0;while(true){val n=input.read(buffer);if(n<0)break;total+=n;require(total<=32768);out.write(buffer,0,n)};out.toByteArray()}};UpdatePolicy.parse(String(bytes,Charsets.UTF_8))}}finally{c.disconnect()}
+        return try{withContext(Dispatchers.IO){val bytes=c.inputStream.use{input->java.io.ByteArrayOutputStream().use{out->val buffer=ByteArray(4096);var total=0;while(true){val n=input.read(buffer);if(n<0)break;total+=n;require(total<=32768);out.write(buffer,0,n)};out.toByteArray()}};String(bytes,Charsets.UTF_8)}}finally{c.disconnect()}
     }
+    suspend fun manifest(address:String)=UpdatePolicy.parse(text(address))
 }
 
 internal data class UpdateState(val release:AndroidRelease?=null,val checking:Boolean=false,val downloading:Boolean=false,val progress:Float=0f,val ready:Boolean=false,val message:String="",val snoozed:Boolean=false)
@@ -77,8 +78,13 @@ internal class AppUpdates(app:Application):AndroidViewModel(app){
     private val installedInfo=getInfo(app.packageName,0)
     val installedCode=versionCode(installedInfo)
     val installedName=installedInfo.versionName.orEmpty()
+    fun installedNewsSeen()=prefs.getLong("displayed_installed_news",0)>=installedCode
+    fun markInstalledNewsSeen(){prefs.edit().putLong("displayed_installed_news",installedCode).apply()}
     val state=MutableStateFlow(UpdateState())
     private var checkJob:Job?=null;private var downloadJob:Job?=null
+    val news=MutableStateFlow<List<ReleaseNews>>(emptyList())
+    private var newsJob:Job?=null
+    private var lastNewsCheck=0L
     init{runCatching{UpdatePolicy.parse(prefs.getString("release","").orEmpty())}.getOrNull()?.takeIf{UpdatePolicy.newer(it,installedCode,Build.VERSION.SDK_INT)}?.let{r->state.value=UpdateState(release=r,ready=apk(r).let{it.isFile&&it.length()==r.bytes},snoozed=snoozed(r))}}
     private fun apk(r:AndroidRelease)=File(folder,"Gabaritei-${r.code}.apk")
     private fun snoozed(r:AndroidRelease)=prefs.getLong("dismissed_code",0)==r.code&&System.currentTimeMillis()-prefs.getLong("dismissed_at",0)<24*60*60*1000L
@@ -86,8 +92,11 @@ internal class AppUpdates(app:Application):AndroidViewModel(app){
     fun check(force:Boolean=false){
         if(context.packageName!=UpdatePolicy.PACKAGE){state.update{it.copy(message="Atualizações são distribuídas para o aplicativo principal.")};return}
         if(checkJob?.isActive==true||downloadJob?.isActive==true||state.value.downloading)return
-        val now=System.currentTimeMillis();if(!force&&now-prefs.getLong("attempt",0) in 0 until 15*60*1000L)return
-        if(!force&&now-prefs.getLong("checked",0) in 0 until 6*60*60*1000L)return
+        val now=System.currentTimeMillis()
+        if(!force&&(now-prefs.getLong("attempt",0) in 0 until 15*60*1000L||now-prefs.getLong("checked",0) in 0 until 6*60*60*1000L)){
+            startAutomaticDownload()
+            return
+        }
         prefs.edit().putLong("attempt",now).apply();state.update{it.copy(checking=true,message="")}
         checkJob=viewModelScope.launch{
             try{
@@ -97,15 +106,56 @@ internal class AppUpdates(app:Application):AndroidViewModel(app){
                 if(!latestConfirmed)state.value.release?.let{releases+=it}
                 val newest=releases.maxBy{it.code};val available=newest.takeIf{UpdatePolicy.newer(it,installedCode,Build.VERSION.SDK_INT)}
                 if(latestConfirmed)prefs.edit().putLong("checked",System.currentTimeMillis()).apply()
-                if(available!=null){prefs.edit().putString("release",available.json()).apply();state.value=UpdateState(release=available,ready=apk(available).let{it.isFile&&it.length()==available.bytes},snoozed=snoozed(available))}
+                if(available!=null){
+                    prefs.edit().putString("release",available.json()).apply()
+                    state.value=UpdateState(release=available,ready=apk(available).let{it.isFile&&it.length()==available.bytes},snoozed=snoozed(available))
+                    loadNews(available.name)
+                }
                 else{prefs.edit().remove("release").apply();state.value=UpdateState(message=if(newest.code>installedCode)"A próxima versão exige um Android mais recente. Sua versão atual continua disponível."else if(latestConfirmed)"Você está com a versão mais recente."else"Não foi possível confirmar a versão mais recente. Tente verificar novamente mais tarde.");cleanOld(null)}
             }catch(e:CancellationException){throw e}catch(e:Exception){state.update{it.copy(checking=false,message=e.message?:"Não foi possível verificar agora.")}}
+            startAutomaticDownload()
+        }
+    }
+    private fun startAutomaticDownload(){
+        val current=state.value
+        val release=current.release?:return
+        if(current.ready||current.downloading||current.checking||prefs.getLong("cancelled_code",0)==release.code)return
+        val now=System.currentTimeMillis()
+        if(prefs.getLong("download_attempt_code",0)==release.code&&now-prefs.getLong("download_attempt",0) in 0 until 15*60*1000L)return
+        prefs.edit().putLong("download_attempt_code",release.code).putLong("download_attempt",now).apply()
+        download()
+    }
+
+    fun loadNews(expectedVersion:String?=null){
+        val now=System.currentTimeMillis()
+        if(newsJob?.isActive==true||(now-lastNewsCheck in 0 until 15*60*1000L&&
+            (expectedVersion==null||news.value.any{it.version==expectedVersion})))return
+        newsJob=viewModelScope.launch{
+            val offline=withContext(Dispatchers.IO){
+                val bundled=runCatching{context.assets.open("novidades.json").bufferedReader().use{ReleaseNews.parse(it.readText())}}.getOrDefault(emptyList())
+                val cached=runCatching{ReleaseNews.parse(prefs.getString("release_news","").orEmpty())}.getOrDefault(emptyList())
+                ReleaseNews.merge(cached,bundled)
+            }
+            news.value=offline
+            for(source in ReleaseNews.sources){
+                try{
+                    val raw=UpdateNetwork.text(source)
+                    val available=ReleaseNews.parse(raw)
+                    if(available.isEmpty())continue
+                    news.value=ReleaseNews.merge(available,news.value)
+                    if(expectedVersion!=null&&news.value.none{it.version==expectedVersion})continue
+                    prefs.edit().putString("release_news",raw).apply()
+                    lastNewsCheck=now
+                    break
+                }catch(e:CancellationException){throw e}catch(_:Exception){}
+            }
         }
     }
     private fun cleanOld(keep:File?){folder.listFiles()?.filter{it.parentFile?.canonicalFile==folder.canonicalFile&&it.name.startsWith("Gabaritei-")&&it!=keep}?.forEach{it.delete()}}
     fun download(){
         if(context.packageName!=UpdatePolicy.PACKAGE)return
-        val release=state.value.release?:return;if(downloadJob?.isActive==true||state.value.downloading||state.value.checking)return
+        val release=state.value.release?:return;if(downloadJob?.isActive==true||state.value.downloading||state.value.checking||state.value.ready)return
+        if(prefs.getLong("cancelled_code",0)==release.code)prefs.edit().remove("cancelled_code").apply()
         state.update{it.copy(downloading=true,progress=0f,message="",ready=false)}
         downloadJob=viewModelScope.launch{
             val staging=File(folder,"Gabaritei-${release.code}.download.apk")
@@ -114,7 +164,10 @@ internal class AppUpdates(app:Application):AndroidViewModel(app){
             }catch(e:CancellationException){state.update{it.copy(downloading=false,message="Download cancelado.")};throw e}catch(e:Exception){state.update{it.copy(downloading=false,ready=false,message=e.message?:"Não foi possível baixar. Tente novamente.")}}finally{withContext(NonCancellable+Dispatchers.IO){staging.delete()}}
         }
     }
-    fun cancelDownload(){downloadJob?.cancel()}
+    fun cancelDownload(){
+        state.value.release?.let{prefs.edit().putLong("cancelled_code",it.code).apply()}
+        downloadJob?.cancel()
+    }
     fun canInstall()=context.packageManager.canRequestPackageInstalls()
     @Suppress("DEPRECATION") private suspend fun verifyApk(r:AndroidRelease,file:File)=withContext(Dispatchers.IO){
         val flags=if(Build.VERSION.SDK_INT>=28)PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES

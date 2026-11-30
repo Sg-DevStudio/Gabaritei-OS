@@ -148,7 +148,10 @@ class PilotViewModel(application: Application) : AndroidViewModel(application) {
                 if(exists)continue
                 val date=Instant.ofEpochMilli(s.endedAt).atZone(ZoneId.systemDefault()).toLocalDate().toString()
                 val row=JSONObject().put("id",s.id).put("planoId",p.id).put("topicoId",s.topicId).put("data",date).put("registradoEm",Instant.ofEpochMilli(s.endedAt).toString()).put("tipo",if(s.questions>0)"questoes" else "teoria").put("duracaoMin",s.seconds/60.0).put("qFeitas",s.questions).put("qCertas",s.correct).put("obs","").put("origemRegistroRapido","android")
-                guestRaw.array("sessoes").objects().find{it.optString("id")==s.id}?.let{row.put("tipo",it.optString("tipo",row.optString("tipo")))}
+                guestRaw.array("sessoes").objects().find{it.optString("id")==s.id}?.let{
+                    row.put("tipo",it.optString("tipo",row.optString("tipo")))
+                    StudyMaterial.read(it)?.let { material -> row.put("materialEstudo", material.json()) }
+                }
                 d.mutate(mutation(d,"session",JSONObject().put("planId",p.id).put("topicId",s.topicId).put("session",row).put("completed",done.any{it.planId==s.planId&&it.topicId==s.topicId&&it.completed})))
             }
             error.value="Estudos locais preparados para sincronizar. A cópia no aparelho foi mantida."
@@ -214,14 +217,16 @@ class PilotViewModel(application: Application) : AndroidViewModel(application) {
     fun resume(t:Timer)=viewModelScope.launch{dao().changeTimer(t.sessionId,SystemClock.elapsedRealtime(),boot(),true)}
     fun refreshTimerNotice(){val t=timer.value?:return;val title=plans.value.find{it.id==t.planId}?.topics?.find{it.id==t.topicId}?.name?:"Estudo em andamento";StudyTimerService.connect(getApplication(),t,account.value?.uid.orEmpty(),title)}
     fun discard(t:Timer)=viewModelScope.launch{dao().clearTimer(t.sessionId)}
-    fun save(plan:Plan,topic:Topic,input:StudyInput,completed:Boolean,timer:Timer?,id:String,category:String="",date:LocalDate=LocalDate.now(),blockReference:String="",failed:()->Unit={},success:()->Unit){
+    fun save(plan:Plan,topic:Topic,input:StudyInput,completed:Boolean,timer:Timer?,id:String,category:String="",date:LocalDate=LocalDate.now(),blockReference:String="",material:StudyMaterial?=null,failed:()->Unit={},success:()->Unit){
         val validation=StudyRules.error(input)?:if(date.isAfter(LocalDate.now()))"A data não pode estar no futuro." else null;if(validation!=null){error.value=validation;failed();return}
         viewModelScope.launch{try{
             val d=dao(plan.owner.takeIf{it.isNotEmpty()});val p=ensurePlan(plan,d);val now=date.atTime(LocalTime.now()).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+            if (p.owner.isEmpty() && material != null) ensureLocalEditable(p,d)
             val source=(timer?.blockReference?.takeIf{it.isNotBlank()}?:blockReference)
             val block=(DailyStudyPlan.pending(d.currentSnapshot()?.json?:"{}",p,date)).find{it.reference==source&&it.topic.id==topic.id}
             val kind=category.ifBlank{block?.kind?:if(input.questions>0)"questoes" else "teoria"}
             val row=JSONObject().put("id",id).put("planoId",p.id).put("topicoId",topic.id).put("data",date.toString()).put("registradoEm",Instant.ofEpochMilli(System.currentTimeMillis()).toString()).put("tipo",kind).put("duracaoMin",input.seconds/60.0).put("qFeitas",input.questions).put("qCertas",input.correct).put("obs","").put("origemRegistroRapido","android").also{if(source.isNotBlank())it.put("androidBlocoReferencia",source)}
+            if(material!=null)row.put("materialEstudo",material.json())
             if(plan.owner.isEmpty())d.record(Session(id,p.id,topic.id,input.seconds,input.questions,input.correct,now),completed,timer!=null,row.toString())
             else{
                 val s=row
@@ -265,11 +270,12 @@ class PilotViewModel(application: Application) : AndroidViewModel(application) {
         d.localPlan(mutation(d,"plan",JSONObject().put("entry",entry)))
         return plan
     }
-    fun saveFree(title:String,input:StudyInput,category:String,date:LocalDate,id:String,onDone:(String?)->Unit)=viewModelScope.launch{
+    fun saveFree(title:String,input:StudyInput,category:String,date:LocalDate,id:String,material:StudyMaterial?=null,onDone:(String?)->Unit)=viewModelScope.launch{
         try{
             require(title.trim().length in 1..240){"Dê um nome ao estudo."};StudyRules.error(input)?.let{error(it)};require(!date.isAfter(LocalDate.now())){"A data não pode estar no futuro."}
             val owner=account.value?.uid;val d=dao(owner);val ended=date.atTime(LocalTime.now()).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
             val row=JSONObject().put("id",id).put("data",date.toString()).put("registradoEm",Instant.now().toString()).put("topicoNome",title.trim()).put("tipo",category).put("duracaoMin",input.seconds/60.0).put("qFeitas",input.questions).put("qCertas",input.correct).put("estudoLivre",true).put("planoId",JSONObject.NULL).put("topicoId",JSONObject.NULL)
+            if(material!=null)row.put("materialEstudo",material.json())
             if(owner==null)d.recordFree(Session(id,"","",input.seconds,input.questions,input.correct,ended),row.toString()) else d.mutate(mutation(d,"free-session",JSONObject().put("session",row)))
             onDone(null)
         }catch(e:Exception){onDone(e.message?:"Não foi possível registrar.")}

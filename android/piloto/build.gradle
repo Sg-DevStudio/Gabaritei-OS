@@ -11,12 +11,13 @@ android {
         applicationId 'br.com.gabaritei.os.piloto'
         minSdk 26
         targetSdk 35
-        versionCode 30
-        versionName '0.21.3'
+        versionCode 31
+        versionName '0.22.0'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         manifestPlaceholders = [appLabel: "Gabaritei"]
     }
     buildFeatures { compose true }
+    sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/novidades'))
     // Testes em aparelho usam outro pacote; o runner não pode remover o app do aluno.
     buildTypes {
         // Mantém o certificado já instalado; a distribuição manual desativa depuração.
@@ -35,6 +36,11 @@ android {
     kotlinOptions { jvmTarget = '17' }
     testOptions { unitTests.returnDefaultValues = true; unitTests.includeAndroidResources = true }
 }
+def prepararNovidades = tasks.register('prepararNovidades', Sync) {
+    from(rootProject.file('../data/novidades.json'))
+    into(layout.buildDirectory.dir('generated/novidades'))
+}
+tasks.named('preBuild') { dependsOn(prepararNovidades) }
 ksp { arg('room.schemaLocation', "$projectDir/schemas") }
 dependencies {
     implementation 'androidx.browser:browser:1.8.0'

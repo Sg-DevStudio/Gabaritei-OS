@@ -219,12 +219,14 @@ test('simulados e flashcards sem planos ainda são dados para backup e sincroniz
 function revisaoAberta() {
   const S = loadStore(), st = state(S); let submit;
   st.revisoes = [{ id: 'r', planoId: 'p', topicoId: 't1', tipo: '3d', dataAgendada: '2026-10-02' }];
-  const nodes = { '#rev-feitas': { value: '10' }, '#rev-certas': { value: '8' }, '#rev-dur': { value: '15' } };
+  const nodes = { '#rev-feitas': { value: '10' }, '#rev-certas': { value: '8' }, '#rev-dur': { value: '15' },
+    '#rev-material': { value: '' }, '#rev-pagina-inicial': { value: '' }, '#rev-pagina-final': { value: '' }, '#rev-trecho': { value: '' } };
   const modal = { querySelector(key) { return nodes[key] || (nodes[key] = { classList: { remove() {} },
     addEventListener(event, fn) { if (event === 'submit') submit = fn; } }); } };
   const ctx = { state: st, D, window: { Store: S }, esc: String, nomeTopicoCompleto: () => 'Um',
     abrirModal: () => modal, salvar() {}, fecharModal() {}, render() {}, toast() {} };
   vm.createContext(ctx);
+  vm.runInContext(app.slice(app.indexOf('  function camposMaterialEstudo('), app.indexOf('  function abrirRegistro(')), ctx);
   vm.runInContext(app.slice(app.indexOf('  function abrirConcluirRevisao('), app.indexOf('  let revisoesAba =')), ctx);
   ctx.abrirConcluirRevisao('r');
   return { ctx, nodes, enviar() { submit({ preventDefault() {} }); } };
@@ -232,10 +234,13 @@ function revisaoAberta() {
 
 test('concluir revisão depois de sync atualiza a revisão corrente exatamente uma vez', () => {
   const h = revisaoAberta(); h.ctx.state = copy(h.ctx.state);
+  h.nodes['#rev-material'].value = 'Apostila';
+  h.nodes['#rev-pagina-inicial'].value = '14';
   h.enviar(); h.enviar();
   assert(h.ctx.state.revisoes[0].dataConcluida);
   assert.equal(h.ctx.state.sessoes.length, 1);
   assert.equal(h.ctx.state.revisoes[0].sessaoId, h.ctx.state.sessoes[0].id);
+  assert.equal(h.ctx.state.sessoes[0].materialEstudo.paginaFinal, 14);
 });
 
 test('revisão removida, plano trocado ou duração inválida não cria sessão fantasma', () => {

@@ -6,6 +6,9 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class HomeLayoutTest {
+    @Test fun publishedDefaultAdaptsTheWebLayout(){
+        assertEquals(listOf("quote","achievements","study","goals","metrics","constancy","reviews"),HomeLayouts.read("{}").visible)
+    }
     private fun raw()=StateCompat.empty().put("config",JSONObject().put("otherPreference",42)).toString()
     private fun operation(raw:String,value:HomeArrangement,time:Long=1000)=PendingMutation("layout","home-layout",HomeLayouts.payload(raw,value).toString(),"",time)
     @Test fun missingInvalidAndPartialMetadataRemainUsable(){assertEquals(HomeLayouts.defaults,HomeLayouts.read("broken"));val r=JSONObject(raw());r.obj("config").put("inicioLayout",JSONObject().put("ordem",JSONArray().put("goals").put("goals").put("future-card")));assertEquals("goals",HomeLayouts.read(r.toString()).order.first());assertEquals(7,HomeLayouts.read(r.toString()).order.size)}

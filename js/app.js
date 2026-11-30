@@ -674,6 +674,7 @@
       '<button id="login-demo" class="login-demo" type="button">Explorar com um plano de exemplo</button>' +
       '<p class="login-nota">Comece em segundos com sua conta Google. Seu progresso fica salvo e separado por conta.</p>' +
       '<button type="button" class="login-android" data-abrir-android>Baixar para Android · beta</button>' +
+      '<a class="login-android" href="#novidades">Novidades do Gabaritei</a>' +
       '</div>' +
       '<div class="login-preview" aria-hidden="true">' +
       '<div class="login-preview-top"></div>' +
@@ -1714,6 +1715,22 @@
   }
 
   // ---------------- registro de sessão (F1, ≤3 toques) ----------------
+  function camposMaterialEstudo(prefixo, material) {
+    const salvo = material || {};
+    return '<details class="estudo-material"' + (salvo.nome ? ' open' : '') + '><summary>Progresso em PDF ou outro material <span class="sub">Opcional</span></summary>' +
+      '<label for="' + prefixo + '-material">Nome do material</label><input id="' + prefixo + '-material" maxlength="160" value="' + esc(salvo.nome || '') + '" placeholder="Ex.: Apostila de Direito Administrativo">' +
+      '<div class="grade-2"><div><label for="' + prefixo + '-pagina-inicial">Página inicial</label><input id="' + prefixo + '-pagina-inicial" type="number" inputmode="numeric" min="1" max="99999" step="1" value="' + esc(salvo.paginaInicial || '') + '"></div>' +
+      '<div><label for="' + prefixo + '-pagina-final">Página final</label><input id="' + prefixo + '-pagina-final" type="number" inputmode="numeric" min="1" max="99999" step="1" value="' + esc(salvo.paginaFinal || '') + '"></div></div>' +
+      '<label for="' + prefixo + '-trecho">Trecho estudado</label><input id="' + prefixo + '-trecho" maxlength="160" value="' + esc(salvo.trecho || '') + '" placeholder="Ex.: Capítulo 3 ou vídeo até 18:30">' +
+      '<p class="sub">Para uma página, preencha só a inicial. As páginas e o trecho são opcionais.</p></details>';
+  }
+
+  function lerMaterialEstudo(modal, prefixo) {
+    return D.validarMaterialEstudo(modal.querySelector('#' + prefixo + '-material').value,
+      modal.querySelector('#' + prefixo + '-pagina-inicial').value, modal.querySelector('#' + prefixo + '-pagina-final').value,
+      modal.querySelector('#' + prefixo + '-trecho').value);
+  }
+
   function abrirRegistro(opcoes) {
     opcoes = opcoes || {};
     const registroTec = opcoes.plataformaQuestoes === 'tec';
@@ -1752,8 +1769,9 @@
       '<div><label for="reg-feitas">Questões feitas</label><input id="reg-feitas" type="number" min="' + (registroTec ? 1 : 0) + '" max="999" step="1" required value="' + (registroTec ? '' : '0') + '"></div>' +
       '<div><label for="reg-certas">Acertos</label><input id="reg-certas" type="number" min="0" max="999" step="1" required value="' + (registroTec ? '' : '0') + '"></div>' +
       '</div>' +
-      '<div class="msg-erro oculto" id="reg-erro"></div>' +
+      '<div class="msg-erro oculto" id="reg-erro" role="alert"></div>' +
       '<label for="reg-obs">Observação (opcional)</label><textarea id="reg-obs" placeholder="Ex.: travei em prazos de recurso"></textarea>' +
+      camposMaterialEstudo('reg') +
       '<label style="display:flex;align-items:center;gap:0.5rem;font-weight:400">' +
       '<input type="checkbox" id="reg-teoria-ok" style="width:auto;min-height:0"> Teoria finalizada neste tópico (' +
       (D.sugestoesRevisaoAtivas(state) ? 'agenda as revisões e ' : '') + 'recalcula o plano, tirando-o da fila de teoria)</label>' +
@@ -1785,6 +1803,9 @@
     atualizarCamposQuestoes();
     if (registroTec) m.querySelector('#reg-tipo').disabled = true;
     m.querySelector('#reg-cancelar').addEventListener('click', fecharModal);
+    m.querySelector('.estudo-material').addEventListener('input', function () {
+      m.querySelector('#reg-erro').classList.add('oculto');
+    });
 
     m.querySelector('#form-registro').addEventListener('submit', function (e) {
       e.preventDefault();
@@ -1809,6 +1830,8 @@
       if (!dur || dur < 1) { erroEl.textContent = 'Informe a duração em minutos (mínimo 1).'; erroEl.classList.remove('oculto'); return; }
       if (!Number.isInteger(feitas) || !Number.isInteger(certas) || feitas < (comQuestoes ? 1 : 0) || feitas > 999 || certas < 0) { erroEl.textContent = 'Informe a quantidade de questões e acertos.'; erroEl.classList.remove('oculto'); return; }
       if (certas > feitas) { erroEl.textContent = 'Acertos (' + certas + ') não podem superar as questões feitas (' + feitas + ').'; erroEl.classList.remove('oculto'); return; }
+      const { material, erro } = lerMaterialEstudo(m, 'reg');
+      if (erro) { erroEl.textContent = erro; erroEl.classList.remove('oculto'); return; }
 
       // A sessão é registrada na DATA do bloco (quando veio da agenda/calendário),
       // não sempre em "hoje" — registrar o bloco de sábado deve cair no sábado.
@@ -1818,6 +1841,7 @@
         tipo: m.querySelector('#reg-tipo').value,
         duracaoMin: dur, qFeitas: feitas, qCertas: certas,
         obs: m.querySelector('#reg-obs').value.trim(),
+        materialEstudo: material,
         teoriaOk: m.querySelector('#reg-teoria-ok').checked,
         data: dataReg,
         blocoId: opcoes.blocoId || null,
@@ -1858,6 +1882,7 @@
       origemRegistroRapido: dados.origemRegistroRapido || ''
     };
     if (dados.plataformaQuestoes === 'tec') sessao.plataformaQuestoes = 'tec';
+    if (dados.materialEstudo) sessao.materialEstudo = dados.materialEstudo;
     state.sessoes.push(sessao);
 
     let marcouTeoria = false;
@@ -3302,7 +3327,8 @@
       '<div><label for="rev-certas">Acertos</label><input id="rev-certas" type="number" min="0" max="999" value="0"></div>' +
       '</div>' +
       '<div class="grade-2"><div><label for="rev-dur">Tempo (min)</label><input id="rev-dur" type="number" min="1" max="300" value="' + durIni + '"></div></div>' +
-      '<div class="msg-erro oculto" id="rev-erro"></div>' +
+      camposMaterialEstudo('rev') +
+      '<div class="msg-erro oculto" id="rev-erro" role="alert"></div>' +
       '<div class="modal-acoes">' +
       '<button type="button" class="botao-quieto" id="rev-cancelar">Cancelar</button>' +
       '<button type="submit">Preencher a bolha</button></div></form>'
@@ -3314,6 +3340,8 @@
       const certas = Number(m.querySelector('#rev-certas').value);
       const dur = Number(m.querySelector('#rev-dur').value);
       const erroEl = m.querySelector('#rev-erro');
+      const { material, erro } = lerMaterialEstudo(m, 'rev');
+      if (erro) { erroEl.textContent = erro; erroEl.classList.remove('oculto'); return; }
       if (certas > feitas) { erroEl.textContent = 'Acertos não podem superar as questões feitas.'; erroEl.classList.remove('oculto'); return; }
       if (![feitas, certas, dur].every(Number.isInteger) || feitas < 0 || feitas > 999 || certas < 0 || dur < 1 || dur > 300) {
         erroEl.textContent = 'Informe questões entre 0 e 999 e tempo entre 1 e 300 minutos.';
@@ -3338,6 +3366,7 @@
         tipo: 'revisao', duracaoMin: dur, qFeitas: feitas, qCertas: certas, obs: 'Revisão ' + rev.tipo,
         revisaoId: rev.id
       };
+      if (material) sessaoRevisao.materialEstudo = material;
       state.sessoes.push(sessaoRevisao);
       rev.duracaoConcluidaMin = dur;
       rev.sessaoId = sessaoRevisao.id;
@@ -4910,12 +4939,31 @@
       }).join('') + '</div></div>';
   }
 
+  function estatisticasMateriaisHtml() {
+    const resumo = D.resumoMateriais(D.sessoesDoPlano(state));
+    const numero = n => n.toLocaleString('pt-BR');
+    const item = (n, singular, plural) => numero(n) + ' ' + (n === 1 ? singular : plural);
+    return '<section class="card stats-materiais"><h3>Progresso em materiais</h3>' + (resumo.registros
+      ? '<p class="sub">' + item(resumo.paginas, 'página estudada', 'páginas estudadas') + ' · ' +
+        item(resumo.registros, 'sessão com material', 'sessões com material') + ' · ' +
+        item(resumo.materiais.length, 'material', 'materiais') + '</p><ul>' +
+        resumo.materiais.map(function (m) {
+          const p = m.ultimoProgresso;
+          const faixa = p && p.paginaInicial ? p.paginaInicial === p.paginaFinal ? ' · Última página: ' + numero(p.paginaFinal)
+            : ' · Últimas páginas: ' + numero(p.paginaInicial) + '–' + numero(p.paginaFinal) : '';
+          return '<li><strong>' + esc(m.nome) + '</strong><span class="sub">' +
+            item(m.registros, 'sessão', 'sessões') + (m.paginas ? ' · ' + item(m.paginas, 'página', 'páginas') : '') + faixa +
+            (p && p.trecho ? ' · Último trecho: ' + esc(p.trecho) : '') + '</span></li>';
+        }).join('') + '</ul>'
+      : '<p class="sub">Ao registrar uma sessão, use o campo de progresso para acompanhar PDFs, apostilas e outros materiais aqui.</p>') + '</section>';
+  }
+
   function telaStats() {
     const hoje = D.hojeISO();
     if (D.atividadesDoPlano(state).length === 0) {
       return '<h1 class="sr-only">Desempenho</h1><div class="card"><div class="estado-vazio">' +
         '<span class="bolha bolha-pendente"></span><strong>Sem dados ainda</strong>' +
-        'Registre uma sessão ou simulado e os números aparecem aqui.</div></div>';
+        'Registre uma sessão ou simulado e os números aparecem aqui.</div></div>' + estatisticasMateriaisHtml();
     }
     const st = D.streak(D.atividadesDoPlano(state), hoje); // constância do plano ativo (consistente com a faixa/heatmap)
     const meta = D.metaSemanal(state, hoje);
@@ -4938,6 +4986,7 @@
       '<div class="card card-kpi stats-kpi-full"><div class="card-kpi-rotulo">Tempo de estudo</div><div class="card-kpi-valor">' + D.formatarMin(totalMin) + '</div>' +
       '<div class="card-kpi-extra">' + D.formatarMin(meta.minutos) + ' nesta semana</div></div></div>';
 
+    html += estatisticasMateriaisHtml();
     const horasDisc = dadosHorasPorDisciplina();
     const topicosDesempenho = dadosTopicosDesempenho(statsTopicosFiltro);
     const resumoDisciplinas = state.disciplinas.filter(function (d) { return d.id !== 'ORF'; }).map(function (d) {
@@ -5234,11 +5283,12 @@
     const entrada = state.planos.find(p => p.id === sessao.planoId);
     const disc = entrada && entrada.disciplinas.find(d => d.topicos.some(t => t.id === sessao.topicoId));
     const topico = disc && disc.topicos.find(t => t.id === sessao.topicoId);
-    const m = abrirModal('<h3>Editar questões da sessão</h3><p class="sub"><strong>' + esc(disc ? disc.nome : 'Sessão de estudo') + '</strong><br>' + esc(topico ? topico.nome : sessao.topicoId || 'Estudo livre') + '<br>' + esc(D.formatarDataBR(sessao.data)) + ' · ' + esc(D.formatarMin(sessao.duracaoMin || 0)) + '</p>' +
+    const m = abrirModal('<h3>Editar sessão</h3><p class="sub"><strong>' + esc(disc ? disc.nome : 'Sessão de estudo') + '</strong><br>' + esc(topico ? topico.nome : sessao.topicoId || 'Estudo livre') + '<br>' + esc(D.formatarDataBR(sessao.data)) + ' · ' + esc(D.formatarMin(sessao.duracaoMin || 0)) + '</p>' +
       '<p class="sub">O tempo registrado e os créditos do planejamento serão mantidos.</p>' +
       '<form id="form-editar-sessao"><label for="hist-questoes">Você resolveu questões nesta sessão?</label><select id="hist-questoes"><option value="nao"' + (!(sessao.qFeitas > 0) ? ' selected' : '') + '>Não</option><option value="sim"' + (sessao.qFeitas > 0 ? ' selected' : '') + '>Sim</option></select>' +
       '<div class="grade-2" id="hist-campos-questoes"><div><label for="hist-feitas">Questões feitas</label><input id="hist-feitas" type="number" min="1" max="999" step="1" required value="' + Number(sessao.qFeitas || 0) + '"></div><div><label for="hist-certas">Acertos</label><input id="hist-certas" type="number" min="0" max="999" step="1" required value="' + Number(sessao.qCertas || 0) + '"></div></div>' +
-      '<label for="hist-obs">Observação (opcional)</label><textarea id="hist-obs">' + esc(sessao.obs || '') + '</textarea><p id="hist-erro" class="msg-erro oculto" role="alert"></p>' +
+      '<label for="hist-obs">Observação (opcional)</label><textarea id="hist-obs">' + esc(sessao.obs || '') + '</textarea>' +
+      camposMaterialEstudo('hist', sessao.materialEstudo) + '<p id="hist-erro" class="msg-erro oculto" role="alert"></p>' +
       '<div class="modal-acoes"><button type="button" class="botao-quieto" id="hist-cancelar">Cancelar</button><button type="submit">Salvar alterações</button></div></form>');
     function atualizarCampos() {
       const sim = m.querySelector('#hist-questoes').value === 'sim';
@@ -5255,8 +5305,10 @@
       const sim = m.querySelector('#hist-questoes').value === 'sim';
       const feitas = sim ? m.querySelector('#hist-feitas').value : 0;
       if (sim && Number(feitas) < 1) { falhar('Informe quantas questões você resolveu.'); return; }
+      const { material, erro: erroMaterial } = lerMaterialEstudo(m, 'hist');
+      if (erroMaterial) { falhar(erroMaterial); return; }
       const anterior = clonarJson(state);
-      const r = D.atualizarQuestoesSessao(state, id, { qFeitas: feitas, qCertas: sim ? m.querySelector('#hist-certas').value : 0, obs: m.querySelector('#hist-obs').value }, esperada);
+      const r = D.atualizarQuestoesSessao(state, id, { qFeitas: feitas, qCertas: sim ? m.querySelector('#hist-certas').value : 0, obs: m.querySelector('#hist-obs').value, materialEstudo: material }, esperada);
       if (!r.ok) { falhar(r.erro); return; }
       if (!salvar()) { state = anterior; window.Store.hidratar(state); falhar('Não foi possível salvar. Os dados anteriores foram mantidos. Tente novamente.'); return; }
       fecharModal(); render(); toast('Sessão atualizada. Questões e desempenho recalculados.', 'sucesso');
@@ -12507,6 +12559,7 @@
       ['#simulados', 'Simulados'],
       ['#timer', 'Timer'],
       ['#ferramentas', 'Ferramentas'],
+      ['#novidades', 'Novidades'],
       ['#ajustes', 'Configurações']
     ];
     return '<h1 class="sr-only">Mais opções</h1><div class="card card-quieto mais-menu mais-menu-anima">' +
@@ -12696,6 +12749,76 @@
     });
   }
 
+  let novidadesCache;
+  let versaoAvisadaNestaAbertura;
+
+  function carregarNovidades() {
+    novidadesCache ||= fetch('data/novidades.json').then(async function (resposta) {
+      if (!resposta.ok) throw new Error('Falha ao carregar novidades');
+      const dados = await resposta.json();
+      if (!Array.isArray(dados.versoes) || !dados.versoes.length ||
+          !dados.versoes.every(item => item && typeof item.versao === 'string' && Array.isArray(item.mudancas))) {
+        throw new Error('Lista de novidades inválida');
+      }
+      return dados.versoes;
+    }).catch(function (erro) { novidadesCache = null; throw erro; });
+    return novidadesCache;
+  }
+
+  async function talvezAvisarAtualizacao() {
+    const rota = rotaAtual();
+    const uid = usuarioAtual()?.uid;
+    const podeAvisar = () => uid && !modoDemo && !modoOfflineLocal && !carregandoNuvemInicial() && usuarioAtual()?.uid === uid &&
+      rota === rotaAtual() && rota !== 'novidades' && rota !== 'timer' && !document.hidden &&
+      !document.querySelector('#modal-raiz .modal, dialog[open]') &&
+      !document.activeElement?.matches('input, textarea, select, [contenteditable="true"]') && !window.Timer.estado()?.rodando;
+    if (versaoAvisadaNestaAbertura || !podeAvisar()) return;
+    const versoes = await carregarNovidades().catch(() => []);
+    if (!versoes.length || versaoAvisadaNestaAbertura || !podeAvisar()) return;
+    const nova = versoes[0];
+    const chave = 'gabaritei.novidades.ultimaVersaoVista';
+    try { if (localStorage.getItem(chave) === nova.versao) return; } catch (_) {}
+    const modal = abrirModal('<p class="aviso-atualizacao-versao">Versão ' + esc(nova.versao) + '</p>' +
+      '<h2>O Gabaritei foi atualizado</h2><ul>' + nova.mudancas.filter(m => m.plataforma !== 'android').map(m => '<li>' + esc(m.titulo) + '</li>').join('') + '</ul>' +
+      '<div class="modal-acoes"><button type="button" class="botao-quieto" data-atualizacao-fechar>Fechar</button>' +
+      '<a class="botao" href="#novidades" data-atualizacao-fechar>Ver novidades</a></div>');
+    modal.classList.add('modal-aviso-atualizacao');
+    modal.querySelectorAll('[data-atualizacao-fechar]').forEach(el => el.addEventListener('click', fecharModal));
+    versaoAvisadaNestaAbertura = nova.versao;
+    try { localStorage.setItem(chave, nova.versao); } catch (_) {}
+  }
+
+  function telaNovidades(publica = false) {
+    return '<section class="novidades-tela' + (publica ? ' novidades-publica' : '') + '">' +
+      (publica ? '<a href="#hoje">← Voltar ao Gabaritei</a>' : '') +
+      '<h1>Novidades do Gabaritei</h1><p class="sub">Veja o que mudou no site e no app Android.</p>' +
+      '<div data-lista-novidades aria-live="polite"><p class="sub">Carregando novidades…</p></div></section>';
+  }
+
+  async function ligarNovidades(raiz) {
+    const lista = raiz.querySelector('[data-lista-novidades]');
+    if (!lista) return;
+    const plataformas = { web: 'Site', android: 'Android', ambos: 'Site e Android' };
+    try {
+      const versoes = await carregarNovidades();
+      if (!lista.isConnected) return;
+      lista.innerHTML = versoes.map(function (item) {
+        return '<article class="card novidades-versao"><p class="sub">' + esc(D.formatarDataBR(item.data)) + '</p>' +
+          '<h2>Versão ' + esc(item.versao) + '</h2><ul>' + item.mudancas.map(function (mudanca) {
+            return '<li><p class="novidades-plataforma">' + esc(plataformas[mudanca.plataforma] || '') + '</p><h3>' +
+              esc(mudanca.titulo) + '</h3><p>' + esc(mudanca.texto) + '</p></li>';
+          }).join('') + '</ul></article>';
+      }).join('');
+    } catch (_) {
+      if (!lista.isConnected) return;
+      lista.innerHTML = '<p>Não foi possível carregar as novidades.</p><button type="button" class="botao-quieto">Tentar novamente</button>';
+      lista.querySelector('button').onclick = function () {
+        lista.innerHTML = '<p class="sub">Carregando novidades…</p>';
+        ligarNovidades(raiz);
+      };
+    }
+  }
+
   // ---------------- roteador ----------------
   const telas = {
     cadernos: {render: function(){return window.QuestoesIAUI.render();}, ligar:ligarCadernos},
@@ -12711,6 +12834,7 @@
     ferramentas: { render: telaFerramentas, ligar: ligarFerramentas },
     disciplina: { render: telaDisciplinaDetalhe, ligar: ligarDisciplinaDetalhe },
     historico: { render: telaHistorico, ligar: ligarHistorico },
+    novidades: { render: telaNovidades, ligar: ligarNovidades },
     ajustes: { render: telaAjustes, ligar: ligarAjustes },
     mais: { render: telaMais, ligar: ligarMais }
   };
@@ -12824,7 +12948,7 @@
   function atualizarContextoPlano() {
     const noCaderno = rotaAtual() === 'caderno';
     const planoContexto = noCaderno ? estadoCaderno().plano : state.plano;
-    const nomeRota = { cadernos: 'Caderno de questões', redacoes: 'Redações', hoje: 'Hoje', planejamento: 'Planejamento', planos: 'Planos', timer: 'Timer', revisoes: 'Revisões', simulados: 'Simulados', stats: 'Desempenho', ferramentas: 'Ferramentas', ajustes: 'Configurações' };
+    const nomeRota = { cadernos: 'Caderno de questões', redacoes: 'Redações', hoje: 'Hoje', planejamento: 'Planejamento', planos: 'Planos', timer: 'Timer', revisoes: 'Revisões', simulados: 'Simulados', stats: 'Desempenho', novidades: 'Novidades', ferramentas: 'Ferramentas', ajustes: 'Configurações' };
     const tituloTopo = document.getElementById('topbar-rota');
     if (tituloTopo) tituloTopo.textContent = nomeRota[rotaAtual()] || 'Meus estudos';
     const raiz = document.getElementById('plano-contexto');
@@ -12837,15 +12961,16 @@
   }
 
   function abrirAplicativoAndroid() {
-    const url = 'https://github.com/Sg-DevStudio/Gabaritei-OS/releases/download/android-native-v0.21.3/Gabaritei.apk';
+    const url = 'https://github.com/Sg-DevStudio/Gabaritei-OS/releases/download/android-native-v0.22.0/Gabaritei.apk';
     const modal = abrirModal('<h3>Gabaritei no Android</h3><p class="sub">Estudos, questões e estatísticas em um app nativo.</p>' +
-      '<div class="android-app-download"><a href="' + url + '" aria-label="Baixar o APK Android pelo QR Code"><img src="assets/android/qr-download.png?v=android-native-v0213" alt="QR Code para baixar o Gabaritei OS" width="144" height="144"></a>' +
-      '<a class="botao" href="' + url + '">Baixar Gabaritei · APK</a><small>Android 8 ou superior · 0.17.0 · em testes</small>' +
-      '<a class="android-app-detalhes" href="https://github.com/Sg-DevStudio/Gabaritei-OS/releases/tag/android-native-v0.21.3" target="_blank" rel="noopener noreferrer">Sobre esta versão</a></div>' +
+      '<div class="android-app-download"><a href="' + url + '" aria-label="Baixar o APK Android pelo QR Code"><img src="assets/android/qr-download.png?v=android-native-v0220" alt="QR Code para baixar o Gabaritei OS" width="144" height="144"></a>' +
+      '<a class="botao" href="' + url + '">Baixar Gabaritei · APK</a><small>Android 8 ou superior · 0.22.0 · em testes</small>' +
+      '<a class="android-app-detalhes" href="#novidades" id="android-novidades">Sobre esta versão</a></div>' +
       '<button type="button" class="botao-quieto" data-notificacoes-android' + (window.GabariteiAndroid && window.GabariteiAndroid.ativo() ? '' : ' hidden') + '>Notificações Android</button>' +
       '<div class="modal-acoes"><button type="button" id="android-fechar" class="botao-quieto">Fechar</button></div>');
     modal.classList.add('modal-dialogo', 'android-app-dialog');
     modal.querySelector('#android-fechar').addEventListener('click', fecharModal);
+    modal.querySelector('#android-novidades').addEventListener('click', fecharModal);
   }
 
   function semanaInicioHtml() {
@@ -13069,6 +13194,11 @@
       document.body.classList.add('login-gate');
       delete document.body.dataset.rota;
       if (pintarTimerAtual) pintarTimerAtual = null;
+      if (rotaAtual() === 'novidades') {
+        conteudo.innerHTML = telaNovidades(true);
+        ligarNovidades(conteudo);
+        return;
+      }
       if (autenticacaoPendente()) {
         conteudo.innerHTML = telaCarregandoAuth();
         atualizarSyncUi();
@@ -13128,6 +13258,7 @@
     atualizarSyncUi();
     if (mudouRota) setTimeout(function () { window.scrollTo(0, 0); }, 0);
     setTimeout(abrirOnboardingNome, 0);
+    setTimeout(talvezAvisarAtualizacao, 0);
     // Parabéns da meta do dia dispara ao CONCLUIR a meta, esteja o aluno em
     // qualquer aba (não só ao abrir Hoje). Guardado por metaDiaEm (1x/dia).
     if (!modoDemo) { try { talvezComemorarDia(); } catch (e) {} }

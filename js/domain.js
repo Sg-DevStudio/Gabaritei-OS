@@ -3071,20 +3071,68 @@
     return ordem.map(function (id) { return mapa[id]; });
   }
 
+  function validarMaterialEstudo(nome, inicio, fim, trecho) {
+    const titulo = typeof nome === 'string' ? nome.trim() : '';
+    const marcador = typeof trecho === 'string' ? trecho.trim() : '';
+    const temInicio = inicio != null && inicio !== '';
+    const temFim = fim != null && fim !== '';
+    if (!titulo && !temInicio && !temFim && !marcador) return { material: null };
+    if (!titulo || titulo.length > 160) return { erro: 'Informe o nome do material (até 160 caracteres).' };
+    if (marcador.length > 160) return { erro: 'O trecho estudado pode ter até 160 caracteres.' };
+    const material = { nome: titulo };
+    if (marcador) material.trecho = marcador;
+    if (!temInicio && !temFim) return { material };
+    const numero = n => typeof n === 'number' || (typeof n === 'string' && /^\d+$/.test(n)) ? Number(n) : NaN;
+    const paginaInicial = numero(inicio), paginaFinal = temFim ? numero(fim) : paginaInicial;
+    if (!temInicio || !Number.isInteger(paginaInicial) || !Number.isInteger(paginaFinal) ||
+        paginaInicial < 1 || paginaFinal < paginaInicial || paginaFinal > 99999) {
+      return { erro: 'Informe páginas entre 1 e 99.999, na ordem em que aparecem no material.' };
+    }
+    return { material: Object.assign(material, { paginaInicial, paginaFinal }) };
+  }
+
+  function resumoMateriais(sessoes) {
+    const materiais = new Map();
+    let registros = 0, paginas = 0;
+    sessoes.forEach(function (sessao) {
+      const salvo = sessao.materialEstudo;
+      if (!salvo) return;
+      const { material } = validarMaterialEstudo(salvo.nome, salvo.paginaInicial, salvo.paginaFinal, salvo.trecho);
+      if (!material) return;
+      const chave = material.nome.toLowerCase();
+      const data = sessao.data + '|' + (sessao.registradoEm || '') + '|' + sessao.id;
+      const item = materiais.get(chave) || { nome: material.nome, registros: 0, paginas: 0, data: '', ultimoProgresso: null, dataProgresso: '' };
+      const lidas = material.paginaInicial ? material.paginaFinal - material.paginaInicial + 1 : 0;
+      if (data > item.data) { item.data = data; item.nome = material.nome; }
+      if ((lidas || material.trecho) && data > item.dataProgresso) { item.dataProgresso = data; item.ultimoProgresso = material; }
+      item.registros++; item.paginas += lidas;
+      registros++; paginas += lidas;
+      materiais.set(chave, item);
+    });
+    return { registros, paginas, materiais: Array.from(materiais.values()).sort((a, b) => b.data.localeCompare(a.data)) };
+  }
+
   function atualizarQuestoesSessao(state, id, dados, esperada, agora) {
     const sessao = (state.sessoes || []).find(s => s.id === id);
     if (!sessao || (state.config && state.config.removidos || []).includes(id)) return { ok: false, erro: 'Esta sessão foi removida. Reabra o histórico.' };
-    const assinatura = s => JSON.stringify(['id','planoId','topicoId','data','duracaoMin','qFeitas','qCertas','obs','atualizadoEm'].map(k => s[k]));
+    const assinatura = s => JSON.stringify(['id','planoId','topicoId','data','duracaoMin','qFeitas','qCertas','obs','materialEstudo','atualizadoEm'].map(k => s[k]));
     if (esperada && assinatura(esperada) !== assinatura(sessao)) return { ok: false, erro: 'Esta sessão mudou em outro lugar. Feche e reabra a edição para conferir os dados atuais.' };
     const feitas = Number(dados.qFeitas), certas = Number(dados.qCertas);
     if (dados.qFeitas === '' || dados.qCertas === '' || !Number.isInteger(feitas) || !Number.isInteger(certas) || feitas < 0 || feitas > 999 || certas < 0 || certas > feitas) return { ok: false, erro: 'Informe quantidades inteiras entre 0 e 999. Os acertos não podem superar as questões feitas.' };
+    if (Object.prototype.hasOwnProperty.call(dados, 'materialEstudo')) {
+      const valor = dados.materialEstudo || {};
+      const { material, erro } = validarMaterialEstudo(valor.nome, valor.paginaInicial, valor.paginaFinal, valor.trecho);
+      if (erro) return { ok: false, erro };
+      if (material) sessao.materialEstudo = material;
+      else delete sessao.materialEstudo;
+    }
     sessao.qFeitas = feitas; sessao.qCertas = certas; sessao.obs = String(dados.obs || '').trim();
     sessao.atualizadoEm = agora || new Date().toISOString();
     return { ok: true, sessao };
   }
 
   window.Dominio = {
-    atualizarQuestoesSessao,
+    atualizarQuestoesSessao, validarMaterialEstudo, resumoMateriais,
     sugestoesRevisaoAtivas, revisoesVisiveis,
     CURVA_REVISAO_PADRAO_DIAS, intervalosRevisaoConfig, validarEsquemaRevisao,
     hojeISO, addDias, diffDias, formatarDataBR, formatarMesBR, segundaDaSemana, formatarMin,

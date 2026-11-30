@@ -63,14 +63,20 @@ import java.util.UUID
 
 @Composable fun FreeStudyDialog(vm:PilotViewModel,onClose:()->Unit){
     val id=remember{UUID.randomUUID().toString()};var title by rememberSaveable{mutableStateOf("")};var minutes by rememberSaveable{mutableStateOf("")};var q by rememberSaveable{mutableStateOf("0")};var c by rememberSaveable{mutableStateOf("0")};var date by rememberSaveable{mutableStateOf(LocalDate.now().toString())};var type by rememberSaveable{mutableStateOf("teoria")};var error by remember{mutableStateOf<String?>(null)};var saving by remember{mutableStateOf(false)}
+    var materialDraft by rememberSaveable(stateSaver=MaterialDraft.saver){mutableStateOf(MaterialDraft())}
     AlertDialog(containerColor=MaterialTheme.colorScheme.surface,onDismissRequest={if(!saving)onClose()},title={Text("Estudo livre")},text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
         Text("Fica separado das estatísticas do concurso.",style=MaterialTheme.typography.bodySmall)
         OutlinedTextField(title,{title=it},label={Text("O que você estudou?")});StudyDateField("Data",date){date=it}
         Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){listOf("teoria" to "Teoria","questoes" to "Questões","revisao" to "Revisão").forEach{(key,label)->FilterChip(type==key,{type=key},label={Text(label,fontSize=11.sp)})}}
         OutlinedTextField(minutes,{minutes=it},label={Text("Minutos estudados")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))
-        OutlinedTextField(q,{q=it},label={Text("Questões")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number));OutlinedTextField(c,{c=it},label={Text("Acertos")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number));error?.let{Text(it,color=MaterialTheme.colorScheme.error)}
+        OutlinedTextField(q,{q=it},label={Text("Questões")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number));OutlinedTextField(c,{c=it},label={Text("Acertos")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))
+        StudyMaterialFields(materialDraft){materialDraft=it}
+        error?.let{Text(it,color=MaterialTheme.colorScheme.error)}
     }},confirmButton={TextButton(enabled=!saving,onClick={val day=runCatching{LocalDate.parse(date)}.getOrNull();val input=StudyInput((minutes.toLongOrNull()?:0)*60,q.toIntOrNull()?:-1,c.toIntOrNull()?:-1);val bad=StudyRules.error(input)
-        if(day==null||day.isAfter(LocalDate.now())||title.isBlank()||bad!=null)error=bad?:"Confira o nome e a data." else {saving=true;vm.saveFree(title,input,type,day,id){err->saving=false;if(err==null)onClose()else error=err}}
+        if(day==null||day.isAfter(LocalDate.now())||title.isBlank()||bad!=null)error=bad?:"Confira o nome e a data." else {
+            val material=try{materialDraft.parse()}catch(e:IllegalArgumentException){error=e.message;return@TextButton}
+            saving=true;vm.saveFree(title,input,type,day,id,material){err->saving=false;if(err==null)onClose()else error=err}
+        }
     }){Text(if(saving)"Salvando…" else "Salvar estudo")}},dismissButton={TextButton(enabled=!saving,onClick=onClose){Text("Cancelar")}})
 }
 

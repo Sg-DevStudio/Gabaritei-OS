@@ -1651,6 +1651,32 @@ html[data-tema="escuro"] .frase-dia .autor { color: #B8BECC; }
 
 .sub { color: var(--grafite); font-size: 0.88rem; }
 
+.estudo-material {
+  margin-block: 1rem;
+  padding: .75rem 0;
+  border-block: 1px solid var(--linha);
+}
+.estudo-material summary { cursor: pointer; font-weight: 600; }
+.estudo-material summary .sub { margin-inline-start: .4rem; font-weight: 400; }
+.estudo-material[open] summary { margin-bottom: .65rem; }
+.estudo-material > p { margin: .65rem 0 0; }
+.stats-materiais ul, .novidades-versao ul { padding: 0; margin: .75rem 0 0; list-style: none; }
+.stats-materiais li { display: grid; gap: .15rem; overflow-wrap: anywhere; }
+.stats-materiais li + li, .novidades-versao li + li { border-top: 1px solid var(--linha); margin-top: .75rem; padding-top: .75rem; }
+.novidades-tela { width: min(100%, 46rem); }
+.novidades-publica { margin-inline: auto; padding: 1.25rem; }
+.novidades-tela > .sub { margin-bottom: 1.2rem; }
+.novidades-versao { margin-bottom: 1rem; }
+.novidades-versao h2 { margin: .25rem 0 0; }
+.novidades-versao li h3 { margin: .2rem 0; }
+.novidades-versao li p { margin: 0; }
+.novidades-versao .novidades-plataforma { color: var(--grafite); font-size: .8rem; font-weight: 600; }
+.modal-aviso-atualizacao { width: min(100%, 28rem); }
+.modal-aviso-atualizacao h2 { margin: .25rem 0 .65rem; font-size: 1.35rem; }
+.aviso-atualizacao-versao { margin: 0; color: var(--caneta); font-size: .8rem; font-weight: 700; }
+.modal-aviso-atualizacao ul { margin: .5rem 0 1rem; padding-inline-start: 1.25rem; }
+.modal-aviso-atualizacao li + li { margin-top: .35rem; }
+
 .apoio-links {
   display: flex;
   gap: 0.55rem;

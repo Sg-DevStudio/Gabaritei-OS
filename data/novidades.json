@@ -1,0 +1,41 @@
+{
+  "versoes": [
+    {
+      "versao": "0.22.0",
+      "data": "2026-11-30",
+      "mudancas": [
+        {
+          "plataforma": "ambos",
+          "titulo": "Uma nova ordem para a tela Hoje",
+          "texto": "Frase do dia, Conquistas e Planejamento aparecem primeiro no layout padrão. Você pode mudar a ordem e escolher quais cartões ficam visíveis."
+        },
+        {
+          "plataforma": "ambos",
+          "titulo": "Progresso em PDFs e outros materiais",
+          "texto": "Ao registrar uma sessão, informe o material, as páginas ou o trecho que estudou. Em Desempenho, acompanhe o total de páginas, as sessões e o último trecho de cada material."
+        },
+        {
+          "plataforma": "android",
+          "titulo": "Download automático de atualizações",
+          "texto": "O app baixa novas versões quando as encontra. Quando o download termina, você pode confirmar a instalação pelo Android ou deixar para depois."
+        },
+        {
+          "plataforma": "ambos",
+          "titulo": "Novidades ao abrir o Gabaritei",
+          "texto": "Ao entrar na sua conta pela primeira vez em uma versão nova, um card reúne as principais mudanças. Você pode consultar o histórico de versões em Novidades."
+        }
+      ]
+    },
+    {
+      "versao": "0.21.3",
+      "data": "2026-11-13",
+      "mudancas": [
+        {
+          "plataforma": "ambos",
+          "titulo": "Risque alternativas durante a prática",
+          "texto": "Você pode riscar e restaurar alternativas enquanto resolve uma questão no caderno."
+        }
+      ]
+    }
+  ]
+}
