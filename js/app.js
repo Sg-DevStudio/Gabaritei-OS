@@ -11691,38 +11691,72 @@
 
   function rodaCicloSvgHtml(ativos, totalMetaAtivo, atualId) {
     const cx = 160, cy = 160;
-    const rInt = 74, rMid = 116, rExt = 144;
+    const rInt = 70, rMid = 122, rExt = 152;
     if (!ativos.length || totalMetaAtivo <= 0) return '';
-    const gap = ativos.length > 1 ? 1.1 : 0;
+
+    // Calcula ângulos proporcionais com piso visual seguro para não sumir fatias pequenas
+    // nem quebrar quando uma disciplina tem carga muito maior que as outras.
+    const n = ativos.length;
+    const metas = ativos.map(function (b) { return Math.max(1, b.metaMin || 0); });
+    const somaMetas = metas.reduce(function (a, x) { return a + x; }, 0) || 1;
+    const minAng = n === 1 ? 360 : Math.min(4.5, 180 / n);
+    let spans = metas.map(function (m) { return (m / somaMetas) * 360; });
+
+    if (n > 1) {
+      let deficit = 0;
+      let folgaTotal = 0;
+      spans = spans.map(function (s) {
+        if (s < minAng) { deficit += (minAng - s); return minAng; }
+        folgaTotal += (s - minAng);
+        return s;
+      });
+      if (deficit > 0 && folgaTotal > 0) {
+        spans = spans.map(function (s) {
+          return s > minAng ? s - deficit * ((s - minAng) / folgaTotal) : s;
+        });
+      }
+    }
+
+    const menorSpan = Math.min.apply(null, spans);
+    const gap = n > 1 ? Math.min(1.2, menorSpan * 0.24) : 0;
+
+    function caminhoAnel(r0, r1, aIni, aFim) {
+      const diff = aFim - aIni;
+      if (diff >= 359.5) {
+        // Evita bug de arco SVG de 360° (ponto inicial == final): divide em dois semicírculos
+        return arcoDonutPath(cx, cy, r0, r1, aIni, aIni + 179.9) + ' ' +
+          arcoDonutPath(cx, cy, r0, r1, aIni + 179.9, aIni + 359.8);
+      }
+      return arcoDonutPath(cx, cy, r0, r1, aIni, aFim);
+    }
+
     let ang = 0;
     let fatiasInt = '';
     let fatiasExt = '';
 
-    ativos.forEach(function (b) {
+    ativos.forEach(function (b, idx) {
       const d = D.disciplinaPorId(state, b.disciplinaId);
       const cor = d ? d.cor : '#64748b';
       const nome = d ? d.nome : b.disciplinaId;
-      const meta = Math.max(1, b.metaMin || 0);
+      const meta = metas[idx];
       const feito = Math.min(b.feitoMin || 0, meta);
-      const span = (meta / totalMetaAtivo) * 360;
+      const span = spans[idx];
       const a0 = ang + gap / 2;
-      const a1 = ang + Math.max(gap + 0.5, span) - gap / 2;
-      const clampedA1 = Math.min(ang + span - 0.15, Math.max(a0 + 0.4, a1));
+      const a1 = n === 1 ? 360 : Math.max(a0 + 0.5, ang + span - gap / 2);
       const ehAtual = atualId && atualId === b.id;
+      const pctBloco = Math.round((meta / somaMetas) * 100);
 
-      // Anel interno: cor da disciplina (suavizada para destaque elegante)
       fatiasInt += '<path class="ciclo-roda-fatia' + (ehAtual ? ' atual' : '') + '" d="' +
-        arcoDonutPath(cx, cy, rInt, rMid, a0, clampedA1) + '" fill="' + esc(cor) + '"' +
+        caminhoAnel(rInt, rMid, a0, a1) + '" fill="' + esc(cor) + '"' +
         ' data-roda-bloco="' + esc(b.id) + '" data-roda-nome="' + esc(nome) + '"' +
         ' data-roda-tempo="' + esc(D.formatarMin(feito) + ' / ' + D.formatarMin(meta)) + '">' +
-        '<title>' + esc(nome + ' · ' + D.formatarMin(feito) + ' / ' + D.formatarMin(meta)) + '</title></path>';
+        '<title>' + esc(nome + ' (' + pctBloco + '%) · ' + D.formatarMin(feito) + ' / ' + D.formatarMin(meta)) + '</title></path>';
 
-      // Anel externo: progresso realizado do bloco sobre trilho neutro
       if (feito > 0) {
-        const progSpan = (feito / meta) * (clampedA1 - a0);
-        const p1 = Math.min(clampedA1, a0 + Math.max(0.8, progSpan));
+        const progRatio = Math.min(1, feito / meta);
+        const p1 = a0 + Math.max(0.8, (a1 - a0) * progRatio);
         fatiasExt += '<path class="ciclo-roda-prog" d="' +
-          arcoDonutPath(cx, cy, rMid + 2, rExt, a0, p1) + '" fill="' + esc(cor) + '"' +
+          caminhoAnel(rMid + 2.5, rExt, a0, Math.min(a1, p1)) + '" fill="' + esc(cor) + '"' +
           ' data-roda-bloco="' + esc(b.id) + '" data-roda-nome="' + esc(nome) + '"' +
           ' data-roda-tempo="' + esc(D.formatarMin(feito) + ' / ' + D.formatarMin(meta)) + '"></path>';
       }
@@ -11731,7 +11765,7 @@
 
     return '<div class="ciclo-roda-wrap">' +
       '<svg class="ciclo-roda-svg" viewBox="0 0 320 320" role="img" aria-label="Roda visual do ciclo de estudos com ' + D.formatarMin(totalMetaAtivo) + ' no ciclo atual">' +
-      '<circle class="ciclo-roda-trilho" cx="' + cx + '" cy="' + cy + '" r="' + ((rMid + 2 + rExt) / 2) + '" stroke-width="' + (rExt - rMid - 2) + '" fill="none" />' +
+      '<circle class="ciclo-roda-trilho" cx="' + cx + '" cy="' + cy + '" r="' + ((rMid + 2.5 + rExt) / 2) + '" stroke-width="' + (rExt - rMid - 2.5) + '" fill="none" />' +
       '<g class="ciclo-roda-interno">' + fatiasInt + '</g>' +
       '<g class="ciclo-roda-externo">' + fatiasExt + '</g>' +
       '</svg>' +
@@ -11746,8 +11780,12 @@
     const ciclo = state.plano.ciclo || { blocos: [], volta: 1 };
     const blocos = ciclo.blocos || [];
 
+    const comoFuncionaMini = '<button type="button" class="ciclo-como-mini" id="ciclo-como-usar-btn" title="Ver vídeo e explicação de como funciona o ciclo">? Como funciona</button>';
+
     if (blocos.length === 0) {
-      return (modoToggleHtml ? '<div class="card ciclo-barra-topo ciclo-barra-topo-vazio"><div class="ciclo-barra-topo-esq">' + modoToggleHtml + '</div><button type="button" class="botao-mini botao-quieto" id="ciclo-como-usar-btn">❓ Como funciona</button></div>' : '') +
+      return (modoToggleHtml
+        ? '<div class="card ciclo-barra-topo ciclo-barra-topo-vazio"><div class="ciclo-barra-topo-esq">' + modoToggleHtml + comoFuncionaMini + '</div></div>'
+        : '') +
         '<div class="card"><div class="estado-vazio"><span class="bolha bolha-pendente"></span>' +
         '<strong>Seu ciclo está vazio</strong>Gere uma fila ponderada pelas suas matérias (peso, incidência e seu desempenho) e ajuste as horas do jeito que preferir.' +
         '<p style="margin-top:1rem;display:flex;gap:0.6rem;justify-content:center;flex-wrap:wrap">' +
@@ -11795,7 +11833,29 @@
         }).join('') + '</div>'
       : '';
 
-    // Sequência de estudos do ciclo atual (estilo Estudei: lista limpa com filtro Finalizados)
+    // Explicação compacta no ícone ⓘ ao lado de "Sequência dos estudos" sobre entrada gradual nos ciclos
+    const futurosBlocos = blocos.filter(function (b) { return (b.voltaInicio || 1) > volta; });
+    let infoEvolucaoTexto = '';
+    if (futurosBlocos.length > 0) {
+      const porFase = {};
+      futurosBlocos.forEach(function (b) {
+        const v = b.voltaInicio || (volta + 1);
+        const d = D.disciplinaPorId(state, b.disciplinaId);
+        const nome = d ? d.nome : b.disciplinaId;
+        if (!porFase[v]) porFase[v] = [];
+        if (porFase[v].indexOf(nome) < 0) porFase[v].push(nome);
+      });
+      const fasesLinhas = Object.keys(porFase).sort(function (a, b) { return Number(a) - Number(b); }).map(function (v) {
+        return '<li><strong>Ciclo ' + v + ':</strong> entra ' + esc(porFase[v].join(', ')) + '</li>';
+      }).join('');
+      infoEvolucaoTexto = '<p><strong>Entrada gradual de matérias</strong></p>' +
+        '<p class="sub">Para não sobrecarregar o início, o ciclo começa com as disciplinas prioritárias e libera as demais conforme você avança:</p>' +
+        '<ul>' + fasesLinhas + '</ul>';
+    } else {
+      infoEvolucaoTexto = '<p><strong>Todas as disciplinas já estão ativas</strong></p>' +
+        '<p class="sub">A sequência abaixo já reúne todas as matérias do seu ciclo. Ao concluir todos os blocos, um novo ciclo começa automaticamente.</p>';
+    }
+
     const concluidosQtd = ativos.filter(function (b) { return (b.feitoMin || 0) >= (b.metaMin || 0); }).length;
     const seqVisiveis = cicloMostrarFinalizados
       ? ativos
@@ -11832,17 +11892,16 @@
         '</div></div>';
     }
 
-    // Painel principal em 2 colunas (Esquerda: Métricas + Sequência | Direita: Roda Visual)
-    let html = '<div class="ciclo-painel-top">' +
+    // Painel principal em 2 colunas (Esquerda: Métricas + Sequência | Direita: Roda Visual ampliada)
+    return '<div class="ciclo-painel-top">' +
       '<div class="card ciclo-barra-topo">' +
       '<div class="ciclo-barra-topo-linha1">' +
-      '<div class="ciclo-barra-topo-esq">' + (modoToggleHtml || '') + '</div>' +
+      '<div class="ciclo-barra-topo-esq">' + (modoToggleHtml || '') + comoFuncionaMini + '</div>' +
       '<div class="ciclo-barra-topo-dir">' +
       '<div class="ciclo-barra-resumo"><span class="ciclo-kicker">🔄 Ciclo ' + volta + ' em andamento</span>' +
       '<h3>Seu ciclo tem <span class="ciclo-total-destaque">' + D.formatarMin(totalCicloCompletoMin) + '</span> no total</h3></div>' +
       '</div></div>' +
       '<div class="ciclo-barra-topo-linha2">' +
-      '<button type="button" class="botao-mini botao-quieto" id="ciclo-como-usar-btn" title="Ver vídeo e explicação de como funciona o ciclo">❓ Como funciona o ciclo</button>' +
       '<div class="ciclo-cab-acoes">' +
       '<button type="button" class="botao" id="ciclo-editar-horas">⏱️ Ajustar horas do ciclo</button>' +
       '<button type="button" class="botao-mini botao-secundario" id="ciclo-gerar">✨ Replanejar</button>' +
@@ -11862,7 +11921,12 @@
       (prevTexto ? '<small class="ciclo-kpi-prev">🎯 ' + prevTexto + '</small>' : '') +
       '</div></div>' +
       '<div class="ciclo-seq-card">' +
-      '<div class="ciclo-seq-cab"><span class="ciclo-kpi-label">SEQUÊNCIA DOS ESTUDOS</span>' +
+      '<div class="ciclo-seq-cab">' +
+      '<div class="ciclo-seq-titulo-wrap"><span class="ciclo-kpi-label">SEQUÊNCIA DOS ESTUDOS</span>' +
+      '<details class="ciclo-info-pop">' +
+      '<summary class="ciclo-info-btn" aria-label="Sobre a entrada gradual das disciplinas nos ciclos" title="Sobre a evolução dos ciclos">i</summary>' +
+      '<div class="ciclo-info-balao">' + infoEvolucaoTexto + '</div>' +
+      '</details></div>' +
       '<label class="ciclo-seq-filtro"><input type="checkbox" id="ciclo-toggle-finalizados"' + (cicloMostrarFinalizados ? ' checked' : '') + '> Finalizados (' + concluidosQtd + ')</label></div>' +
       '<div class="ciclo-seq-lista">' +
       (seqVisiveis.length ? seqVisiveis.map(renderSequenciaItem).join('') : '<p class="sub" style="padding:0.75rem 0;text-align:center">Todos os blocos visíveis já foram concluídos!</p>') +
@@ -11879,86 +11943,6 @@
       '<p class="ciclo-roda-dica">Passe o mouse ou clique em uma fatia para ver a disciplina.</p>' +
       barraSegHtml +
       '</div></div></div></div>';
-
-    // Evolução por ciclos (colunas verticais Ciclo 1 | Ciclo 2 | Ciclo 3 | Ciclo 4+)
-    const maxVoltaInicio = blocos.reduce(function (m, b) { return Math.max(m, b.voltaInicio || 1); }, 1);
-    const fasesVisiveis = [];
-    const limiteInicial = Math.max(Math.min(maxVoltaInicio, 3), 1);
-    for (let v = 1; v <= Math.max(limiteInicial, volta); v++) {
-      if (v <= limiteInicial || v === volta) fasesVisiveis.push(v);
-    }
-
-    function renderBlocoColuna(b, modoColuna) {
-      const d = D.disciplinaPorId(state, b.disciplinaId);
-      const t = b.topicoId ? D.topicoPorId(state, b.topicoId) : null;
-      const feito = modoColuna === 'ativo' ? Math.min(b.feitoMin || 0, b.metaMin || 0) : (modoColuna === 'concluido' ? (b.metaMin || 0) : 0);
-      const completo = modoColuna === 'concluido' || (modoColuna === 'ativo' && feito >= (b.metaMin || 0));
-      const ehAtual = modoColuna === 'ativo' && atual && atual.id === b.id;
-      const cor = d ? d.cor : '#9A9DA3';
-      const ehNovoNaFase = (b.voltaInicio || 1) > 1 && modoColuna === 'futuro';
-      return '<div class="ciclo-bloco ciclo-bloco-compacto' + (completo ? ' completo' : '') + (ehAtual ? ' atual' : '') + (modoColuna === 'futuro' ? ' ciclo-bloco-bloqueado' : '') +
-        '" style="border-left-color:' + esc(cor) + '">' +
-        '<div class="ciclo-bloco-info">' +
-        '<div class="ciclo-bloco-topo"><span class="ciclo-bloco-nome">' + esc(d ? d.nome : b.disciplinaId) +
-        (ehAtual ? ' <span class="ciclo-badge-agora">agora</span>' : '') +
-        (ehNovoNaFase ? ' <span class="ciclo-badge-volta">+ nova</span>' : '') +
-        (completo ? ' <span class="ciclo-badge-ok">✓</span>' : '') + '</span>' +
-        '<span class="ciclo-bloco-min">' + D.formatarMin(b.metaMin || 0) + '</span></div>' +
-        (t ? '<span class="ciclo-bloco-topico">🎯 ' + esc(t.nome) + '</span>' : '') +
-        '</div>' +
-        '<div class="ciclo-bloco-acoes"><button class="botao-mini botao-quieto" data-ciclo-editar="' + esc(b.id) + '" aria-label="Editar">✏️</button></div></div>';
-    }
-
-    html += '<div class="card ciclo-card ciclo-evolucao-card">' +
-      '<div class="ciclo-evolucao-head"><div><h4>📈 Evolução dos ciclos</h4>' +
-      '<p class="sub">Veja como as disciplinas entram gradualmente do Ciclo 1 ao Ciclo 3 e nos próximos ciclos.</p></div></div>' +
-      '<div class="ciclo-colunas" role="list" aria-label="Colunas dos ciclos de estudo">';
-
-    fasesVisiveis.forEach(function (v) {
-      const modoColuna = v < volta ? 'concluido' : (v === volta ? 'ativo' : 'futuro');
-      const blocosDaColuna = modoColuna === 'futuro'
-        ? blocos.filter(function (b) { return (b.voltaInicio || 1) === v; })
-        : blocos.filter(function (b) { return (b.voltaInicio || 1) <= v; });
-      const totalColunaMin = blocos.filter(function (b) { return (b.voltaInicio || 1) <= v; })
-        .reduce(function (n, b) { return n + (b.metaMin || 0); }, 0);
-      const anterioresQtd = modoColuna === 'futuro'
-        ? blocos.filter(function (b) { return (b.voltaInicio || 1) < v; }).length
-        : 0;
-      const statusBadge = modoColuna === 'ativo'
-        ? '<span class="ciclo-col-badge ativo">Em andamento</span>'
-        : modoColuna === 'concluido'
-          ? '<span class="ciclo-col-badge ok">✓ Concluído</span>'
-          : '<span class="ciclo-col-badge futuro">🔒 Após Ciclo ' + (v - 1) + '</span>';
-
-      html += '<section class="ciclo-coluna ' + modoColuna + '" role="listitem">' +
-        '<header class="ciclo-coluna-cab">' +
-        '<div><h4>Ciclo ' + v + '</h4><span class="sub">' + D.formatarMin(totalColunaMin) + ' · ' + blocos.filter(function (b) { return (b.voltaInicio || 1) <= v; }).length + ' blocos</span></div>' +
-        statusBadge + '</header>';
-      if (anterioresQtd > 0) {
-        html += '<p class="ciclo-col-nota">Mantém os ' + anterioresQtd + ' blocos anteriores + adiciona:</p>';
-      }
-      html += '<div class="ciclo-lista">';
-      if (blocosDaColuna.length === 0) {
-        html += '<p class="sub" style="margin:0.4rem 0">Mantém todas as matérias do ciclo anterior.</p>';
-      } else {
-        blocosDaColuna.forEach(function (b) {
-          html += renderBlocoColuna(b, modoColuna);
-        });
-      }
-      html += '</div></section>';
-    });
-
-    const proximoDepois = Math.max(limiteInicial, volta) + 1;
-    html += '<section class="ciclo-coluna ciclo-coluna-proximo" role="listitem">' +
-      '<div class="ciclo-proximo-inner">' +
-      '<span class="ciclo-proximo-ic" aria-hidden="true">🚀</span>' +
-      '<h4>Ciclo ' + proximoDepois + '+</h4>' +
-      '<p class="sub">Os próximos ciclos aparecem automaticamente à medida que você conclui o Ciclo ' + volta + '.</p>' +
-      '</div></section></div>' +
-      '<details class="ciclo-como-usar" id="ciclo-como-usar"><summary>❓ Como usar o Ciclo de Estudos (com vídeo)</summary>' +
-      '<div class="ciclo-como-usar-corpo">' + guiaCicloConteudoHtml(false) + '</div></details>' +
-      '</div>';
-    return html;
   }
   // Tela de detalhes de um dia (a partir da visão mensal estilo Google)
   function abrirDetalhesDia(dataISO) {
