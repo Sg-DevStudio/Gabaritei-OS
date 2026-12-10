@@ -294,7 +294,10 @@
   // Revisões antigas sem origem foram geradas pelo sistema de repetição espaçada.
   function revisoesVisiveis(state) {
     return doPlanoAtivo(state, state.revisoes || []).filter(function (r) {
-      return r && (r.dataConcluida || r.origem === 'manual' || sugestoesRevisaoAtivas(state));
+      if (!r || r.dataConcluida) return !!r;
+      const topico = state.disciplinas && topicoPorId(state, r.topicoId);
+      if (topico && topico.orfao && topico.removidoDoEdital) return false;
+      return r.origem === 'manual' || sugestoesRevisaoAtivas(state);
     });
   }
 
@@ -420,6 +423,7 @@
     const sessoes = sessoesDoPlano(state);
     let somaPesos = 0, soma = 0;
     for (const t of disciplina.topicos) {
+      if (t.orfao) continue;
       const d = desempenhoTopico(sessoes, t.id);
       if (d.pct !== null) {
         const peso = t.incidencia_pct || 1;
@@ -1463,7 +1467,7 @@
     }
     (stateAtual.disciplinas || []).forEach(function (d) {
       d.topicos.forEach(function (t) {
-        statusAntigo[t.id] = { status: t.status, reaberto: !!t.reaberto };
+        statusAntigo[t.id] = { status: t.status, reaberto: !!t.reaberto, anotacoes: t.anotacoes };
         nomesAntigos[t.id] = { nome: t.nome, disciplinaId: d.id, disciplinaNome: d.nome, cor: d.cor };
       });
     });
@@ -1482,6 +1486,8 @@
             horas_estimadas: horasTeoriaTopico(t), semana_sugerida: t.semana_sugerida || null,
             status: antigo ? antigo.status : (t.status || 'pendente'),
             reaberto: antigo ? antigo.reaberto : !!t.reaberto,
+            anotacoes: antigo && antigo.anotacoes != null ? antigo.anotacoes : (t.anotacoes || ''),
+            observacoes: t.observacoes || '',
             orfao: false
           };
         })
@@ -1494,6 +1500,9 @@
     const idsComHistorico = new Set();
     (stateAtual.sessoes || []).forEach(function (s) { idsComHistorico.add(s.topicoId); });
     (stateAtual.revisoes || []).forEach(function (r) { idsComHistorico.add(r.topicoId); });
+    Object.keys(statusAntigo).forEach(function (id) {
+      if (statusAntigo[id].anotacoes) idsComHistorico.add(id);
+    });
 
     idsComHistorico.forEach(function (id) {
       if (idsNovos.has(id) || !nomesAntigos[id]) return;
@@ -1509,7 +1518,8 @@
       const antigo = statusAntigo[id] || {};
       disc.topicos.push({
         id: id, nome: info.nome, incidencia_pct: 0, prioridade: 3, horas_estimadas: 0,
-        semana_sugerida: null, status: antigo.status || 'pendente', reaberto: false, orfao: true
+        semana_sugerida: null, status: antigo.status || 'pendente', reaberto: false,
+        anotacoes: antigo.anotacoes || '', orfao: true
       });
     });
 
@@ -3071,45 +3081,76 @@
     return ordem.map(function (id) { return mapa[id]; });
   }
 
-  function validarMaterialEstudo(nome, inicio, fim, trecho) {
+  function validarMaterialEstudo(nome, inicio, fim, trecho, total) {
     const titulo = typeof nome === 'string' ? nome.trim() : '';
     const marcador = typeof trecho === 'string' ? trecho.trim() : '';
     const temInicio = inicio != null && inicio !== '';
     const temFim = fim != null && fim !== '';
-    if (!titulo && !temInicio && !temFim && !marcador) return { material: null };
+    const temTotal = total != null && total !== '';
+    if (!titulo && !temInicio && !temFim && !marcador && !temTotal) return { material: null };
     if (!titulo || titulo.length > 160) return { erro: 'Informe o nome do material (até 160 caracteres).' };
     if (marcador.length > 160) return { erro: 'O trecho estudado pode ter até 160 caracteres.' };
     const material = { nome: titulo };
-    if (marcador) material.trecho = marcador;
-    if (!temInicio && !temFim) return { material };
     const numero = n => typeof n === 'number' || (typeof n === 'string' && /^\d+$/.test(n)) ? Number(n) : NaN;
+    if (marcador) material.trecho = marcador;
+    if (temTotal) {
+      const totalPaginas = numero(total);
+      if (!Number.isInteger(totalPaginas) || totalPaginas < 1 || totalPaginas > 99999) {
+        return { erro: 'Informe o total de páginas do PDF entre 1 e 99.999.' };
+      }
+      material.totalPaginas = totalPaginas;
+    }
+    if (!temInicio && !temFim) return { material };
     const paginaInicial = numero(inicio), paginaFinal = temFim ? numero(fim) : paginaInicial;
     if (!temInicio || !Number.isInteger(paginaInicial) || !Number.isInteger(paginaFinal) ||
         paginaInicial < 1 || paginaFinal < paginaInicial || paginaFinal > 99999) {
       return { erro: 'Informe páginas entre 1 e 99.999, na ordem em que aparecem no material.' };
+    }
+    if (material.totalPaginas && paginaFinal > material.totalPaginas) {
+      return { erro: 'A página final está depois do fim do PDF.' };
     }
     return { material: Object.assign(material, { paginaInicial, paginaFinal }) };
   }
 
   function resumoMateriais(sessoes) {
     const materiais = new Map();
-    let registros = 0, paginas = 0;
+    let registros = 0;
     sessoes.forEach(function (sessao) {
       const salvo = sessao.materialEstudo;
       if (!salvo) return;
-      const { material } = validarMaterialEstudo(salvo.nome, salvo.paginaInicial, salvo.paginaFinal, salvo.trecho);
+      const { material } = validarMaterialEstudo(salvo.nome, salvo.paginaInicial, salvo.paginaFinal, salvo.trecho, salvo.totalPaginas);
       if (!material) return;
       const chave = material.nome.toLowerCase();
       const data = sessao.data + '|' + (sessao.registradoEm || '') + '|' + sessao.id;
-      const item = materiais.get(chave) || { nome: material.nome, registros: 0, paginas: 0, data: '', ultimoProgresso: null, dataProgresso: '' };
-      const lidas = material.paginaInicial ? material.paginaFinal - material.paginaInicial + 1 : 0;
-      if (data > item.data) { item.data = data; item.nome = material.nome; }
-      if ((lidas || material.trecho) && data > item.dataProgresso) { item.dataProgresso = data; item.ultimoProgresso = material; }
-      item.registros++; item.paginas += lidas;
-      registros++; paginas += lidas;
+      const item = materiais.get(chave) || { nome: material.nome, registros: 0, data: '', ultimoProgresso: null,
+        dataProgresso: '', dataTotal: '', totalPaginas: null, faixas: [] };
+      if (data > item.data) { item.data = data; item.nome = material.nome; item.topicoId = sessao.topicoId || null; }
+      if ((material.paginaInicial || material.trecho) && data > item.dataProgresso) {
+        item.dataProgresso = data; item.ultimoProgresso = material;
+      }
+      if (material.totalPaginas && data > item.dataTotal) {
+        item.dataTotal = data; item.totalPaginas = material.totalPaginas;
+      }
+      if (material.paginaInicial) item.faixas.push([material.paginaInicial, material.paginaFinal]);
+      item.registros++;
+      registros++;
       materiais.set(chave, item);
     });
-    return { registros, paginas, materiais: Array.from(materiais.values()).sort((a, b) => b.data.localeCompare(a.data)) };
+
+    const lista = Array.from(materiais.values()).sort((a, b) => b.data.localeCompare(a.data)).map(function (item) {
+      const { faixas, dataTotal, ...resumo } = item;
+      let paginas = 0, ultimaPagina = 0, primeiraLacuna = 0;
+      faixas.sort((a, b) => a[0] - b[0]).forEach(function ([inicio, fim]) {
+        if (!primeiraLacuna && inicio > ultimaPagina + 1) primeiraLacuna = ultimaPagina + 1;
+        paginas += Math.max(0, fim - Math.max(ultimaPagina, inicio - 1));
+        ultimaPagina = Math.max(ultimaPagina, fim);
+      });
+      const total = item.totalPaginas >= ultimaPagina ? item.totalPaginas : null;
+      const proxima = ultimaPagina < (total || 99999) ? ultimaPagina + 1 : primeiraLacuna || null;
+      return Object.assign(resumo, { paginas, ultimaPagina, totalPaginas: total,
+        proximaPagina: ultimaPagina || total ? proxima : null });
+    });
+    return { registros, paginas: lista.reduce((n, m) => n + m.paginas, 0), materiais: lista };
   }
 
   function atualizarQuestoesSessao(state, id, dados, esperada, agora) {
@@ -3121,7 +3162,7 @@
     if (dados.qFeitas === '' || dados.qCertas === '' || !Number.isInteger(feitas) || !Number.isInteger(certas) || feitas < 0 || feitas > 999 || certas < 0 || certas > feitas) return { ok: false, erro: 'Informe quantidades inteiras entre 0 e 999. Os acertos não podem superar as questões feitas.' };
     if (Object.prototype.hasOwnProperty.call(dados, 'materialEstudo')) {
       const valor = dados.materialEstudo || {};
-      const { material, erro } = validarMaterialEstudo(valor.nome, valor.paginaInicial, valor.paginaFinal, valor.trecho);
+      const { material, erro } = validarMaterialEstudo(valor.nome, valor.paginaInicial, valor.paginaFinal, valor.trecho, valor.totalPaginas);
       if (erro) return { ok: false, erro };
       if (material) sessao.materialEstudo = material;
       else delete sessao.materialEstudo;

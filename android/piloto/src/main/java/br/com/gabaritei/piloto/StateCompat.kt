@@ -67,6 +67,12 @@ object StateCompat {
                         val session=p.getJSONObject("session");val id=session.getString("id")
                         if(!removed(s,id)&&s.array("sessoes").objects().none{it.optString("id")==id}){
                             require(session.optDouble("duracaoMin")>0&&session.optInt("qCertas") in 0..session.optInt("qFeitas"))
+                            if(p.optBoolean("completed")&&p.has("studyNotes")){
+                                val note=p.getString("studyNotes").trim().take(2000)
+                                val current=topic.optString("anotacoes")
+                                if(!force&&p.optString("previousStudyNotes")!=current&&note!=current)throw SyncConflict("As observações deste tópico mudaram em outro aparelho. Confira qual versão manter.")
+                                if(note!=current)field(topic,"anotacoes",note,now)
+                            }
                             session.put("atualizadoEm",now);s.array("sessoes").put(session)
                             if(p.optBoolean("completed")&&topic.optString("status")!="dominado"){
                                 field(topic,"status","teoria_concluida",now)
@@ -162,7 +168,7 @@ object StateCompat {
                 Discipline(d.getString("id"),d.optString("nome"),d.array("topicos").objects().filter{!it.optBoolean("removidoDoEdital")&&!it.optBoolean("orfao")&&!it.optBoolean("androidArquivado")&&!deleted(s,"top",p.getString("id"),it.optString("id"))}.map{t->
                     val ref=source?.topics?.firstOrNull{it.id==t.optString("id")||it.name==t.optString("nome")}
                     val personal=p.array("links").objects().any{it.optString("tipo")=="trilha"&&it.optString("topicoChave")=="plano:${d.optString("id")}:${t.optString("id")}"}
-                    Topic(t.getString("id"),t.optString("nome"),if(personal)null else ref?.link,if(personal)"Links pessoais deste tópico" else ref?.note?:"Adicione um link de questões para este tópico.",ref?.noQuestions?:false,ref?.questionLinks.orEmpty())
+                    Topic(t.getString("id"),t.optString("nome"),if(personal)null else ref?.link,if(personal)"Links pessoais deste tópico" else ref?.note?:"Adicione um link de questões para este tópico.",ref?.noQuestions?:false,ref?.questionLinks.orEmpty(),t.optString("anotacoes"))
                 },d.optString("cor","#3B82F6"),d.optString("planejamentoStatus")=="paused",d.optBoolean("androidArquivada"))
             },origin,true,logoAsset=source?.logoAsset.orEmpty(),details=(JSONObject(source?.details?:"{}").also{details->meta.keys().forEach{key->details.put(key,meta.get(key))};details.put("titulo",meta.optString("concurso")).put("id",p.getString("id")).put("disciplinas",p.array("disciplinas"))}).toString())
         }

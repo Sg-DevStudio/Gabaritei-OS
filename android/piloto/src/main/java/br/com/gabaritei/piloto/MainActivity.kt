@@ -143,6 +143,8 @@ private fun duration(seconds:Long):String = "%02d:%02d:%02d".format(seconds/3600
     var achievementFromSettings by remember{mutableStateOf(false)}
     var creatingPlan by remember{mutableStateOf<Plan?>(null)}
     var freeStudy by remember{mutableStateOf(false)}
+    var startingMaterial by remember{mutableStateOf(MaterialDraft())}
+    var geminiNotebook by remember(account?.uid){mutableStateOf(false)}
     var preferGranApp by rememberSaveable{mutableStateOf(preferences.getBoolean("prefer_gran_app",true))}
     var reminderSettings by remember{mutableStateOf(false)}
     val catalogStatus by vm.catalogStatus.collectAsStateWithLifecycle()
@@ -209,11 +211,14 @@ private fun duration(seconds:Long):String = "%02d:%02d:%02d".format(seconds/3600
     val activeTopics=plan?.disciplines?.filter{!it.paused&&!it.archived}?.flatMap{it.topics}.orEmpty()
     val selected=nextStudy?.topic ?: activeTopics.find { it.id==settings?.topicId } ?: activeTopics.firstOrNull { t -> progress.none { it.planId==plan?.id && it.topicId==t.id && it.completed } } ?: plan?.topics?.firstOrNull() ?: plan?.let{Topic("","Nenhum tópico ativo",null,"")}
     val studyGoalMinutes=nextStudy?.remainingMinutes?:focusMinutes
-    LaunchedEffect(account?.uid,plan?.id){moreMenu=false;studyActions=false;editalTopic=null;chooseLink=null;record=null;recordingTimer=null;editLink=null;picker=false;discard=null;freeStudy=false;recordingBlock="";recordCategory=""}
+    LaunchedEffect(account?.uid,plan?.id){moreMenu=false;studyActions=false;editalTopic=null;chooseLink=null;record=null;recordingTimer=null;editLink=null;picker=false;discard=null;freeStudy=false;recordingBlock="";recordCategory="";startingMaterial=MaterialDraft()}
     val nextSuggested=scheduled.drop(1).firstOrNull()
     val current=sessions.filter { it.planId==plan?.id }
     val historyRecords=if(historyFree)sessions.filter{it.planId.isEmpty()} else current
     val activities=remember(plan,current,raw){if(plan==null)emptyList() else StudyMetrics.activities(plan,current,raw)}
+    val freeActivities=remember(sessions,raw){StudyMetrics.freeActivities(sessions,raw)}
+    val recentMaterials=remember(activities){materialProgress(activities)}
+    val recentFreeMaterials=remember(freeActivities){materialProgress(freeActivities)}
     val achievements=remember(plan,plans,sessions,progress,raw){StudyMetrics.achievements(plan,plans,sessions,progress,raw)}
     val completed=remember(outline,progress){outline?.let{EditalOutline.completed(it,progress)}.orEmpty()}
     val snackbar=remember { SnackbarHostState() }
@@ -234,17 +239,19 @@ private fun duration(seconds:Long):String = "%02d:%02d:%02d".format(seconds/3600
             syncFeedback={StudySyncFeedback(sync,pending,catalogBusy,account!=null,online){accountDialog=true};IconButton(onClick={accountDialog=true}){ProfileAvatar(profilePhoto,Modifier.size(28.dp).semantics{contentDescription="Conta e sincronização"})}})
     }else {
         Scaffold(snackbarHost={SnackbarHost(snackbar)},bottomBar={PrimaryNavigation(tab,moreMenu,onNavigate={tab=it},onStudy={studyActions=true},onMore={moreMenu=true})},topBar={
-            StudyTopBar(if(tab==0)"Gabaritei OS"else destinations[tab],profilePhoto,sync,pending,catalogBusy,account!=null,online,onHome={tab=0},onAccount={accountDialog=true},extraActions={if(tab==2||tab==9)PersonalAIAction(vm.practice)})
+            StudyTopBar(if(tab==0)"Gabaritei OS"else destinations[tab],profilePhoto,sync,pending,catalogBusy,account!=null,online,onHome={tab=0},onAccount={accountDialog=true},extraActions={
+                if(tab==2)IconButton(onClick={geminiNotebook=true}){Icon(painterResource(R.drawable.book_outline),"Enviar PDF ao NotebookLM")}
+                if(tab==2||tab==9)PersonalAIAction(vm.practice)
+            })
         }) { padding ->
             if(studyIntro||!ready)Box(Modifier.fillMaxSize().padding(padding),contentAlignment=Alignment.Center){if(error!=null)Text(error!!)else if(studyIntro)StudyLoading()else CircularProgressIndicator()}
             else if(tab==9)NativeEssaysScreen(vm.practice,Modifier.padding(padding))
             else if(tab==2&&(notebookSection!=0||plans.isEmpty()))NativeQuestionScreen(vm.practice,if(notebookSection==0)1 else notebookSection,{notebookSection=it},Modifier.padding(padding))
             else if(tab==8&&outline!=null)EditalScreen(outline,progress,pageScroll,Modifier.padding(padding),onTopic={editalTopic=it},onManage={organizeDisciplines=true;tab=5})
             else if(tab==3&&plan==null){
-                val free=remember(sessions,raw){StudyMetrics.freeActivities(sessions,raw)}
                 LazyColumn(Modifier.padding(padding).fillMaxSize(),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                     item{Text("Estudos livres",style=MaterialTheme.typography.titleMedium)}
-                    item{StudyMaterialStatistics(free)}
+                    item{StudyMaterialStatistics(freeActivities){startingMaterial=it.draft();freeStudy=true}}
                 }
             }
             else if(plans.isEmpty())Column(Modifier.padding(padding).padding(20.dp).fillMaxSize(),verticalArrangement=Arrangement.spacedBy(16.dp)){
@@ -350,7 +357,14 @@ private fun duration(seconds:Long):String = "%02d:%02d:%02d".format(seconds/3600
                         }
                     }
                     }
-                    3 -> {item{StatisticsScreen(outline?:plan,activities,progress,raw,sessions,onOpen,achievements)}}
+                    3 -> {item{StatisticsScreen(outline?:plan,activities,progress,raw,sessions,onOpen,achievements){material->
+                        startingMaterial=material.draft()
+                        if(material.topicId==null)freeStudy=true
+                        else{
+                            recordingTimer=null;recordingBlock="";recordCategory="teoria"
+                            record=plan to (activeTopics.find{it.id==material.topicId}?:selected)
+                        }
+                    }}}
                     5 -> {item{Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
                         if(organizeDisciplines){TextButton(onClick={organizeDisciplines=false}){Icon(Icons.AutoMirrored.Outlined.ArrowBack,null);Text("Voltar ao planejamento")};DisciplineManager(plan,raw,vm)}
                         else{OutlinedButton(onClick={organizeDisciplines=true},modifier=Modifier.fillMaxWidth()){Icon(painterResource(R.drawable.book_outline),null,Modifier.size(18.dp));Spacer(Modifier.width(8.dp));Text("Organizar disciplinas")};PlanningScreen(plan,raw,vm,onRecord={topic,reference->recordingTimer=null;recordingBlock=reference;recordCategory=DailyStudyPlan.pending(raw,plan,today).find{it.reference==reference}?.kind.orEmpty();record=plan to topic},onStart={topic,blockId->vm.start(plan,topic,blockId);tab=0})}
@@ -385,13 +399,18 @@ private fun duration(seconds:Long):String = "%02d:%02d:%02d".format(seconds/3600
             Text(outline.discipline(t).name,style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
             Text(t.name,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
             Text(if(t.id in completed)"Concluído no edital"else"Pendente no edital",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            if(t.studyNotes.isNotBlank()){
+                Text("Observações do tópico",style=MaterialTheme.typography.labelMedium)
+                Text(t.studyNotes,style=MaterialTheme.typography.bodyMedium,maxLines=8,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
             val active=activeTopics.any{it.id==t.id}
             Button(onClick={editalTopic=null;if(active&&plan!=null){vm.select(plan,t);tab=0}else tab=6},modifier=Modifier.fillMaxWidth()){Text(if(active)"Escolher para estudar"else"Organizar na rotina")}
             val links=notebookLinks[t.id].orEmpty().distinctBy{it.url}
             if(links.isNotEmpty())OutlinedButton(onClick={editalTopic=null;if(links.size==1)onOpen(links.single().url)else chooseLink=t},modifier=Modifier.fillMaxWidth()){Text("Resolver questões")}
         }
     }}
-    if(freeStudy)FreeStudyDialog(vm){freeStudy=false}
+    if(freeStudy)FreeStudyDialog(vm,startingMaterial,recentFreeMaterials){freeStudy=false;startingMaterial=MaterialDraft()}
+    if(geminiNotebook)GeminiNotebookDialog(account?.email,onClose={geminiNotebook=false},onOpen=onOpen)
     if(accountDialog)SettingsCenter(profilePhoto,account?.name?:"Perfil local",fullscreen,onClose={accountDialog=false},onStatistics={accountDialog=false;tab=3;scope.launch{scrollStates[3].scrollToItem(0)}},onPlanning={accountDialog=false;tab=5},onRevisions={accountDialog=false;tab=7},onNotebook={accountDialog=false;tab=2},home={if(ready)HomeLayoutEditor(raw,account?.uid.orEmpty()){value,done->vm.setHomeLayout(value,account?.uid.orEmpty(),done)}else Text("Carregando preferências…")},profile={
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
             ProfileAvatar(profilePhoto,Modifier.size(64.dp))
@@ -450,7 +469,7 @@ private fun duration(seconds:Long):String = "%02d:%02d:%02d".format(seconds/3600
     if(confirmRemote)AlertDialog(onDismissRequest={confirmRemote=false},title={Text("Manter os dados do site?")},text={Text("As alterações pendentes serão guardadas em uma cópia local de recuperação e deixarão de ser enviadas. O app baixará o histórico do site.")},confirmButton={TextButton(onClick={confirmRemote=false;vm.keepRemote()}){Text("Manter versão do site")}},dismissButton={TextButton(onClick={confirmRemote=false}){Text("Cancelar")}})
     if(howTo)AlertDialog(onDismissRequest={howTo=false},title={Text("Como usar?")},text={Text("Toque no subtópico para resolver. Se houver mais de um link, escolha a plataforma. Pressione o subtópico para editar ou adicionar links.")},confirmButton={TextButton(onClick={howTo=false}){Text("Fechar")}})
     if(picker&&plan!=null) TopicPicker(plan,progress.filter{it.planId==plan.id},selected?.id,onClose={picker=false},onSelect={vm.select(plan,it);picker=false})
-    record?.let { (p,t) -> RecordDialog(p,t,recordingTimer,vm,recordCategory,recordingBlock,onClose={record=null;recordingTimer=null;recordCategory="";recordingBlock=""}) }
+    record?.let { (p,t) -> RecordDialog(p,t,recordingTimer,vm,recordCategory,recordingBlock,startingMaterial,recentMaterials,onClose={record=null;recordingTimer=null;recordCategory="";recordingBlock="";startingMaterial=MaterialDraft()}) }
     chooseLink?.let{t->if(plan!=null)NotebookChooser(t,notebookLinks[t.id].orEmpty().distinctBy{it.url},onClose={chooseLink=null},onOpen={chooseLink=null;onOpen(it)})}
     editLink?.let{t->if(plan!=null)NotebookLinksDialog(t,notebookLinks[t.id].orEmpty(),onClose={editLink=null},onSave={old,url,name,remove,done->vm.saveNotebookLink(plan,t,old,url,name,remove,done)})}
     discard?.let { t -> AlertDialog(onDismissRequest={discard=null},title={Text("Descartar cronômetro?")},text={Text("Este tempo não será registrado no histórico.")},confirmButton={TextButton(onClick={vm.discard(t);discard=null}){Text("Descartar")}},dismissButton={TextButton(onClick={discard=null}){Text("Continuar estudando")}}) }
@@ -483,14 +502,15 @@ private fun duration(seconds:Long):String = "%02d:%02d:%02d".format(seconds/3600
         }
     }
 }
-@Composable private fun RecordDialog(plan:Plan,topic:Topic,timer:Timer?,vm:PilotViewModel,initialCategory:String="",blockReference:String="",onClose:()->Unit) {
+@Composable private fun RecordDialog(plan:Plan,topic:Topic,timer:Timer?,vm:PilotViewModel,initialCategory:String,blockReference:String,initialMaterial:MaterialDraft,recent:List<MaterialProgress>,onClose:()->Unit) {
     val id=remember{timer?.sessionId?:UUID.randomUUID().toString()}
     var minutes by rememberSaveable{mutableStateOf("")};var questions by rememberSaveable{mutableStateOf("0")};var correct by rememberSaveable{mutableStateOf("0")}
     var completed by rememberSaveable{mutableStateOf(false)};var saving by remember{mutableStateOf(false)}
     var validationMessage by remember{mutableStateOf<String?>(null)}
     var category by rememberSaveable{mutableStateOf(initialCategory)}
     var studyDate by rememberSaveable{mutableStateOf(LocalDate.now().toString())}
-    var materialDraft by rememberSaveable(stateSaver=MaterialDraft.saver){mutableStateOf(MaterialDraft())}
+    var materialDraft by rememberSaveable(stateSaver=MaterialDraft.saver){mutableStateOf(initialMaterial)}
+    var studyNotes by rememberSaveable{mutableStateOf(topic.studyNotes)}
     AlertDialog(onDismissRequest={if(!saving)onClose()},title={Text("Registrar estudo")},text={
         Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             Text(topic.name)
@@ -500,8 +520,10 @@ private fun duration(seconds:Long):String = "%02d:%02d:%02d".format(seconds/3600
             else Text("Tempo estudado: ${duration(timer.seconds)}")
             OutlinedTextField(questions,{questions=it},label={Text("Questões resolvidas")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),singleLine=true)
             OutlinedTextField(correct,{correct=it},label={Text("Acertos")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),singleLine=true)
-            StudyMaterialFields(materialDraft){materialDraft=it}
+            StudyMaterialFields(materialDraft,recent){materialDraft=it}
             Row(verticalAlignment=Alignment.CenterVertically){Checkbox(completed,{completed=it});Text("Concluir tópico no edital")}
+            if(completed)OutlinedTextField(studyNotes,{studyNotes=it.take(2000)},Modifier.fillMaxWidth(),
+                label={Text("Observações do tópico (opcional)")},placeholder={Text("Pontos importantes, dúvidas ou o que revisar")},minLines=3,maxLines=6)
             validationMessage?.let{Text(it,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)}
         }
     },confirmButton={TextButton(enabled=!saving,onClick={
@@ -512,7 +534,7 @@ private fun duration(seconds:Long):String = "%02d:%02d:%02d".format(seconds/3600
         if(validation!=null){validationMessage=validation;return@TextButton}
         val day=runCatching{LocalDate.parse(studyDate)}.getOrNull();if(day==null||day.isAfter(LocalDate.now())){validationMessage="Confira a data do estudo.";return@TextButton}
         val material=try{materialDraft.parse()}catch(e:IllegalArgumentException){validationMessage=e.message;return@TextButton}
-        validationMessage=null;saving=true;vm.save(plan,topic,input,completed,timer,id,category,day,blockReference=blockReference,material=material,failed={saving=false;validationMessage="Não foi possível salvar. Tente novamente."}){onClose()}
+        validationMessage=null;saving=true;vm.save(plan,topic,input,completed,timer,id,category,day,blockReference=blockReference,material=material,studyNotes=studyNotes,failed={saving=false;validationMessage="Não foi possível salvar. Tente novamente."}){onClose()}
     }){Text(if(saving)"Salvando…" else "Salvar registro")}},dismissButton={TextButton(enabled=!saving,onClick=onClose){Text("Cancelar")}})
 }
 internal fun searchKey(value:String)=java.text.Normalizer.normalize(value,java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}"),"").lowercase(Locale.ROOT)

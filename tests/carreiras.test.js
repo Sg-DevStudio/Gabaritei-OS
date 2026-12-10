@@ -193,7 +193,7 @@ test('cópias antigas do TRF2 e da UFRJ entram em Concursos sem duplicar nem per
   const contexto = {
     window: { Store: S }, D: D,
     state: { editais: [trf2, ufrj], config: { carreirasPersonalizadas: [] } },
-    catalogoEditaisBase: editais, catalogoCarreirasBase: carreiras,
+    referenciaCpii: null, catalogoEditaisBase: editais, catalogoCarreirasBase: carreiras,
     catalogoGlobalEditais: [ufrj], usuarioAdmin: function () { return true; }
   };
   vm.runInNewContext(appSource.slice(appSource.indexOf('  function clonarJson('), appSource.indexOf('  function calculadoraDoEdital(')), contexto);
@@ -226,7 +226,7 @@ test('excluir um plano distribuído preserva os estudos e impede seu retorno por
   const estudosAntes = JSON.stringify(planos);
   const ctx = {
     window: { Store: S }, D: D, state: { editais: [], planos: planos, config: {} },
-    catalogoEditaisBase: bases, catalogoCarreirasBase: [], catalogoGlobalEditais: [],
+    referenciaCpii: null, catalogoEditaisBase: bases, catalogoCarreirasBase: [], catalogoGlobalEditais: [],
     usuarioAdmin: function () { return true; }
   };
   vm.runInNewContext(appSource.slice(appSource.indexOf('  function clonarJson('), appSource.indexOf('  function calculadoraDoEdital(')), ctx);
@@ -250,7 +250,7 @@ test('descrição personalizada ou apagada persiste ao salvar e recarregar o TRF
   const edit = JSON.parse(JSON.stringify(trf2));
   edit._globalId = trf2.id;
   const ctx = {
-    editorEdital: edit, catalogoEditaisBase: [trf2], usuarioAdmin: function () { return false; },
+    referenciaCpii: null, editorEdital: edit, catalogoEditaisBase: [trf2], usuarioAdmin: function () { return false; },
     sincronizarEditorDoDom: function () {}, gerarIdsEdital: function () {}, normalizarListaCorte: function (v) { return v; }, D: D,
     state: { editais: [] }, salvar: function () {}, fecharModal: function () {}, render: function () {}, toast: function () {}
   };
@@ -280,7 +280,7 @@ test('carreiras globais e pessoais preservam a descrição alterada ou vazia dep
     const edit = JSON.parse(JSON.stringify(bases[0]));
     edit._editId = edit.id;
     const ctx = {
-      editorEdital: edit, catalogoEditaisBase: [], catalogoCarreirasBase: bases, catalogoGlobalEditais: [],
+      referenciaCpii: null, editorEdital: edit, catalogoEditaisBase: [], catalogoCarreirasBase: bases, catalogoGlobalEditais: [],
       usuarioAdmin: function () { return admin; }, window: { Store: S }, D: D,
       sincronizarEditorDoDom: function () {}, gerarIdsEdital: function () {},
       state: { editais: [], config: { carreirasPersonalizadas: [] } },

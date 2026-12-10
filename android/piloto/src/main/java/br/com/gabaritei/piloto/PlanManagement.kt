@@ -61,16 +61,16 @@ import java.util.UUID
     confirmation?.let{p->AlertDialog(onDismissRequest={confirmation=null},title={Text(if(p.optBoolean("archived"))"Arquivar na sua rotina?" else "Restaurar?")},text={Text("O histórico de estudos será preservado. Você pode restaurar o conteúdo depois. O edital original do catálogo não será alterado.")},confirmButton={TextButton(onClick={vm.edit(plan,p);confirmation=null}){Text("Confirmar")}},dismissButton={TextButton(onClick={confirmation=null}){Text("Cancelar")}})}
 }
 
-@Composable fun FreeStudyDialog(vm:PilotViewModel,onClose:()->Unit){
+@Composable internal fun FreeStudyDialog(vm:PilotViewModel,initialMaterial:MaterialDraft=MaterialDraft(),recent:List<MaterialProgress> = emptyList(),onClose:()->Unit){
     val id=remember{UUID.randomUUID().toString()};var title by rememberSaveable{mutableStateOf("")};var minutes by rememberSaveable{mutableStateOf("")};var q by rememberSaveable{mutableStateOf("0")};var c by rememberSaveable{mutableStateOf("0")};var date by rememberSaveable{mutableStateOf(LocalDate.now().toString())};var type by rememberSaveable{mutableStateOf("teoria")};var error by remember{mutableStateOf<String?>(null)};var saving by remember{mutableStateOf(false)}
-    var materialDraft by rememberSaveable(stateSaver=MaterialDraft.saver){mutableStateOf(MaterialDraft())}
+    var materialDraft by rememberSaveable(stateSaver=MaterialDraft.saver){mutableStateOf(initialMaterial)}
     AlertDialog(containerColor=MaterialTheme.colorScheme.surface,onDismissRequest={if(!saving)onClose()},title={Text("Estudo livre")},text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
         Text("Fica separado das estatísticas do concurso.",style=MaterialTheme.typography.bodySmall)
         OutlinedTextField(title,{title=it},label={Text("O que você estudou?")});StudyDateField("Data",date){date=it}
         Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){listOf("teoria" to "Teoria","questoes" to "Questões","revisao" to "Revisão").forEach{(key,label)->FilterChip(type==key,{type=key},label={Text(label,fontSize=11.sp)})}}
         OutlinedTextField(minutes,{minutes=it},label={Text("Minutos estudados")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))
         OutlinedTextField(q,{q=it},label={Text("Questões")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number));OutlinedTextField(c,{c=it},label={Text("Acertos")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))
-        StudyMaterialFields(materialDraft){materialDraft=it}
+        StudyMaterialFields(materialDraft,recent){materialDraft=it}
         error?.let{Text(it,color=MaterialTheme.colorScheme.error)}
     }},confirmButton={TextButton(enabled=!saving,onClick={val day=runCatching{LocalDate.parse(date)}.getOrNull();val input=StudyInput((minutes.toLongOrNull()?:0)*60,q.toIntOrNull()?:-1,c.toIntOrNull()?:-1);val bad=StudyRules.error(input)
         if(day==null||day.isAfter(LocalDate.now())||title.isBlank()||bad!=null)error=bad?:"Confira o nome e a data." else {

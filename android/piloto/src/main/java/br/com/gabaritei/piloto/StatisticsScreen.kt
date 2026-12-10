@@ -40,7 +40,7 @@ import org.json.JSONObject
     }
 }
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable fun StatisticsScreen(plan:Plan,activities:List<StudyActivity>,progress:List<Progress>,raw:String="{}",sessions:List<Session> = emptyList(),onOpen:(String)->Unit={},achievements:List<Achievement> = emptyList()){
+@Composable internal fun StatisticsScreen(plan:Plan,activities:List<StudyActivity>,progress:List<Progress>,raw:String="{}",sessions:List<Session> = emptyList(),onOpen:(String)->Unit={},achievements:List<Achievement> = emptyList(),onContinueMaterial:((MaterialProgress)->Unit)?=null){
     val context=androidx.compose.ui.platform.LocalContext.current
     val preferences=remember{context.getSharedPreferences("statistics_display",0)}
     val preferenceKey="metrics:${plan.owner.ifEmpty{"guest"}}"
@@ -54,7 +54,12 @@ import org.json.JSONObject
     var resolving by remember{mutableStateOf<Topic?>(null)}
     val today=LocalDate.now()
     val free=remember(raw,sessions){StudyMetrics.freeActivities(sessions,raw)}
-    val all=remember(activities,free,includeFree){activities+if(includeFree)free else emptyList()}
+    val archivedTopics=remember(raw,plan.id){
+        runCatching{JSONObject(raw).array("planos").objects().find{it.optString("id")==plan.id}
+            ?.array("disciplinas")?.objects().orEmpty().flatMap{it.array("topicos").objects()}
+            .filter{it.optBoolean("orfao")||it.optBoolean("removidoDoEdital")}.map{it.optString("id")}.toSet()}.getOrDefault(emptySet())
+    }
+    val all=remember(activities,free,includeFree,archivedTopics){activities.filter{it.topic.orEmpty() !in archivedTopics}+if(includeFree)free else emptyList()}
     val from=if(period<0)runCatching{LocalDate.parse(start)}.getOrDefault(today)else if(period==0)minOf(all.minOfOrNull{it.date}?:today,today)else today.minusDays(period-1L)
     val until=if(period<0)runCatching{LocalDate.parse(end)}.getOrDefault(today)else today
     val data=remember(all,from,until,discipline,topic,kind){all.filter{it.date>=from&&it.date<=until&&(discipline.isEmpty()||it.discipline==discipline)&&(topic.isEmpty()||it.topic==topic)&&(kind.isEmpty()||it.category==kind)}}
@@ -78,7 +83,7 @@ import org.json.JSONObject
                 if("accuracy" in displayed)AccuracyCard(total)
                 if("questions" in displayed&&"accuracy" !in displayed)MetricTile("Questões resolvidas",StatisticsModel.number(total.questions.toDouble()),Modifier.fillMaxWidth())
                 if("time" in displayed)MetricTile("Tempo estudado",StudyMetrics.time(total.minutes),Modifier.fillMaxWidth())
-                StudyMaterialStatistics(data)
+                StudyMaterialStatistics(data, onContinueMaterial)
                 if("progress" in displayed){val topics=plan.disciplines.filter{discipline.isEmpty()||it.id==discipline}.flatMap{it.topics}.filter{topic.isEmpty()||it.id==topic};val done=topics.count{it.id in completed}
                     Block{Text("Progresso no edital",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold);Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)){Text(StatisticsModel.percent(if(topics.isEmpty())null else done*100.0/topics.size),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold);Text("$done de ${topics.size} tópicos",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)};LinearProgressIndicator(progress={if(topics.isEmpty())0f else done.toFloat()/topics.size},modifier=Modifier.fillMaxWidth());Text("Acumulado; não depende do período.",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
                 }

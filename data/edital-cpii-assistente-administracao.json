@@ -5,7 +5,7 @@
   "titulo": "Colégio Pedro II — Assistente em Administração (Edital TAE nº 26/2023)",
   "banca": "Pró-Reitoria de Gestão de Pessoas do Colégio Pedro II",
   "cargo": "Assistente em Administração (Classe D / nível médio - PCCTAE)",
-  "fonte": "Edital TAE nº 26/2023, Tabela 4 e Anexo 3: https://jcconcursos.com.br/media/uploads/anexos/concurso-colegio-pedro-ii-edital-26-2023.pdf | Prova aplicada em 04/02/2024: https://arquivos.qconcursos.com/prova/arquivo_prova/131585/colegio-pedro-ii-2024-colegio-pedro-ii-assistente-em-administracao-prova.pdf | Estatísticas TEC Concursos, filtro 2024: https://www.tecconcursos.com.br/guias/cp-ii-2023/assistente-em-administracao-cp-ii/-/- | Pesquisa em 02/10/2026.",
+  "fonte": "Edital TAE nº 26/2023, Tabela 4 e Anexo 3: https://dhuimigracao.cp2.g12.br/dhui_arquivos/ano_2023/certame_0430/oferta_0491/EDITAL_TAE_N_26_D_E05_09_23_VERSAO_FINAL_1.pdf | Prova aplicada em 04/02/2024: https://arquivos.qconcursos.com/prova/arquivo_prova/131585/colegio-pedro-ii-2024-colegio-pedro-ii-assistente-em-administracao-prova.pdf | Estatísticas TEC Concursos, filtro 2024: https://www.tecconcursos.com.br/guias/cp-ii-2023/assistente-em-administracao-cp-ii/-/- | Pesquisa em 02/10/2026.",
   "disciplinas": [
     {
       "id": "POR",
@@ -27,7 +27,7 @@
         {
           "id": "POR-02",
           "nome": "Sequências textuais (narração, argumentação, descrição, instrução)",
-          "incidencia_pct": 3,
+          "incidencia_pct": 2,
           "prioridade": 3,
           "horas_estimadas": 3,
           "semana_sugerida": 2,
@@ -35,11 +35,21 @@
           "questoes_referencia": 0
         },
         {
-          "id": "POR-03",
-          "nome": "Linguagem verbal e não verbal; variações linguísticas; funções da linguagem",
-          "incidencia_pct": 3,
+          "id": "POR-10",
+          "nome": "Linguagem verbal e não verbal e funções da linguagem",
+          "incidencia_pct": 2,
           "prioridade": 3,
-          "horas_estimadas": 3,
+          "horas_estimadas": 2,
+          "semana_sugerida": 3,
+          "status": "pendente",
+          "questoes_referencia": 0
+        },
+        {
+          "id": "POR-11",
+          "nome": "Variações linguísticas e adequação da linguagem à situação de uso",
+          "incidencia_pct": 2,
+          "prioridade": 3,
+          "horas_estimadas": 1,
           "semana_sugerida": 3,
           "status": "pendente",
           "questoes_referencia": 0
@@ -86,7 +96,7 @@
         },
         {
           "id": "POR-08",
-          "nome": "Semântica — denotação, conotação, figuras de linguagem",
+          "nome": "Semântica — denotação, conotação, polissemia, sinonímia, antonímia e figuras de linguagem",
           "incidencia_pct": 30,
           "prioridade": 1,
           "horas_estimadas": 3,
@@ -95,14 +105,25 @@
           "questoes_referencia": 7
         },
         {
-          "id": "POR-09",
-          "nome": "Ortografia, pontuação e acentuação; tipos e normas de composição da redação oficial",
-          "incidencia_pct": 2,
+          "id": "POR-12",
+          "nome": "Ortografia, pontuação e acentuação",
+          "incidencia_pct": 1,
           "prioridade": 3,
-          "horas_estimadas": 5,
+          "horas_estimadas": 3,
           "semana_sugerida": 9,
           "status": "pendente",
           "questoes_referencia": 0
+        },
+        {
+          "id": "POR-13",
+          "nome": "Redação oficial — tipos e normas de composição",
+          "incidencia_pct": 1,
+          "prioridade": 3,
+          "horas_estimadas": 2,
+          "semana_sugerida": 9,
+          "status": "pendente",
+          "questoes_referencia": 0,
+          "observacoes": "O edital também cobra redação oficial nos conhecimentos específicos. Aproveite a mesma leitura do manual e registre as questões no bloco em que foram cobradas."
         }
       ],
       "blocoProva": "POR",
@@ -126,7 +147,7 @@
         {
           "id": "INF-01",
           "nome": "Hardware, software, periféricos e dispositivos de armazenamento",
-          "incidencia_pct": 12,
+          "incidencia_pct": 11,
           "prioridade": 1,
           "horas_estimadas": 4,
           "semana_sugerida": 1,
@@ -135,7 +156,7 @@
         },
         {
           "id": "INF-02",
-          "nome": "Sistema Operacional Microsoft Windows",
+          "nome": "Sistema operacional Microsoft Windows 7",
           "incidencia_pct": 20,
           "prioridade": 1,
           "horas_estimadas": 4,
@@ -175,7 +196,7 @@
         },
         {
           "id": "INF-06",
-          "nome": "Redes de computadores, Internet e navegadores (Edge, Firefox, Chrome)",
+          "nome": "Redes, internet e navegadores (Edge, Internet Explorer, Firefox e Chrome)",
           "incidencia_pct": 20,
           "prioridade": 1,
           "horas_estimadas": 4,
@@ -184,19 +205,29 @@
           "questoes_referencia": 2
         },
         {
-          "id": "INF-07",
-          "nome": "Correio eletrônico e Google Meet",
+          "id": "INF-09",
+          "nome": "Correio eletrônico",
+          "incidencia_pct": 2,
+          "prioridade": 3,
+          "horas_estimadas": 1,
+          "semana_sugerida": 7,
+          "status": "pendente",
+          "questoes_referencia": 0
+        },
+        {
+          "id": "INF-10",
+          "nome": "Google Meet",
           "incidencia_pct": 11,
           "prioridade": 1,
-          "horas_estimadas": 2,
+          "horas_estimadas": 1,
           "semana_sugerida": 7,
           "status": "pendente",
           "questoes_referencia": 1
         },
         {
           "id": "INF-08",
-          "nome": "Segurança da informação (antivírus, firewall)",
-          "incidencia_pct": 3,
+          "nome": "Segurança da informação — vírus, worms, cavalos de Troia, antivírus e firewall",
+          "incidencia_pct": 2,
           "prioridade": 3,
           "horas_estimadas": 3,
           "semana_sugerida": 8,
@@ -260,7 +291,7 @@
         },
         {
           "id": "RLM-05",
-          "nome": "Resolução de problemas (raciocínio quantitativo)",
+          "nome": "Resolução de problemas e compreensão de textos matemáticos",
           "incidencia_pct": 18,
           "prioridade": 2,
           "horas_estimadas": 7,
@@ -283,11 +314,40 @@
       "base_teorica": "lei_seca",
       "topicos": [
         {
-          "id": "LEG-01",
-          "nome": "Constituição Federal — Títulos I e II; Título III, Cap. VII, Seções I e II; Título VIII, Caps. III e IV",
-          "incidencia_pct": 18,
+          "id": "LEG-11",
+          "nome": "Constituição Federal — princípios fundamentais (Título I)",
+          "incidencia_pct": 2,
           "prioridade": 1,
-          "horas_estimadas": 8,
+          "horas_estimadas": 1,
+          "semana_sugerida": 2,
+          "status": "pendente"
+        },
+        {
+          "id": "LEG-12",
+          "nome": "Constituição Federal — direitos e garantias fundamentais (Título II)",
+          "incidencia_pct": 6,
+          "prioridade": 1,
+          "horas_estimadas": 3,
+          "semana_sugerida": 2,
+          "status": "pendente",
+          "observacoes": "Inclui direitos e deveres individuais e coletivos, direitos sociais, nacionalidade, direitos políticos e partidos políticos."
+        },
+        {
+          "id": "LEG-13",
+          "nome": "Constituição Federal — Administração Pública (Título III, cap. VII, seções I e II)",
+          "incidencia_pct": 6,
+          "prioridade": 1,
+          "horas_estimadas": 2,
+          "semana_sugerida": 2,
+          "status": "pendente",
+          "observacoes": "Estude as disposições gerais e as regras constitucionais dos servidores públicos. Aproveite essa leitura ao revisar os princípios da Administração Pública em Direito Administrativo."
+        },
+        {
+          "id": "LEG-14",
+          "nome": "Constituição Federal — educação, cultura, desporto, ciência, tecnologia e inovação (Título VIII, caps. III e IV)",
+          "incidencia_pct": 4,
+          "prioridade": 1,
+          "horas_estimadas": 2,
           "semana_sugerida": 2,
           "status": "pendente"
         },
@@ -310,11 +370,20 @@
           "status": "pendente"
         },
         {
-          "id": "LEG-04",
-          "nome": "Lei 11.091/2005 — Plano de Carreira dos Cargos TAE (PCCTAE); Lei 11.892/2008 — Rede Federal de Educação",
-          "incidencia_pct": 10,
+          "id": "LEG-15",
+          "nome": "Lei 11.091/2005 — Plano de Carreira dos Cargos TAE (PCCTAE)",
+          "incidencia_pct": 5,
           "prioridade": 1,
-          "horas_estimadas": 4,
+          "horas_estimadas": 2,
+          "semana_sugerida": 6,
+          "status": "pendente"
+        },
+        {
+          "id": "LEG-16",
+          "nome": "Lei 11.892/2008 — Rede Federal de Educação Profissional, Científica e Tecnológica",
+          "incidencia_pct": 5,
+          "prioridade": 1,
+          "horas_estimadas": 2,
           "semana_sugerida": 6,
           "status": "pendente"
         },
@@ -325,7 +394,8 @@
           "prioridade": 2,
           "horas_estimadas": 4,
           "semana_sugerida": 7,
-          "status": "pendente"
+          "status": "pendente",
+          "observacoes": "A Lei 9.784/1999 também consta nos conhecimentos específicos. Registre a leitura da lei aqui e a prática do bloco específico em Direito Administrativo."
         },
         {
           "id": "LEG-06",
@@ -343,7 +413,8 @@
           "prioridade": 2,
           "horas_estimadas": 3,
           "semana_sugerida": 9,
-          "status": "pendente"
+          "status": "pendente",
+          "observacoes": "Estude a Lei de Acesso à Informação com seu regulamento federal. O Decreto 7.724/2012 detalha como a lei é aplicada."
         },
         {
           "id": "LEG-08",
@@ -395,7 +466,8 @@
           "horas_estimadas": 5,
           "semana_sugerida": 1,
           "status": "pendente",
-          "questoes_referencia": 0
+          "questoes_referencia": 0,
+          "observacoes": "A leitura da Constituição em Legislação já cobre os princípios expressos no art. 37. Use este tópico para aprofundar os princípios administrativos e praticar questões específicas."
         },
         {
           "id": "DAD-02",
@@ -445,7 +517,8 @@
           "horas_estimadas": 3,
           "semana_sugerida": 6,
           "status": "pendente",
-          "questoes_referencia": 1
+          "questoes_referencia": 1,
+          "observacoes": "A leitura da Lei 9.784/1999 é compartilhada com Legislação. Use este tópico para exercícios do bloco específico e registre cada questão uma vez."
         }
       ],
       "blocoProva": "ESP",
@@ -469,7 +542,7 @@
         {
           "id": "ADM-01",
           "nome": "Abordagem neoclássica e funções administrativas; características, princípios e níveis da administração",
-          "incidencia_pct": 22,
+          "incidencia_pct": 20,
           "prioridade": 1,
           "horas_estimadas": 4,
           "semana_sugerida": 1,
@@ -479,7 +552,7 @@
         {
           "id": "ADM-02",
           "nome": "Planejamento estratégico e análise SWOT; conceito e tipos de planejamento",
-          "incidencia_pct": 17,
+          "incidencia_pct": 16,
           "prioridade": 1,
           "horas_estimadas": 6,
           "semana_sugerida": 2,
@@ -489,7 +562,7 @@
         {
           "id": "ADM-03",
           "nome": "Tipos de organização e estrutura organizacional",
-          "incidencia_pct": 17,
+          "incidencia_pct": 16,
           "prioridade": 1,
           "horas_estimadas": 4,
           "semana_sugerida": 3,
@@ -497,24 +570,55 @@
           "questoes_referencia": 3
         },
         {
-          "id": "ADM-04",
-          "nome": "Motivação e liderança; comunicação e negociação",
-          "incidencia_pct": 22,
+          "id": "ADM-06",
+          "nome": "Motivação nas organizações e teorias motivacionais",
+          "incidencia_pct": 12,
           "prioridade": 1,
-          "horas_estimadas": 5,
+          "horas_estimadas": 2,
           "semana_sugerida": 4,
           "status": "pendente",
-          "questoes_referencia": 4
+          "questoes_referencia": 2
         },
         {
-          "id": "ADM-05",
-          "nome": "Cultura organizacional; organizações formais e informais; ética profissional",
-          "incidencia_pct": 22,
+          "id": "ADM-07",
+          "nome": "Liderança e estilos de liderança",
+          "incidencia_pct": 11,
           "prioridade": 1,
-          "horas_estimadas": 4,
+          "horas_estimadas": 2,
+          "semana_sugerida": 4,
+          "status": "pendente",
+          "questoes_referencia": 2
+        },
+        {
+          "id": "ADM-08",
+          "nome": "Comunicação e negociação",
+          "incidencia_pct": 3,
+          "prioridade": 3,
+          "horas_estimadas": 1,
+          "semana_sugerida": 4,
+          "status": "pendente",
+          "questoes_referencia": 0
+        },
+        {
+          "id": "ADM-09",
+          "nome": "Cultura organizacional e organizações formais e informais",
+          "incidencia_pct": 11,
+          "prioridade": 1,
+          "horas_estimadas": 2,
           "semana_sugerida": 5,
           "status": "pendente",
-          "questoes_referencia": 4
+          "questoes_referencia": 2
+        },
+        {
+          "id": "ADM-10",
+          "nome": "Ética profissional nas organizações",
+          "incidencia_pct": 11,
+          "prioridade": 1,
+          "horas_estimadas": 2,
+          "semana_sugerida": 5,
+          "status": "pendente",
+          "questoes_referencia": 2,
+          "observacoes": "Aqui entram os preceitos éticos no contexto das organizações. O código de ética do servidor federal é estudado em Legislação, no Decreto 1.171/1994."
         }
       ],
       "blocoProva": "ESP",
@@ -638,8 +742,8 @@
       "base_teorica": "lei_seca",
       "topicos": [
         {
-          "id": "ECA-01",
-          "nome": "Lei 8.069/1990 — disposições preliminares e direitos fundamentais",
+          "id": "ECA-04",
+          "nome": "Lei 8.069/1990 — disposições preliminares",
           "incidencia_pct": 7,
           "prioridade": 3,
           "horas_estimadas": 3,
@@ -655,7 +759,8 @@
           "horas_estimadas": 3,
           "semana_sugerida": 2,
           "status": "pendente",
-          "questoes_referencia": 1
+          "questoes_referencia": 1,
+          "observacoes": "O edital especifica este capítulo do ECA. Direitos e garantias fundamentais da Constituição são tratados em Legislação."
         },
         {
           "id": "ECA-03",
@@ -681,7 +786,7 @@
     }
   ],
   "id": "edital-cpii-assistente-administracao-2023",
-  "atualizadoEm": "2026-10-02T12:00:00.000Z",
+  "atualizadoEm": "2026-12-10T12:00:00.000Z",
   "orgao": "Colégio Pedro II",
   "estado": "RJ",
   "nivel": "medio",
@@ -698,7 +803,7 @@
     "inicio": "",
     "fim": ""
   },
-  "observacoes": "Modelo histórico do edital de 2023, prova de 2024, organizada pelo próprio Colégio Pedro II. Prova objetiva: 75 questões, 100 pontos; Português 20×1, Informática 10×1, Raciocínio Lógico 10×1, Legislação 10×1 e Específicos 25×2. Mínimo eliminatório de 60 pontos e nenhuma disciplina oficial zerada; não há prova discursiva neste modelo. Específicos representam 50% dos pontos. Para organizar o estudo, esse bloco foi dividido em Administração 34, Direito Administrativo 8, Arquivologia 4, ECA 2 e Redação Oficial 2: cotas estimadas, não pesos oficiais de cinco disciplinas independentes. A prova específica teve 18/4/2/1/0 questões nesses grupos; a reserva de 2 pontos para Redação foi retirada da cota de Administração para manter cobertura do edital. Percentuais internos: 80% da amostra mapeada + 20% uniforme; Informática mapeada 9/10. Legislação, Raciocínio Lógico e Redação mantêm estimativas, sem incidência integral apurada. Uma prova não prevê a próxima; horas e semanas são estimativas editáveis. A meta de 80% é apenas meta inicial de treinamento; não há nota de último nomeado confirmada, inclusive por cotas. Windows e Office seguem as versões do edital, ainda que o TEC classifique questões por outras versões. Referências legais históricas deverão ser revistas no próximo edital.",
+  "observacoes": "Modelo histórico do edital de 2023, prova de 2024, organizada pelo próprio Colégio Pedro II. Prova objetiva: 75 questões, 100 pontos; Português 20×1, Informática 10×1, Raciocínio Lógico 10×1, Legislação 10×1 e Específicos 25×2. Mínimo eliminatório de 60 pontos e nenhuma disciplina oficial zerada; não há prova discursiva neste modelo. Específicos representam 50% dos pontos. Para organizar o estudo, esse bloco foi dividido em Administração 34, Direito Administrativo 8, Arquivologia 4, ECA 2 e Redação Oficial 2: cotas estimadas, não pesos oficiais de cinco disciplinas independentes. A prova específica teve 18/4/2/1/0 questões nesses grupos; a reserva de 2 pontos para Redação foi retirada da cota de Administração para manter cobertura do edital. Percentuais internos: 80% da amostra mapeada + 20% uniforme; Informática mapeada 9/10. Legislação, Raciocínio Lógico e Redação mantêm estimativas, sem incidência integral apurada. Uma prova não prevê a próxima; horas e semanas são estimativas editáveis. A meta de 80% é apenas meta inicial de treinamento; não há nota de último nomeado confirmada, inclusive por cotas. Windows e Office seguem as versões do edital, ainda que o TEC classifique questões por outras versões. Referências legais históricas deverão ser revistas no próximo edital. Em 10/12/2026, os assuntos que exigem estudo separado foram desmembrados. As cotas de Legislação continuam sendo estimativas de planejamento.",
   "estruturaProva": {
     "totalQuestoes": 75,
     "totalPontos": 100,
@@ -731,5 +836,15 @@
         "pontosPorQuestao": 2
       }
     ]
-  }
+  },
+  "topicosSubstituidos": [
+    "LEG-01",
+    "LEG-04",
+    "POR-03",
+    "POR-09",
+    "INF-07",
+    "ADM-04",
+    "ADM-05",
+    "ECA-01"
+  ]
 }

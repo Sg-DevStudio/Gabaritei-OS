@@ -11,7 +11,7 @@ test('falha ao persistir uma atualização não envia estado não salvo para a n
 test('integração restaura o estado inteiro se a gravação automática falhar e respeita modo exemplo e edição',()=>{
  const original={planos:[{id:'p'}],sessoes:[{id:'s'}],config:{}};
  let modal=false,calls=0,saves=0;
- const c=vm.createContext({modoDemo:false,catalogoGlobalCarregado:true,state:original,D:{},console,document:{querySelector:()=>modal},clonarJson:v=>JSON.parse(JSON.stringify(v)),editaisDoCatalogo:()=>[],salvar:()=>{saves++;return false;},window:{Store:{hidratar(){}},PlanosAtualizacao:{sincronizar(s){calls++;s.planos=[{id:'novo'}];return {mudou:true,erros:[]};}}}});
+ const c=vm.createContext({modoDemo:false,catalogoGlobalCarregado:true,referenciaCpii:null,state:original,D:{},console,document:{querySelector:()=>modal},clonarJson:v=>JSON.parse(JSON.stringify(v)),editaisDoCatalogo:()=>[],salvar:()=>{saves++;return false;},window:{Store:{hidratar(){}},PlanosAtualizacao:{sincronizar(s){calls++;s.planos=[{id:'novo'}];return {mudou:true,erros:[]};}}}});
  vm.runInContext(between('  function sincronizarPlanosDoCatalogo()', '  function ligarEditaisEsquematizados(')+';sincronizarPlanosDoCatalogo();',c);
  assert.equal(c.state,original);assert.equal(original.planos[0].id,'p');assert.equal(original.sessoes[0].id,'s');assert.equal(saves,1);
  modal=true;vm.runInContext('sincronizarPlanosDoCatalogo()',c);c.modoDemo=true;modal=false;vm.runInContext('sincronizarPlanosDoCatalogo()',c);assert.equal(calls,1);

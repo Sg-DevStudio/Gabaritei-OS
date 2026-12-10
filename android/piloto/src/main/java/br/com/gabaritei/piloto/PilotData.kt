@@ -5,7 +5,7 @@ import androidx.room.*
 import kotlinx.coroutines.flow.Flow
 import org.json.JSONObject
 
-data class Topic(val id: String, val name: String, val link: String?, val note: String, val noQuestions: Boolean = false, val questionLinks:List<QuestionLink> = emptyList())
+data class Topic(val id: String, val name: String, val link: String?, val note: String, val noQuestions: Boolean = false, val questionLinks:List<QuestionLink> = emptyList(), val studyNotes: String = "")
 data class Discipline(val id: String, val name: String, val topics: List<Topic>, val color:String="#3B82F6", val paused:Boolean=false, val archived:Boolean=false)
 data class Plan(val id: String, val name: String, val disciplines: List<Discipline>, val originId: String = id, val enrolled: Boolean = false, val owner: String = "", val logoAsset:String = "", val details:String = "{}") {
     val topics get() = disciplines.flatMap { it.topics }
@@ -53,12 +53,14 @@ data class Plan(val id: String, val name: String, val disciplines: List<Discipli
         timer(value)
         return true
     }
-    @Transaction open suspend fun record(value: Session, completed: Boolean, fromTimer: Boolean, metadata: String? = null) {
+    @Transaction open suspend fun record(value: Session, completed: Boolean, fromTimer: Boolean, metadata: String? = null, notes: String? = null, previousNotes: String = "") {
         if (insert(value) != -1L && completed) progress(Progress(value.planId, value.topicId, true))
         val current=currentSnapshot()
         if(current!=null&&JSONObject(current.json).array("planos").objects().any{it.optString("id")==value.planId}){
             val row=(metadata?.let{JSONObject(it)}?:JSONObject()).put("id",value.id).put("planoId",value.planId).put("topicoId",value.topicId).put("data",java.time.Instant.ofEpochMilli(value.endedAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString()).put("tipo",metadata?.let{JSONObject(it).optString("tipo")}?.takeIf{it.isNotBlank()}?:if(value.questions>0)"questoes" else "teoria").put("duracaoMin",value.seconds/60.0).put("qFeitas",value.questions).put("qCertas",value.correct)
-            val op=PendingMutation(value.id,"session",JSONObject().put("planId",value.planId).put("topicId",value.topicId).put("session",row).put("completed",completed).toString(),"",value.endedAt)
+            val payload=JSONObject().put("planId",value.planId).put("topicId",value.topicId).put("session",row).put("completed",completed)
+            if(notes!=null)payload.put("studyNotes",notes).put("previousStudyNotes",previousNotes)
+            val op=PendingMutation(value.id,"session",payload.toString(),"",value.endedAt)
             snapshot(current.copy(json=StateCompat.apply(current.json,listOf(op),true)))
         }
         if (fromTimer) clearTimer(value.id)

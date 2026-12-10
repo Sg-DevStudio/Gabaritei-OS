@@ -31,3 +31,38 @@ test('material sincronizado conta páginas e mostra o último progresso com cont
   assert.equal(summary.materiais.length, 1);
   assert.equal(summary.materiais[0].ultimoProgresso.trecho, 'Capítulo 2');
 });
+
+test('PDF reaproveita a última posição sem somar páginas relidas', () => {
+  const sessoes = [
+    { id: '1', data: '2026-12-01', topicoId: 'A', materialEstudo:
+      { nome: 'Apostila', paginaInicial: 1, paginaFinal: 10, totalPaginas: 20 } },
+    { id: '2', data: '2026-12-02', topicoId: 'B', materialEstudo:
+      { nome: 'apostila', paginaInicial: 8, paginaFinal: 12 } },
+    { id: '3', data: '2026-12-03', topicoId: 'B', materialEstudo:
+      { nome: 'Apostila', paginaInicial: 3, paginaFinal: 5 } }
+  ];
+  let resumo = D.resumoMateriais(sessoes);
+  assert.equal(resumo.paginas, 12);
+  assert.equal(resumo.materiais[0].totalPaginas, 20);
+  assert.equal(resumo.materiais[0].ultimoProgresso.paginaFinal, 5);
+  assert.equal(resumo.materiais[0].proximaPagina, 13);
+  assert.equal(resumo.materiais[0].topicoId, 'B');
+  sessoes.push({ id: '4', data: '2026-12-04', materialEstudo:
+    { nome: 'Apostila', paginaInicial: 15, paginaFinal: 20 } });
+  resumo = D.resumoMateriais(sessoes);
+  assert.equal(resumo.paginas, 18);
+  assert.equal(resumo.materiais[0].proximaPagina, 13);
+  sessoes.push({ id: '5', data: '2026-12-05', materialEstudo:
+    { nome: 'Apostila', paginaInicial: 13, paginaFinal: 14 } });
+  assert.equal(D.resumoMateriais(sessoes).materiais[0].proximaPagina, null);
+});
+
+test('o total do PDF é opcional e limita as páginas da sessão', () => {
+  assert.deepEqual(D.validarMaterialEstudo('PDF', '10', '20', '', '50'), {
+    material: { nome: 'PDF', paginaInicial: 10, paginaFinal: 20, totalPaginas: 50 }
+  });
+  assert(D.validarMaterialEstudo('PDF', '10', '20', '', '19').erro);
+  assert(D.validarMaterialEstudo('PDF', '', '', '', '2,5').erro);
+  assert.equal(D.resumoMateriais([{ id: '1', data: '2026-12-01',
+    materialEstudo: { nome: 'PDF', totalPaginas: 50 } }]).materiais[0].proximaPagina, 1);
+});

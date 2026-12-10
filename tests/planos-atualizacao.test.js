@@ -31,6 +31,44 @@ test('atualização mantém ids locais, notas, progresso, links, meta e rotina',
  assert.equal(entry.id,'aluno');assert.equal(entry.plano.atualizacoesEdital.length,1);
  assert.equal(A.pendente(entry,[edital]),null);
 });
+test('CPII mantém a sessão antiga sem atribuir questões ou conclusão aos novos tópicos', () => {
+ const S = loadStore(), state = S.estadoVazio();
+ const edital = JSON.parse(fs.readFileSync('data/edital-cpii-assistente-administracao.json', 'utf8'));
+ const disciplinas = JSON.parse(JSON.stringify(edital.disciplinas));
+ const leg = disciplinas.find(d => d.id === 'LEG');
+ leg.topicos = leg.topicos.filter(t => !['LEG-11', 'LEG-12', 'LEG-13', 'LEG-14'].includes(t.id));
+ leg.topicos.unshift(top('constitucional-local', 'Constituição Federal', { status: 'dominado', anotacoes: 'Ver art. 37' }));
+ leg.topicos.find(t => t.id === 'LEG-02').anotacoes = 'Revisar a vacância';
+ const entry = { id: 'cpii', plano: {
+  concurso: edital.titulo, origemEditalId: edital.id, origemEditalVersao: '2026-10-02T12:00:00.000Z',
+  mapaEdital: { origemId: edital.id, topicos: { 'LEG:LEG-01': 'constitucional-local' } }
+ }, disciplinas };
+ state.planos = [entry];
+ state.planoAtivoId = entry.id;
+ S.hidratar(state);
+ state.sessoes = [{ id: 's', planoId: entry.id, topicoId: 'constitucional-local', qFeitas: 10, qCertas: 8, duracaoMin: 25 }];
+ state.revisoes = [{ id: 'r', planoId: entry.id, topicoId: 'constitucional-local', origem: 'manual' }];
+ const resultado = A.sincronizar(state, [edital], D);
+ assert.equal(resultado.erros.length, 0);
+ assert.equal(resultado.atualizados.length, 1);
+ S.hidratar(state);
+ const salvo = D.disciplinaPorId(state, 'LEG');
+ const historico = D.topicoPorId(state, 'constitucional-local');
+ assert(historico.orfao && historico.removidoDoEdital);
+ assert.equal(historico.anotacoes, 'Ver art. 37');
+ assert.equal(D.topicoPorId(state, 'LEG-02').anotacoes, 'Revisar a vacância');
+ assert.equal(D.progressoDisciplina(salvo).concluidos, 0);
+ assert.equal(D.desempenhoDisciplina(state, salvo), null);
+ assert.equal(D.revisoesVisiveis(state).length, 0);
+ assert.equal(state.revisoes.length, 1);
+ assert.equal(D.sessoesDoPlano(state)[0].qFeitas, 10);
+ for (const id of ['LEG-12', 'LEG-13']) {
+  assert.equal(D.topicoPorId(state, id).status, 'pendente');
+  assert.equal(D.desempenhoTopico(D.sessoesDoPlano(state), id).feitas, 0);
+ }
+ assert.equal(A.sincronizar(state, [edital], D).mudou, false);
+});
+
 test('nova edição reaproveita apenas nomes exatos únicos e não confunde ids reutilizados',()=>{
  const {entry,edital}=exemplo();edital.id='trf2-edital-novo';
  edital.disciplinas[0].id='DADM';edital.disciplinas[0].topicos=[top('DADM-10','Atos administrativos'),top('ADM-02','Assunto completamente diferente')];

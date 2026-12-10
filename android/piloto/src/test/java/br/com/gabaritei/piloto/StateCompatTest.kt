@@ -34,6 +34,21 @@ class StateCompatTest {
         assertEquals(2,merged.getJSONArray("sessoes").length());assertEquals(5,merged.getJSONArray("revisoes").length())
         assertEquals(60L,StateCompat.sessions(merged.toString()).sumOf{it.seconds}/60)
     }
+    @Test fun completionStoresNotesOnTheTopicAndProtectsConcurrentEdits(){
+        val base=session()
+        val note=JSONObject(base.payload).put("studyNotes"," Rever o art. 37 ").put("previousStudyNotes","")
+        val mutation=base.copy(payload=note.toString())
+        val saved=StateCompat.apply(state(),listOf(mutation))
+        assertEquals("Rever o art. 37",topic(JSONObject(saved)).getString("anotacoes"))
+        assertEquals("Rever o art. 37",StateCompat.plans(saved,emptyList()).single().topics.single().studyNotes)
+        val retried=JSONObject(StateCompat.apply(saved,listOf(mutation)))
+        assertEquals(1,retried.array("sessoes").length())
+        assertEquals(1,topic(retried).obj("camposAtualizados").obj("anotacoes").getInt("rev"))
+        val changed=JSONObject(state());topic(changed).put("anotacoes","Outra anotação feita na web")
+        assertThrows(SyncConflict::class.java){StateCompat.apply(changed.toString(),listOf(mutation))}
+        val unfinished=base.copy(payload=note.put("completed",false).toString())
+        assertFalse(topic(JSONObject(StateCompat.apply(state(),listOf(unfinished)))).has("anotacoes"))
+    }
     @Test fun deletionsNeverResurrect(){
         val s=JSONObject(state());s.getJSONObject("config").put("removidos",JSONArray().put("ses-android"))
         assertEquals(0,JSONObject(StateCompat.apply(s.toString(),listOf(session()))).getJSONArray("sessoes").length())

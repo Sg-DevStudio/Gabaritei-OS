@@ -3,6 +3,7 @@ package br.com.gabaritei.piloto
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
+import java.time.LocalDate
 
 class StudyMaterialsTest {
     @Test fun optionalProgressUsesTheSameShapeAsTheSite() {
@@ -21,5 +22,27 @@ class StudyMaterialsTest {
         assertNull(StudyMaterial.read(JSONObject()))
         assertThrows(IllegalArgumentException::class.java) { MaterialDraft("PDF", "19", "14").parse() }
         assertThrows(IllegalArgumentException::class.java) { MaterialDraft("PDF", "", "14").parse() }
+    }
+
+    @Test fun totalsRoundTripAndReadingResumesWithoutCountingOverlap() {
+        val day = LocalDate.parse("2026-12-10")
+        fun study(id: String, from: Int, to: Int, total: Int? = null) = StudyActivity(
+            id, day, 15.0, 0, 0, "L", topic = "T", material = StudyMaterial("Apostila", from, to, totalPages = total)
+        )
+        val activities = listOf(study("1", 1, 10, 30), study("2", 8, 15))
+        val initial = materialProgress(activities).single()
+        assertEquals(15, initial.pages)
+        assertEquals(30, initial.total)
+        assertEquals(MaterialDraft(name = "Apostila", first = "16", total = "30"), initial.draft())
+        val gap = materialProgress(activities + study("3", 20, 30)).single()
+        assertEquals(26, gap.pages)
+        assertEquals(16, gap.next)
+        val completed = materialProgress(activities + study("3", 16, 30)).single()
+        assertEquals(30, completed.pages)
+        assertNull(completed.next)
+        val material = activities.first().material!!
+        assertEquals(30, material.json().getInt("totalPaginas"))
+        assertEquals(material, StudyMaterial.read(JSONObject().put("materialEstudo", material.json())))
+        assertThrows(IllegalArgumentException::class.java) { MaterialDraft("PDF", "10", "14", total = "12").parse() }
     }
 }

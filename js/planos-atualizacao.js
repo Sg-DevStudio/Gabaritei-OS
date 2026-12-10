@@ -131,7 +131,15 @@
     const anteriorId = pl.origemEditalId || null, anteriorVersao = pl.origemEditalVersao || '';
     entry.disciplinas = D.mesclarEditalNoPlano(entry.disciplinas, r.disciplinas).disciplinas;
     const atuais = new Set(r.disciplinas.flatMap(d => d.topicos.map(t => t.id)));
-    entry.disciplinas.forEach(d => (d.topicos || []).forEach(t => { if (atuais.has(t.id)) t.orfao = false; }));
+    const substituidos = new Set(edital.topicosSubstituidos || []);
+    const mapaAnterior = pl.mapaEdital && pl.mapaEdital.origemId === edital.id ? pl.mapaEdital.topicos || {} : {};
+    Object.entries(mapaAnterior).forEach(([chave, id]) => {
+      if (substituidos.has(chave.split(':').pop())) substituidos.add(id);
+    });
+    entry.disciplinas.forEach(d => (d.topicos || []).forEach(t => {
+      if (atuais.has(t.id)) t.orfao = false;
+      else if (t.removidoDoEdital && substituidos.has(t.id)) t.orfao = true;
+    }));
     pl.concurso = edital.titulo; pl.origemEditalId = edital.id; pl.origemEditalVersao = r.versao;
     pl.mapaEdital = r.mapa;
     for (const k of ['banca', 'orgao', 'cargo', 'estado']) if (edital[k]) pl[k] = edital[k];

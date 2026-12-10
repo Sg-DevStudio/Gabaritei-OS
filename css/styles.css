@@ -1662,6 +1662,7 @@ html[data-tema="escuro"] .frase-dia .autor { color: #B8BECC; }
 .estudo-material > p { margin: .65rem 0 0; }
 .stats-materiais ul, .novidades-versao ul { padding: 0; margin: .75rem 0 0; list-style: none; }
 .stats-materiais li { display: grid; gap: .15rem; overflow-wrap: anywhere; }
+.stats-materiais progress { inline-size: min(100%, 16rem); margin-block: .25rem; accent-color: var(--caneta); }
 .stats-materiais li + li, .novidades-versao li + li { border-top: 1px solid var(--linha); margin-top: .75rem; padding-top: .75rem; }
 .novidades-tela { width: min(100%, 46rem); margin-inline: auto; }
 .novidades-publica { padding: 1.25rem; }
@@ -4595,6 +4596,11 @@ canvas.grafico {
 .ferramentas-rodape { margin-top: 24px; font-size: .8rem; }
 @media (max-width: 480px) { .ferramentas-grid { gap: 16px; } .ferramenta-capa { height: 150px; } }
 
+.notebook-pdf { max-width: 48rem; }
+.notebook-pdf form:not([hidden]) { display: grid; gap: .55rem; margin-top: 1rem; }
+.notebook-pdf form input, .notebook-pdf form select { width: 100%; min-width: 0; }
+.notebook-pdf form button { justify-self: start; }
+.notebook-pdf [data-notebook-status]:empty { display: none; }
 .ferramentas-filtros { display: flex; flex-wrap: wrap; gap: 8px; margin: 20px 0 12px; }
 .ferramentas-filtros button { background: var(--papel-card); color: var(--tinta); border: 1px solid var(--linha); border-radius: 24px; padding: 9px 15px; min-height: 44px; font-size: .85rem; box-shadow: none; }
 .ferramentas-filtros button[aria-pressed="true"] { background: var(--caneta); color: #fff; border-color: var(--caneta); }

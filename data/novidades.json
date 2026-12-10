@@ -1,6 +1,32 @@
 {
   "versoes": [
     {
+      "versao": "0.22.1",
+      "data": "2026-12-10",
+      "mudancas": [
+        {
+          "plataforma": "web",
+          "titulo": "Tópicos do Colégio Pedro II revisados",
+          "texto": "O plano de Assistente em Administração organiza o conteúdo do edital em 63 tópicos. Direitos e Garantias Fundamentais e Administração Pública têm acompanhamento próprio. Os estudos antigos continuam no histórico."
+        },
+        {
+          "plataforma": "ambos",
+          "titulo": "Observações ao concluir o tópico",
+          "texto": "Use o campo opcional na conclusão para registrar dúvidas e pontos para revisar. A anotação fica no próprio tópico."
+        },
+        {
+          "plataforma": "ambos",
+          "titulo": "Continue a leitura do PDF",
+          "texto": "Informe o total de páginas para acompanhar o percentual lido. As páginas relidas contam uma vez e a opção Continuar leitura preenche a próxima página."
+        },
+        {
+          "plataforma": "ambos",
+          "titulo": "Envio de PDFs ao Gemini Notebook em prévia",
+          "texto": "O recurso aparece em Ferramentas na web e no Caderno de questões no Android. A conexão depende da autorização do Google para uma conta pessoal."
+        }
+      ]
+    },
+    {
       "versao": "0.22.0",
       "data": "2026-11-30",
       "mudancas": [

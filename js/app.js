@@ -46,6 +46,7 @@
   // Tudo fica só em memória — nada é persistido nem sincronizado.
   let modoDemo = false;
   let modoOfflineLocal = false;
+  let referenciaCpii = null;
   let catalogoGlobalEditais = normalizarCatalogoGlobal(window.CATALOGO_EDITAIS_GLOBAIS || []);
   const catalogoEditaisBase = (window.CATALOGO_EDITAIS_BASE || []).map(function (e) {
     return normalizarEditalCatalogo(e, 'base');
@@ -131,7 +132,20 @@
     return c;
   }
 
+  function ehEditalCpii(id, titulo) {
+    return referenciaCpii && (id === referenciaCpii.id ||
+      normalizarBusca(titulo) === normalizarBusca(referenciaCpii.titulo));
+  }
+
   function normalizarEditalCatalogo(e, origem) {
+    if (e && ehEditalCpii(e.id, e.titulo) && String(e.atualizadoEm || '') < referenciaCpii.atualizadoEm) {
+      e = Object.assign({}, referenciaCpii, e, {
+        disciplinas: referenciaCpii.disciplinas,
+        topicosSubstituidos: referenciaCpii.topicosSubstituidos,
+        atualizadoEm: referenciaCpii.atualizadoEm,
+        fonte: e.fonte || referenciaCpii.fonte
+      });
+    }
     if (window.EditalTJSP2026) e = window.EditalTJSP2026.atualizarCatalogo(e);
     if (window.EditalTRT42026) e = window.EditalTRT42026.atualizarCatalogo(e);
     if (window.EditalTRT4Analista2026) e = window.EditalTRT4Analista2026.atualizarCatalogo(e);
@@ -248,7 +262,8 @@
     (state.editais || []).forEach(function (e) {
       if (!ehItemCarreira(e)) {
         const atual = mapa.get(e.id);
-        if (!atual || !atual.atualizadoEm || (e.atualizadoEm && String(e.atualizadoEm) >= String(atual.atualizadoEm))) mapa.set(e.id, normalizarEditalCatalogo(e, 'perfil'));
+        const normalizado = normalizarEditalCatalogo(e, 'perfil');
+        if (!atual || !atual.atualizadoEm || (normalizado.atualizadoEm && String(normalizado.atualizadoEm) >= String(atual.atualizadoEm))) mapa.set(e.id, normalizado);
       }
     });
     // Planos-base de carreira fazem parte do produto e continuam disponíveis
@@ -1615,29 +1630,6 @@
     return alvos.length;
   }
 
-  // Conclui a teoria de um tópico. Se há um cronômetro em andamento DESTE tópico,
-  // finaliza e registra a sessão (assim o tempo de hoje conta na carga diária e o
-  // bloco aparece riscado no calendário) — além de agendar as revisões. Sem timer
-  // ativo, apenas marca a teoria como concluída e agenda revisões.
-  // Retorna true se registrou tempo de estudo (havia timer do tópico).
-  function concluirTopicoTeoria(topicoId) {
-    const t = D.topicoPorId(state, topicoId);
-    if (!t) return false;
-    const tEstado = window.Timer.estado();
-    if (tEstado && tEstado.topicoId === topicoId && minutosEstudoTimer(tEstado) >= 1) {
-      window.Timer.finalizar();
-      atualizarTituloTimer(null);
-      // concluirRegistro já cria a sessão, marca teoria_concluida, agenda revisões,
-      // credita o ciclo e salva.
-      concluirRegistro({ topicoId: topicoId, tipo: 'teoria', duracaoMin: Math.max(1, minutosEstudoTimer(tEstado)), qFeitas: 0, qCertas: 0, teoriaOk: true });
-      return true;
-    }
-    if (t.status !== 'dominado') t.status = 'teoria_concluida';
-    agendarRevisoesSeNecessario(topicoId);
-    salvar();
-    return false;
-  }
-
   function removerRevisoesPendentes(topicoId) {
     const removidas = state.revisoes.filter(function (r) {
       return r.topicoId === topicoId && !r.dataConcluida;
@@ -1715,20 +1707,35 @@
   }
 
   // ---------------- registro de sessão (F1, ≤3 toques) ----------------
-  function camposMaterialEstudo(prefixo, material) {
+  function camposMaterialEstudo(prefixo, material, materiais, aberto) {
     const salvo = material || {};
-    return '<details class="estudo-material"' + (salvo.nome ? ' open' : '') + '><summary>Progresso em PDF ou outro material <span class="sub">Opcional</span></summary>' +
+    const campopagina = function (campo, label, valor) {
+      const id = prefixo + '-' + campo;
+      return '<div><label for="' + id + '">' + label + '</label><input id="' + id +
+        '" type="number" inputmode="numeric" min="1" max="99999" step="1" value="' + esc(valor || '') + '"></div>';
+    };
+    return '<details class="estudo-material"' + (aberto || salvo.nome ? ' open' : '') + '><summary>Progresso em PDF ou outro material <span class="sub">Opcional</span></summary>' +
+      (materiais && materiais.length ? '<label for="' + prefixo + '-continuar-material">Continuar um material</label><select id="' + prefixo + '-continuar-material">' +
+        '<option value="">Selecione um material já usado</option>' + materiais.map(function (item, i) {
+          return '<option value="' + i + '">' + esc(item.nome) + (item.proximaPagina ? ' · página ' + item.proximaPagina : '') + '</option>';
+        }).join('') + '</select>' : '') +
       '<label for="' + prefixo + '-material">Nome do material</label><input id="' + prefixo + '-material" maxlength="160" value="' + esc(salvo.nome || '') + '" placeholder="Ex.: Apostila de Direito Administrativo">' +
-      '<div class="grade-2"><div><label for="' + prefixo + '-pagina-inicial">Página inicial</label><input id="' + prefixo + '-pagina-inicial" type="number" inputmode="numeric" min="1" max="99999" step="1" value="' + esc(salvo.paginaInicial || '') + '"></div>' +
-      '<div><label for="' + prefixo + '-pagina-final">Página final</label><input id="' + prefixo + '-pagina-final" type="number" inputmode="numeric" min="1" max="99999" step="1" value="' + esc(salvo.paginaFinal || '') + '"></div></div>' +
+      '<div class="grade-2">' + campopagina('pagina-inicial', 'Página inicial', salvo.paginaInicial) +
+      campopagina('pagina-final', 'Página final', salvo.paginaFinal) + '</div>' +
+      campopagina('total-paginas', 'Total de páginas do PDF (opcional)', salvo.totalPaginas) +
       '<label for="' + prefixo + '-trecho">Trecho estudado</label><input id="' + prefixo + '-trecho" maxlength="160" value="' + esc(salvo.trecho || '') + '" placeholder="Ex.: Capítulo 3 ou vídeo até 18:30">' +
-      '<p class="sub">Para uma página, preencha só a inicial. As páginas e o trecho são opcionais.</p></details>';
+      '<p class="sub">Use a numeração do leitor de PDF. Para registrar uma única página, preencha só a inicial.</p></details>';
   }
 
   function lerMaterialEstudo(modal, prefixo) {
     return D.validarMaterialEstudo(modal.querySelector('#' + prefixo + '-material').value,
       modal.querySelector('#' + prefixo + '-pagina-inicial').value, modal.querySelector('#' + prefixo + '-pagina-final').value,
-      modal.querySelector('#' + prefixo + '-trecho').value);
+      modal.querySelector('#' + prefixo + '-trecho').value, modal.querySelector('#' + prefixo + '-total-paginas').value);
+  }
+
+  function campoObservacoesTopico(id, texto) {
+    return '<label for="' + id + '">Observações do tópico (opcional)</label>' +
+      '<textarea id="' + id + '" rows="3" maxlength="2000" placeholder="Ex.: pontos importantes, dúvidas ou o que revisar na matéria">' + esc(texto || '') + '</textarea>';
   }
 
   function abrirRegistro(opcoes) {
@@ -1749,6 +1756,9 @@
     const optsDisc = state.disciplinas.map(function (d) {
       return '<option value="' + esc(d.id) + '"' + (discIni && d.id === discIni.id ? ' selected' : '') + '>' + esc(d.id + ' — ' + d.nome) + '</option>';
     }).join('');
+    const materiais = D.resumoMateriais(D.sessoesDoPlano(state)).materiais;
+    const retomada = opcoes.continuarMaterial;
+    const materialInicial = retomada && { nome: retomada.nome, paginaInicial: retomada.proximaPagina, totalPaginas: retomada.totalPaginas };
 
     const m = abrirModal(
       '<h3>' + (registroTec ? 'Registrar resultado do TEC' : 'Registrar sessão') + '</h3>' +
@@ -1770,11 +1780,12 @@
       '<div><label for="reg-certas">Acertos</label><input id="reg-certas" type="number" min="0" max="999" step="1" required value="' + (registroTec ? '' : '0') + '"></div>' +
       '</div>' +
       '<div class="msg-erro oculto" id="reg-erro" role="alert"></div>' +
-      '<label for="reg-obs">Observação (opcional)</label><textarea id="reg-obs" placeholder="Ex.: travei em prazos de recurso"></textarea>' +
-      camposMaterialEstudo('reg') +
+      '<label for="reg-obs">Observação da sessão (opcional)</label><textarea id="reg-obs" placeholder="Ex.: travei em prazos de recurso"></textarea>' +
+      camposMaterialEstudo('reg', materialInicial, materiais, opcoes.mostrarMaterial) +
       '<label style="display:flex;align-items:center;gap:0.5rem;font-weight:400">' +
-      '<input type="checkbox" id="reg-teoria-ok" style="width:auto;min-height:0"> Teoria finalizada neste tópico (' +
-      (D.sugestoesRevisaoAtivas(state) ? 'agenda as revisões e ' : '') + 'recalcula o plano, tirando-o da fila de teoria)</label>' +
+      '<input type="checkbox" id="reg-teoria-ok" style="width:auto;min-height:0"' + (opcoes.teoriaOk ? ' checked' : '') +
+      '> Concluir a teoria deste tópico</label>' +
+      '<div id="reg-nota-topico" hidden>' + campoObservacoesTopico('reg-observacoes-topico') + '</div>' +
       '<div class="modal-acoes">' +
       '<button type="button" class="botao-quieto" id="reg-cancelar">Cancelar</button>' +
       '<button type="submit">' + (registroTec ? 'Registrar resultado' : 'Registrar sessão') + '</button>' +
@@ -1783,15 +1794,41 @@
 
     const selDisc = m.querySelector('#reg-disc');
     const selTop = m.querySelector('#reg-topico');
+    const teoriaOk = m.querySelector('#reg-teoria-ok');
+    const campoNota = m.querySelector('#reg-observacoes-topico');
+    const rascunhos = new Map();
+    if (topicoIni && opcoes.anotacoes != null) rascunhos.set(topicoIni, opcoes.anotacoes);
+    let idNota;
+    function atualizarNotaTopico() {
+      if (idNota) rascunhos.set(idNota, campoNota.value);
+      idNota = selTop.value;
+      const topico = D.topicoPorId(state, idNota);
+      campoNota.value = rascunhos.get(idNota) ?? (topico && topico.anotacoes || '');
+      m.querySelector('#reg-nota-topico').hidden = !teoriaOk.checked;
+    }
 
     function preencherTopicos() {
       const d = D.disciplinaPorId(state, selDisc.value);
-      selTop.innerHTML = d.topicos.map(function (t) {
+      selTop.innerHTML = d.topicos.filter(function (t) { return !t.orfao || t.id === topicoIni; }).map(function (t) {
         return '<option value="' + esc(t.id) + '"' + (t.id === topicoIni ? ' selected' : '') + '>' + esc(t.id + ' — ' + t.nome) + '</option>';
       }).join('');
     }
     preencherTopicos();
-    selDisc.addEventListener('change', preencherTopicos);
+    atualizarNotaTopico();
+    selDisc.addEventListener('change', function () { preencherTopicos(); atualizarNotaTopico(); });
+    selTop.addEventListener('change', atualizarNotaTopico);
+    teoriaOk.addEventListener('change', atualizarNotaTopico);
+    const continuarMaterial = m.querySelector('#reg-continuar-material');
+    if (continuarMaterial) continuarMaterial.addEventListener('change', function () {
+      const selecionado = materiais[continuarMaterial.value];
+      if (!selecionado) return;
+      m.querySelector('#reg-material').value = selecionado.nome;
+      m.querySelector('#reg-pagina-inicial').value = selecionado.proximaPagina || '';
+      m.querySelector('#reg-pagina-final').value = '';
+      m.querySelector('#reg-total-paginas').value = selecionado.totalPaginas || '';
+      m.querySelector('#reg-trecho').value = '';
+      m.querySelector('#reg-erro').classList.add('oculto');
+    });
     const escolhaQuestoes = m.querySelector('#reg-questoes-realizadas');
     function atualizarCamposQuestoes() {
       const sim = registroTec || escolhaQuestoes.value === 'sim';
@@ -1842,7 +1879,8 @@
         duracaoMin: dur, qFeitas: feitas, qCertas: certas,
         obs: m.querySelector('#reg-obs').value.trim(),
         materialEstudo: material,
-        teoriaOk: m.querySelector('#reg-teoria-ok').checked,
+        teoriaOk: teoriaOk.checked,
+        anotacoesTopico: teoriaOk.checked ? campoNota.value.trim() : undefined,
         data: dataReg,
         blocoId: opcoes.blocoId || null,
         plataformaQuestoes: registroTec ? 'tec' : ''
@@ -1888,6 +1926,9 @@
     let marcouTeoria = false;
     const topico = D.topicoPorId(state, dados.topicoId);
     if (topico) {
+      if (dados.teoriaOk && dados.anotacoesTopico != null && dados.anotacoesTopico !== (topico.anotacoes || '')) {
+        topico.anotacoes = dados.anotacoesTopico;
+      }
       if (dados.teoriaOk && topico.status !== 'dominado') {
         marcouTeoria = topico.status !== 'teoria_concluida';
         topico.status = 'teoria_concluida';
@@ -4357,9 +4398,12 @@
     }
 
     const prog = D.progressoEdital(state);
+    const sessoes = D.sessoesDoPlano(state);
+    const cpii = ehEditalCpii(state.plano.origemEditalId, state.plano.concurso);
     const meta = state.plano.meta ? state.plano.meta.corte_pct : 70;
     let html = '<div class="cab-pagina"><div><h1>Edital verticalizado</h1>' +
-      '<p class="sub">' + prog.concluidos + ' de ' + prog.total + ' tópicos com teoria concluída (' + prog.pct + '%) · % = incidência nas últimas provas</p></div></div>';
+      '<p class="sub">' + prog.concluidos + ' de ' + prog.total + ' tópicos com teoria concluída (' + prog.pct + '%)' +
+      (cpii ? ' · % = cota de estudo' : ' · % = incidência nas últimas provas') + '</p></div></div>';
 
     // Revisões concluídas por tópico (para o selo "revisado") — uma passada só.
     const revisadoPorTopico = {};
@@ -4384,13 +4428,13 @@
         '<span class="disc-prog">' + pd.concluidos + '/' + pd.total + ' · ' + semaforoHtml(desemp, meta) + '</span></button>';
       if (aberta) {
         d.topicos.forEach(function (t) {
-          const dt = D.desempenhoTopico(state.sessoes, t.id);
+          const dt = D.desempenhoTopico(sessoes, t.id);
           const erros = Math.max(0, dt.feitas - dt.certas);
           html += '<div class="topico-linha' + (t.orfao ? ' topico-orfao' : '') + '" data-topico="' + esc(t.id) + '" role="button" tabindex="0">' +
             bolha(t.status) +
-            '<span class="topico-nome">' + esc(t.nome) + (t.orfao ? ' <em>(órfão — fora do plano atual)</em>' : '') + (t.reaberto ? ' <span class="etiqueta etiqueta-reaberto">reaberto</span>' : '') + badgeBagagemTopico(t, dt) + badgeRevisadoTopico(revisadoPorTopico[t.id] || 0) + '</span>' +
+            '<span class="topico-nome">' + esc(t.nome) + (t.orfao ? ' <em>(histórico)</em>' : '') + (t.reaberto ? ' <span class="etiqueta etiqueta-reaberto">reaberto</span>' : '') + badgeBagagemTopico(t, dt) + badgeRevisadoTopico(revisadoPorTopico[t.id] || 0) + '</span>' +
             '<span class="topico-meta topico-meta-pizza">' + pizzaAcertosHtml(dt.certas, erros, { classe: 'pizza-xs', titulo: t.nome }) +
-            tagIncidenciaHtml(t.incidencia_pct || 0, quentes.has(t.id)) + '</span></div>';
+            (t.orfao ? '' : tagIncidenciaHtml(t.incidencia_pct || 0, quentes.has(t.id))) + '</span></div>';
         });
       }
     });
@@ -4398,11 +4442,14 @@
     return html;
   }
 
-  function abrirTopico(topicoId) {
+  function abrirTopico(topicoId, opcoes) {
+    const conclusao = !!(opcoes && opcoes.concluir);
     const t = D.topicoPorId(state, topicoId);
     const d = D.disciplinaDoTopico(state, topicoId);
     if (!t) return;
-    const dt = D.desempenhoTopico(state.sessoes, t.id);
+    const dt = D.desempenhoTopico(D.sessoesDoPlano(state), t.id);
+    const historico = t.orfao && t.removidoDoEdital;
+    const rotuloPeso = ehEditalCpii(state.plano.origemEditalId, state.plano.concurso) ? 'Cota de estudo' : 'Incidência';
     const statusOpcoes = [
       { val: 'pendente', ic: '○', label: 'Pendente' },
       { val: 'em_curso', ic: '◐', label: 'Em curso' },
@@ -4411,33 +4458,46 @@
     ];
     const radioHtml = statusOpcoes.map(function (o) {
       return '<label class="status-opt">' +
-        '<input type="radio" name="top-status" value="' + o.val + '"' + (t.status === o.val ? ' checked' : '') + '>' +
+        '<input type="radio" name="top-status" value="' + o.val + '"' + ((conclusao ? 'teoria_concluida' : t.status) === o.val ? ' checked' : '') + '>' +
         '<span class="status-ic' + (o.val === 'dominado' ? ' status-ic-brain' : '') + '">' + o.ic + '</span>' +
         o.label + '</label>';
     }).join('');
     const m = abrirModal(
-      '<h3>' + (d ? tagDisc(d) + ' ' : '') + esc(t.nome) + '</h3>' +
-      '<p style="font-size:0.85rem;color:var(--grafite)">Incidência: ' + (t.incidencia_pct || 0) + '% · ' +
-      (t.horas_estimadas ? '~' + t.horas_estimadas + 'h estimadas · ' : '') +
-      'Desempenho: ' + (dt.pct !== null ? dt.certas + '/' + dt.feitas + ' (' + dt.pct + '%)' : 'sem questões ainda') + '</p>' +
-      '<div class="status-radio-group">' + radioHtml + '</div>' +
+      '<h3>' + (conclusao ? 'Concluir tópico' : (d ? tagDisc(d) + ' ' : '') + esc(t.nome)) + '</h3>' +
+      (conclusao ? '<p><strong>' + esc(t.nome) + '</strong></p>' : '') +
+      '<p class="sub">' + (historico ? 'Tópico substituído na revisão do edital. Os registros anteriores seguem no histórico.' :
+        rotuloPeso + ': ' + (t.incidencia_pct || 0) + '% · ' + (t.horas_estimadas ? '~' + t.horas_estimadas + 'h estimadas · ' : '') +
+        'Desempenho: ' + (dt.pct !== null ? dt.certas + '/' + dt.feitas + ' (' + dt.pct + '%)' : 'sem questões ainda')) + '</p>' +
+      (t.observacoes ? '<p class="sub">' + esc(t.observacoes) + '</p>' : '') +
+      (historico ? '' : '<div class="status-radio-group">' + radioHtml + '</div>') +
+      campoObservacoesTopico('top-observacoes', t.anotacoes) +
       '<div class="modal-acoes">' +
-      '<button type="button" class="botao-quieto" id="top-editar-nome">Editar nome</button>' +
+      (historico ? '' : '<button type="button" class="botao-quieto" id="top-editar-nome">Editar nome</button>') +
       '<button type="button" class="botao-quieto" id="top-fechar">Fechar</button>' +
-      '<button type="button" class="botao-secundario" id="top-estudar">Estudar agora</button>' +
-      '<button type="button" id="top-salvar">Salvar status</button></div>'
+      (historico ? '' : '<button type="button" class="botao-secundario" id="top-leitura">Registrar leitura</button>') +
+      (historico || conclusao ? '' : '<button type="button" class="botao-secundario" id="top-estudar">Estudar agora</button>') +
+      '<button type="button" id="top-salvar">' + (conclusao ? 'Confirmar conclusão' : 'Salvar') + '</button></div>'
     );
-    m.querySelector('#top-editar-nome').addEventListener('click', function () {
+    m.querySelector('#top-editar-nome')?.addEventListener('click', function () {
       abrirEditarNomeTopico(d.id, t.id, function (atualizado) {
         const titulo = m.querySelector('h3');
         if (titulo) titulo.innerHTML = (d ? tagDisc(d) + ' ' : '') + esc(atualizado.nome);
       });
     });
     m.querySelector('#top-fechar').addEventListener('click', fecharModal);
-    m.querySelector('#top-estudar').addEventListener('click', function () {
+    m.querySelector('#top-estudar')?.addEventListener('click', function () {
       timerPreselecao = t.id; fecharModal(); location.hash = '#timer';
     });
+    m.querySelector('#top-leitura')?.addEventListener('click', function () {
+      const escolhido = m.querySelector('input[name="top-status"]:checked')?.value;
+      const anotacoes = m.querySelector('#top-observacoes').value;
+      fecharModal();
+      abrirRegistro({ topicoId: t.id, tipo: 'teoria', mostrarMaterial: true, anotacoes,
+        teoriaOk: escolhido === 'teoria_concluida' || escolhido === 'dominado' });
+    });
     m.querySelector('#top-salvar').addEventListener('click', function () {
+      const anotacoes = m.querySelector('#top-observacoes').value.trim();
+      if (anotacoes !== (t.anotacoes || '')) t.anotacoes = anotacoes;
       const checkedInput = m.querySelector('input[name="top-status"]:checked');
       const novo = checkedInput ? checkedInput.value : t.status;
       const antes = t.status;
@@ -4451,7 +4511,7 @@
         concluirRegistro({ topicoId: t.id, tipo: 'teoria', duracaoMin: Math.max(1, minutosEstudoTimer(tEstado)), qFeitas: 0, qCertas: 0, teoriaOk: true });
         if (novo === 'dominado') { t.status = 'dominado'; t.reaberto = false; salvar(); }
         fecharModal(); render();
-        toast('Status salvo — estudo de hoje registrado ✓', 'sucesso');
+        toast('Estudo de hoje registrado', 'sucesso');
         return;
       }
       t.status = novo;
@@ -4462,8 +4522,9 @@
         removerRevisoesPendentes(t.id);
       }
       if (novo === 'dominado') t.reaberto = false;
-      salvar(); fecharModal(); render();
-      toast('Status salvo', 'sucesso');
+      if (!salvar()) return;
+      fecharModal(); render();
+      toast('Tópico salvo', 'sucesso');
     });
   }
 
@@ -4944,18 +5005,23 @@
     const numero = n => n.toLocaleString('pt-BR');
     const item = (n, singular, plural) => numero(n) + ' ' + (n === 1 ? singular : plural);
     return '<section class="card stats-materiais"><h3>Progresso em materiais</h3>' + (resumo.registros
-      ? '<p class="sub">' + item(resumo.paginas, 'página estudada', 'páginas estudadas') + ' · ' +
-        item(resumo.registros, 'sessão com material', 'sessões com material') + ' · ' +
-        item(resumo.materiais.length, 'material', 'materiais') + '</p><ul>' +
-        resumo.materiais.map(function (m) {
+      ? '<p class="sub">' + item(resumo.paginas, 'página distinta', 'páginas distintas') + ' · ' +
+        item(resumo.registros, 'sessão com material', 'sessões com material') + '</p><ul>' +
+        resumo.materiais.map(function (m, i) {
           const p = m.ultimoProgresso;
-          const faixa = p && p.paginaInicial ? p.paginaInicial === p.paginaFinal ? ' · Última página: ' + numero(p.paginaFinal)
-            : ' · Últimas páginas: ' + numero(p.paginaInicial) + '–' + numero(p.paginaFinal) : '';
-          return '<li><strong>' + esc(m.nome) + '</strong><span class="sub">' +
-            item(m.registros, 'sessão', 'sessões') + (m.paginas ? ' · ' + item(m.paginas, 'página', 'páginas') : '') + faixa +
-            (p && p.trecho ? ' · Último trecho: ' + esc(p.trecho) : '') + '</span></li>';
+          const pct = m.totalPaginas && Math.floor(100 * m.paginas / m.totalPaginas);
+          const paginas = m.totalPaginas ? numero(m.paginas) + ' de ' + numero(m.totalPaginas) + ' páginas (' + pct + '%)' :
+            item(m.paginas, 'página registrada', 'páginas registradas');
+          const faixa = p && p.paginaInicial ? ' · Última leitura: ' +
+            (p.paginaInicial === p.paginaFinal ? 'p. ' + numero(p.paginaFinal) : 'pp. ' + numero(p.paginaInicial) + '–' + numero(p.paginaFinal)) : '';
+          const proxima = m.proximaPagina ? ' · Retomar na página ' + numero(m.proximaPagina) : '';
+          return '<li><strong>' + esc(m.nome) + '</strong><span class="sub">' + paginas + faixa + proxima +
+            (p && p.trecho ? ' · ' + esc(p.trecho) : '') + '</span>' +
+            (m.totalPaginas ? '<progress value="' + m.paginas + '" max="' + m.totalPaginas + '" aria-label="' + esc('Progresso de leitura de ' + m.nome) + '"></progress>' : '') +
+            '<div><button type="button" class="botao-mini botao-quieto" data-retomar-material="' + i + '">' +
+            (m.totalPaginas && m.paginas === m.totalPaginas ? 'Registrar releitura' : 'Continuar leitura') + '</button></div></li>';
         }).join('') + '</ul>'
-      : '<p class="sub">Ao registrar uma sessão, use o campo de progresso para acompanhar PDFs, apostilas e outros materiais aqui.</p>') + '</section>';
+      : '<p class="sub">Registre as páginas no fim de uma sessão para acompanhar sua leitura aqui.</p>') + '</section>';
   }
 
   function telaStats() {
@@ -5029,6 +5095,14 @@
   }
 
   function ligarStats(raiz) {
+    raiz.querySelectorAll('[data-retomar-material]').forEach(function (botao) {
+      botao.addEventListener('click', function () {
+        const material = D.resumoMateriais(D.sessoesDoPlano(state)).materiais[Number(botao.dataset.retomarMaterial)];
+        if (!material) return;
+        const topico = D.topicoPorId(state, material.topicoId);
+        abrirRegistro({ tipo: 'teoria', topicoId: topico && !topico.orfao ? topico.id : null, continuarMaterial: material });
+      });
+    });
     if (!window.Graficos.disponivel()) return;
     const hoje = D.hojeISO();
     const serie = D.serieSemanal(state, hoje, 8);
@@ -5199,9 +5273,7 @@
           salvar(); render();
           toast('Tópico reaberto — revisões agendadas removidas', 'sucesso');
         } else {
-          const registrouTempo = concluirTopicoTeoria(t.id);
-          render();
-          toast(registrouTempo ? 'Tópico concluído — estudo de hoje registrado ✓' : 'Tópico concluído', 'sucesso');
+          abrirTopico(t.id, { concluir: true });
         }
       });
     });
@@ -6025,9 +6097,17 @@
 
   // Synchronize every linked plan before drawing the active one.
   function sincronizarPlanosDoCatalogo() {
-    if (modoDemo || !catalogoGlobalCarregado || !window.PlanosAtualizacao || document.querySelector('#modal-raiz .modal')) return;
+    if (modoDemo || (!catalogoGlobalCarregado && !modoOfflineLocal) || !window.PlanosAtualizacao || document.querySelector('#modal-raiz .modal')) return;
+    const catalogo = editaisDoCatalogo().filter(e => catalogoGlobalCarregado || ehEditalCpii(e.id, e.titulo));
+    // O modelo histórico foi retirado do catálogo público. A referência continua
+    // disponível para atualizar planos existentes, inclusive cópias importadas.
+    if (referenciaCpii) state.planos.forEach(function (entry) {
+      const plano = entry.plano;
+      if (!plano || !ehEditalCpii(plano.origemEditalId, plano.concurso) || window.PlanosAtualizacao.origem(entry, catalogo)) return;
+      catalogo.push(Object.assign({}, referenciaCpii, { id: plano.origemEditalId || referenciaCpii.id }));
+    });
     const preparo = { planos: state.planos, config: state.config };
-    const resultado = window.PlanosAtualizacao.sincronizar(preparo, editaisDoCatalogo(), D);
+    const resultado = window.PlanosAtualizacao.sincronizar(preparo, catalogo, D);
     if (resultado.mudou) {
       const anterior = state;
       state = clonarJson(state);
@@ -6795,7 +6875,8 @@
             id: t.id || '', nome: t.nome || '', incidencia_pct: t.incidencia_pct || 0,
             prioridade: t.prioridade || 2, horas_estimadas: D.horasTeoriaTopico(t),
             semana_sugerida: t.semana_sugerida || null, status: t.status || 'pendente',
-            reaberto: !!t.reaberto, orfao: !!t.orfao
+            reaberto: !!t.reaberto, orfao: !!t.orfao,
+            observacoes: t.observacoes || ''
           };
         })
       };
@@ -12523,7 +12604,7 @@
     function linkExterno(url, texto, classe) {
       return '<a class="' + classe + '" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(texto) + '<span class="sr-only"> (abre em nova aba)</span></a>';
     }
-    return '<h1 class="sr-only">Ferramentas</h1>' +
+    return '<h1 class="sr-only">Ferramentas</h1>' + (window.GabariteiNotebook?.render() || '') +
       '<div class="ferramentas-filtros" role="group" aria-label="Filtrar ferramentas por categoria">' + categorias.map(function (c) { return '<button type="button" data-ferramenta-categoria="' + esc(c) + '" aria-pressed="' + (c === categoriaFerramentas) + '">' + esc(c) + '</button>'; }).join('') + '</div><p class="sub ferramentas-contagem" role="status">' + ferramentas.length + (ferramentas.length === 1 ? ' ferramenta · ' : ' ferramentas · ') + esc(categoriaFerramentas) + '</p>' +
       '<div class="ferramentas-grid">' + ferramentas.map(function (f, i) {
         return '<article class="card ferramenta-card" aria-labelledby="ferramenta-' + i + '">' +
@@ -12540,6 +12621,10 @@
   }
 
   function ligarFerramentas(raiz) {
+    window.GabariteiNotebook?.ligar(raiz, function () {
+      if (modoDemo || !window.FirebaseSync?.autorizarNotebookGoogle) throw new Error('Entre com sua conta Google pessoal para conectar o NotebookLM.');
+      return window.FirebaseSync.autorizarNotebookGoogle();
+    });
     raiz.querySelectorAll('[data-ferramenta-categoria]').forEach(function (botao) {
       botao.addEventListener('click', function () {
         categoriaFerramentas = botao.getAttribute('data-ferramenta-categoria');
@@ -12961,10 +13046,10 @@
   }
 
   function abrirAplicativoAndroid() {
-    const url = 'https://github.com/Sg-DevStudio/Gabaritei-OS/releases/download/android-native-v0.22.0/Gabaritei.apk';
+    const url = 'https://github.com/Sg-DevStudio/Gabaritei-OS/releases/download/android-native-v0.22.1/Gabaritei.apk';
     const modal = abrirModal('<h3>Gabaritei no Android</h3><p class="sub">Estudos, questões e estatísticas em um app nativo.</p>' +
-      '<div class="android-app-download"><a href="' + url + '" aria-label="Baixar o APK Android pelo QR Code"><img src="assets/android/qr-download.png?v=android-native-v0220" alt="QR Code para baixar o Gabaritei OS" width="144" height="144"></a>' +
-      '<a class="botao" href="' + url + '">Baixar Gabaritei · APK</a><small>Android 8 ou superior · 0.22.0 · em testes</small>' +
+      '<div class="android-app-download"><a href="' + url + '" aria-label="Baixar o APK Android pelo QR Code"><img src="assets/android/qr-download.png?v=android-native-v0221" alt="QR Code para baixar o Gabaritei OS" width="144" height="144"></a>' +
+      '<a class="botao" href="' + url + '">Baixar Gabaritei · APK</a><small>Android 8 ou superior · 0.22.1 · em testes</small>' +
       '<a class="android-app-detalhes" href="#novidades" id="android-novidades">Sobre esta versão</a></div>' +
       '<button type="button" class="botao-quieto" data-notificacoes-android' + (window.GabariteiAndroid && window.GabariteiAndroid.ativo() ? '' : ' hidden') + '>Notificações Android</button>' +
       '<div class="modal-acoes"><button type="button" id="android-fechar" class="botao-quieto">Fechar</button></div>');
@@ -13769,6 +13854,14 @@
   if (migrarRevisoesEmPilha() > 0) window.Store.salvar(state, { marcarAlterado: false });
 
   render();
+
+  fetch('data/edital-cpii-assistente-administracao.json').then(function (resposta) {
+    return resposta.ok ? resposta.json() : null;
+  }).then(function (edital) {
+    if (!edital) return;
+    referenciaCpii = edital;
+    render();
+  }).catch(function (erro) { console.warn('Referência de estudo do CPII indisponível.', erro); });
 
   agendarAtualizacaoDiaria();
 

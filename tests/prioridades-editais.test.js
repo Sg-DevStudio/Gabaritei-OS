@@ -51,7 +51,19 @@ test('prioridades preservam cobertura e deixam amostras parciais explícitas', (
   const topic = (e, id) => e.disciplinas.flatMap(d => d.topicos).find(t => t.id === id);
   assert(topic(ifrj, 'IFRJ-ESP-15').incidencia_pct > topic(ifrj, 'IFRJ-ESP-01').incidencia_pct);
   assert.equal(topic(cpii, 'POR-08').prioridade, 1);
-  assert(topic(cpii, 'POR-08').incidencia_pct > topic(cpii, 'POR-09').incidencia_pct);
+  assert(topic(cpii, 'POR-08').incidencia_pct > topic(cpii, 'POR-12').incidencia_pct);
+});
+
+test('CPII tem tópicos independentes para conteúdos constitucionais e compostos', () => {
+  const grupos = Object.fromEntries(cpii.disciplinas.map(d => [d.id, d.topicos]));
+  const porId = Object.fromEntries(Object.values(grupos).flat().map(t => [t.id, t]));
+  assert.match(porId['LEG-12'].nome, /direitos e garantias fundamentais/i);
+  assert.match(porId['LEG-13'].nome, /Administração Pública/i);
+  assert.match(porId['LEG-15'].nome, /11[.]091/);
+  assert.match(porId['LEG-16'].nome, /11[.]892/);
+  assert.equal(porId['INF-09'].questoes_referencia, 0);
+  assert.equal(porId['INF-10'].questoes_referencia, 1);
+  for (const id of cpii.topicosSubstituidos) assert.equal(porId[id], undefined);
 });
 
 test('referência IFRJ distingue classificação, mínimo eliminatório e meta de treino', () => {
