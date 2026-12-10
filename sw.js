@@ -1,6 +1,6 @@
 /* Service worker — cache de estáticos (o app funciona 100% sem ele) */
 const CACHE_PREFIXO = 'gabaritei-os-';
-const CACHE = CACHE_PREFIXO + 'v294-registro-moderno';
+const CACHE = CACHE_PREFIXO + 'v295-registro-scroll';
 // Nome exato da versão anterior: migração sem apagar caches de outras PWAs.
 const CACHE_LEGADO = 'estudos-v172-continuidade-disciplina';
 
@@ -67,8 +67,8 @@ const ESTATICOS = [
   './data/cadernos-exemplos.json',
   './data/ia-config.js?v=20261113-riscar-alternativas',
   './js/questoes-ia.js?v=20261119-notebooklm-guia',
-  './js/questoes-ia-ui.js?v=20261210-registro-moderno',
-  './js/notebooklm.js?v=20261210-registro-moderno',
+  './js/questoes-ia-ui.js?v=20261210-registro-scroll',
+  './js/notebooklm.js?v=20261210-registro-scroll',
   './js/estudo-dialogos.js?v=20261113-riscar-alternativas',
   './js/redacoes.js?v=20261113-riscar-alternativas',
   './js/redacoes-ui.js?v=20261113-riscar-alternativas',
@@ -79,7 +79,7 @@ const ESTATICOS = [
   './assets/carreiras/logo-ufrj.png',
   './assets/ferramentas/logo-tec-concursos.png',
   './assets/carreiras/logo-tjsp.jpg',
-  './js/planos-atualizacao.js?v=20261210-registro-moderno',
+  './js/planos-atualizacao.js?v=20261210-registro-scroll',
   './js/tec-questoes.js?v=20261113-riscar-alternativas',
   './data/caderno-trt4-analista.js?v=20261113-riscar-alternativas',
   './assets/carreiras/logo-trt4.jpg',
@@ -103,12 +103,12 @@ const ESTATICOS = [
   './calc/petrobras.html',
   './calc/judiciario-federal.html',
   './js/frases.js?v=20261113-riscar-alternativas',
-  './css/styles.css?v=20261210-registro-moderno',
-  './js/domain.js?v=20261210-registro-moderno',
-  './js/store.js?v=20261210-registro-moderno',
+  './css/styles.css?v=20261210-registro-scroll',
+  './js/domain.js?v=20261210-registro-scroll',
+  './js/store.js?v=20261210-registro-scroll',
   './js/sync.js?v=20260718h-seguranca-escala',
   './js/remote-state.js?v=20260718h-seguranca-escala',
-  './js/firebase-sync.js?v=20261210-registro-moderno',
+  './js/firebase-sync.js?v=20261210-registro-scroll',
   './js/timer.js?v=20261113-riscar-alternativas',
   './js/charts.js?v=20261113-riscar-alternativas',
   './data/catalogo-editais.js?v=20261113-riscar-alternativas',
@@ -131,7 +131,7 @@ const ESTATICOS = [
   './js/inicio-layout.js?v=20261130-materiais-novidades',
   './js/profile-photo.js?v=20261113-riscar-alternativas',
   './js/app-status.js?v=20261113-riscar-alternativas',
-  './js/app.js?v=20261210-registro-moderno',
+  './js/app.js?v=20261210-registro-scroll',
   './data/novidades.json',
   './icons/icone.svg',
   './icons/icone-192.png',
