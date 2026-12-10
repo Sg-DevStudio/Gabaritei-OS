@@ -1709,22 +1709,25 @@
   // ---------------- registro de sessão (F1, ≤3 toques) ----------------
   function camposMaterialEstudo(prefixo, material, materiais, aberto) {
     const salvo = material || {};
-    const campopagina = function (campo, label, valor) {
+    const campopagina = function (campo, label, valor, placeholder) {
       const id = prefixo + '-' + campo;
-      return '<div><label for="' + id + '">' + label + '</label><input id="' + id +
-        '" type="number" inputmode="numeric" min="1" max="99999" step="1" value="' + esc(valor || '') + '"></div>';
+      return '<div class="reg-campo"><label for="' + id + '">' + label + '</label><input id="' + id +
+        '" type="number" inputmode="numeric" min="1" max="99999" step="1" placeholder="' + esc(placeholder || '') + '" value="' + esc(valor || '') + '"></div>';
     };
-    return '<details class="estudo-material"' + (aberto || salvo.nome ? ' open' : '') + '><summary>Progresso em PDF ou outro material <span class="sub">Opcional</span></summary>' +
-      (materiais && materiais.length ? '<label for="' + prefixo + '-continuar-material">Continuar um material</label><select id="' + prefixo + '-continuar-material">' +
+    return '<details class="estudo-material"' + (aberto || salvo.nome ? ' open' : '') + '>' +
+      '<summary><span class="estudo-material-titulo"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>Progresso em PDF ou material</span><span class="reg-pill-opcional">Opcional</span></summary>' +
+      '<div class="estudo-material-corpo">' +
+      (materiais && materiais.length ? '<div class="reg-campo"><label for="' + prefixo + '-continuar-material">Continuar um material</label><select id="' + prefixo + '-continuar-material">' +
         '<option value="">Selecione um material já usado</option>' + materiais.map(function (item, i) {
           return '<option value="' + i + '">' + esc(item.nome) + (item.proximaPagina ? ' · página ' + item.proximaPagina : '') + '</option>';
-        }).join('') + '</select>' : '') +
-      '<label for="' + prefixo + '-material">Nome do material</label><input id="' + prefixo + '-material" maxlength="160" value="' + esc(salvo.nome || '') + '" placeholder="Ex.: Apostila de Direito Administrativo">' +
-      '<div class="grade-2">' + campopagina('pagina-inicial', 'Página inicial', salvo.paginaInicial) +
-      campopagina('pagina-final', 'Página final', salvo.paginaFinal) + '</div>' +
-      campopagina('total-paginas', 'Total de páginas do PDF (opcional)', salvo.totalPaginas) +
-      '<label for="' + prefixo + '-trecho">Trecho estudado</label><input id="' + prefixo + '-trecho" maxlength="160" value="' + esc(salvo.trecho || '') + '" placeholder="Ex.: Capítulo 3 ou vídeo até 18:30">' +
-      '<p class="sub">Use a numeração do leitor de PDF. Para registrar uma única página, preencha só a inicial.</p></details>';
+        }).join('') + '</select></div>' : '') +
+      '<div class="reg-campo"><label for="' + prefixo + '-material">Nome do material</label><input id="' + prefixo + '-material" maxlength="160" value="' + esc(salvo.nome || '') + '" placeholder="Ex.: Apostila de Direito Administrativo"></div>' +
+      '<div class="reg-grade-paginas">' + campopagina('pagina-inicial', 'Página inicial', salvo.paginaInicial, 'Ex.: 1') +
+      campopagina('pagina-final', 'Página final', salvo.paginaFinal, 'Ex.: 18') +
+      campopagina('total-paginas', 'Total do PDF', salvo.totalPaginas, 'Opcional') + '</div>' +
+      '<div class="reg-campo"><label for="' + prefixo + '-trecho">Trecho estudado</label><input id="' + prefixo + '-trecho" maxlength="160" value="' + esc(salvo.trecho || '') + '" placeholder="Ex.: Capítulo 3 ou vídeo até 18:30"></div>' +
+      '<p class="sub estudo-material-dica">Use a numeração do leitor de PDF. Para registrar uma única página, preencha só a inicial.</p>' +
+      '</div></details>';
   }
 
   function lerMaterialEstudo(modal, prefixo) {
@@ -1734,7 +1737,7 @@
   }
 
   function campoObservacoesTopico(id, texto) {
-    return '<label for="' + id + '">Observações do tópico (opcional)</label>' +
+    return '<label for="' + id + '">Observações do tópico <span class="reg-label-opt">(opcional)</span></label>' +
       '<textarea id="' + id + '" rows="3" maxlength="2000" placeholder="Ex.: pontos importantes, dúvidas ou o que revisar na matéria">' + esc(texto || '') + '</textarea>';
   }
 
@@ -1752,6 +1755,10 @@
     const topicoIni = opcoes.topicoId || null;
     const discIni = topicoIni ? D.disciplinaDoTopico(state, topicoIni)
       : (opcoes.disciplinaId ? D.disciplinaPorId(state, opcoes.disciplinaId) : null) || state.disciplinas[0];
+    const tipoIni = opcoes.tipo || 'teoria';
+    const durIni = opcoes.duracaoMin || (registroTec ? '' : 30);
+    const dataRegPreview = opcoes.data || D.hojeISO();
+    const selDataTexto = dataRegPreview === D.hojeISO() ? 'Hoje' : D.formatarDataBR(dataRegPreview);
 
     const optsDisc = state.disciplinas.map(function (d) {
       return '<option value="' + esc(d.id) + '"' + (discIni && d.id === discIni.id ? ' selected' : '') + '>' + esc(d.id + ' — ' + d.nome) + '</option>';
@@ -1759,43 +1766,105 @@
     const materiais = D.resumoMateriais(D.sessoesDoPlano(state)).materiais;
     const retomada = opcoes.continuarMaterial;
     const materialInicial = retomada && { nome: retomada.nome, paginaInicial: retomada.proximaPagina, totalPaginas: retomada.totalPaginas };
+    const atalhosDur = [15, 30, 45, 60, 90];
+    const tiposEstudo = [
+      { id: 'teoria', label: 'Teoria', icone: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>' },
+      { id: 'questoes', label: 'Questões', icone: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>' },
+      { id: 'revisao', label: 'Revisão', icone: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>' }
+    ];
+    const questoesIni = registroTec || opcoes.tipo === 'questoes' ? 'sim' : '';
 
     const m = abrirModal(
-      '<h3>' + (registroTec ? 'Registrar resultado do TEC' : 'Registrar sessão') + '</h3>' +
-      (registroTec ? '<p class="tec-ajuda">Informe o resultado da sua prática no TEC. Questões, acertos e tempo entram nas metas e no desempenho deste plano.</p>' : '') +
-      '<form id="form-registro">' +
-      '<label for="reg-disc">Disciplina</label><select id="reg-disc">' + optsDisc + '</select>' +
-      '<label for="reg-topico">Tópico</label><select id="reg-topico"></select>' +
-      '<div class="grade-2">' +
-      '<div><label for="reg-tipo">Tipo</label><select id="reg-tipo">' +
-      '<option value="teoria"' + (opcoes.tipo === 'teoria' ? ' selected' : '') + '>Teoria</option>' +
-      '<option value="questoes"' + (opcoes.tipo === 'questoes' ? ' selected' : '') + '>Questões</option>' +
-      '<option value="revisao"' + (opcoes.tipo === 'revisao' ? ' selected' : '') + '>Revisão</option>' +
-      '</select></div>' +
-      '<div><label for="reg-dur">Duração (min)</label><input id="reg-dur" type="number" min="1" max="720" step="1" required value="' + (opcoes.duracaoMin || (registroTec ? '' : 30)) + '"></div>' +
+      '<div class="reg-cabecalho">' +
+        '<div><div class="reg-titulo-linha"><h3>' + (registroTec ? 'Registrar resultado do TEC' : 'Registrar sessão') + '</h3>' +
+        '<span class="reg-badge">' + esc(registroTec ? 'TEC Concursos' : selDataTexto) + '</span></div>' +
+        '<p class="reg-sub">' + (registroTec ? 'Questões, acertos e tempo entram nas metas e no desempenho deste plano.' : 'Registre o tempo, o tema e o resultado do seu estudo.') + '</p></div>' +
+        '<button type="button" class="modal-x" id="reg-fechar" aria-label="Fechar janela">×</button>' +
       '</div>' +
-      (!registroTec ? '<label for="reg-questoes-realizadas">Você resolveu questões nesta sessão?</label><select id="reg-questoes-realizadas" required><option value="">Selecione</option><option value="sim"' + (opcoes.tipo === 'questoes' ? ' selected' : '') + '>Sim</option><option value="nao">Não</option></select>' : '') +
-      '<div class="grade-2" id="reg-campos-questoes">' +
-      '<div><label for="reg-feitas">Questões feitas</label><input id="reg-feitas" type="number" min="' + (registroTec ? 1 : 0) + '" max="999" step="1" required value="' + (registroTec ? '' : '0') + '"></div>' +
-      '<div><label for="reg-certas">Acertos</label><input id="reg-certas" type="number" min="0" max="999" step="1" required value="' + (registroTec ? '' : '0') + '"></div>' +
+      '<form id="form-registro" class="form-registro">' +
+      '<div class="reg-secao">' +
+        '<div class="reg-secao-titulo"><span class="reg-disc-cor" id="reg-disc-cor"></span>Conteúdo estudado</div>' +
+        '<div class="reg-campo"><label for="reg-disc">Disciplina</label><select id="reg-disc">' + optsDisc + '</select></div>' +
+        '<div class="reg-campo"><label for="reg-topico">Tópico</label><select id="reg-topico"></select></div>' +
       '</div>' +
-      '<div class="msg-erro oculto" id="reg-erro" role="alert"></div>' +
-      '<label for="reg-obs">Observação da sessão (opcional)</label><textarea id="reg-obs" placeholder="Ex.: travei em prazos de recurso"></textarea>' +
+      '<div class="reg-secao">' +
+        '<div class="reg-secao-titulo">Formato e duração</div>' +
+        '<div class="reg-campo">' +
+          '<label for="reg-tipo">Tipo de estudo</label>' +
+          '<select id="reg-tipo" class="sr-only" tabindex="-1" aria-hidden="true">' +
+            '<option value="teoria"' + (tipoIni === 'teoria' ? ' selected' : '') + '>Teoria</option>' +
+            '<option value="questoes"' + (tipoIni === 'questoes' ? ' selected' : '') + '>Questões</option>' +
+            '<option value="revisao"' + (tipoIni === 'revisao' ? ' selected' : '') + '>Revisão</option>' +
+          '</select>' +
+          '<div class="reg-segmento reg-segmento-3" id="reg-tipo-grupo" role="group" aria-label="Tipo de estudo">' +
+          tiposEstudo.map(function (tp) {
+            const ativo = tipoIni === tp.id;
+            return '<button type="button" class="reg-seg-btn' + (ativo ? ' ativo' : '') + '" data-reg-tipo="' + tp.id + '" aria-pressed="' + (ativo ? 'true' : 'false') + '"' + (registroTec ? ' disabled' : '') + '>' + tp.icone + '<span>' + tp.label + '</span></button>';
+          }).join('') +
+          '</div>' +
+        '</div>' +
+        '<div class="reg-campo">' +
+          '<label for="reg-dur">Duração</label>' +
+          '<div class="reg-dur-linha">' +
+            '<div class="reg-input-sufixo"><input id="reg-dur" type="number" inputmode="numeric" min="1" max="720" step="1" required value="' + esc(durIni) + '" placeholder="30"><span class="reg-sufixo">min</span></div>' +
+            '<div class="reg-chips" id="reg-dur-chips" role="group" aria-label="Atalhos de duração">' +
+              atalhosDur.map(function (min) {
+                const ativo = String(durIni) === String(min);
+                return '<button type="button" class="reg-chip' + (ativo ? ' ativo' : '') + '" data-reg-min="' + min + '">' + min + 'm</button>';
+              }).join('') +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="reg-secao">' +
+        '<div class="reg-secao-titulo">Desempenho em questões</div>' +
+        (!registroTec
+          ? '<div class="reg-campo"><label for="reg-questoes-realizadas">Você resolveu questões nesta sessão?</label>' +
+            '<select id="reg-questoes-realizadas" class="sr-only" tabindex="-1" aria-hidden="true"><option value="">Selecione</option><option value="sim"' + (questoesIni === 'sim' ? ' selected' : '') + '>Sim</option><option value="nao">Não</option></select>' +
+            '<div class="reg-segmento reg-segmento-2" id="reg-questoes-grupo" role="group" aria-label="Resolveu questões nesta sessão?">' +
+              '<button type="button" class="reg-seg-btn' + (questoesIni === 'sim' ? ' ativo' : '') + '" data-reg-q="sim" aria-pressed="' + (questoesIni === 'sim' ? 'true' : 'false') + '">Sim, resolvi</button>' +
+              '<button type="button" class="reg-seg-btn" data-reg-q="nao" aria-pressed="false">Não desta vez</button>' +
+            '</div></div>'
+          : '') +
+        '<div id="reg-campos-questoes" class="reg-questoes-box">' +
+          '<div class="grade-2 reg-grade-compacta">' +
+            '<div class="reg-campo"><label for="reg-feitas">Questões feitas</label><input id="reg-feitas" type="number" inputmode="numeric" min="' + (registroTec ? 1 : 0) + '" max="999" step="1" required placeholder="Ex.: 20" value="' + (registroTec ? '' : '0') + '"></div>' +
+            '<div class="reg-campo"><label for="reg-certas">Acertos</label><input id="reg-certas" type="number" inputmode="numeric" min="0" max="999" step="1" required placeholder="Ex.: 16" value="' + (registroTec ? '' : '0') + '"></div>' +
+          '</div>' +
+          '<div class="reg-aproveitamento" id="reg-aproveitamento" aria-live="polite"></div>' +
+        '</div>' +
+      '</div>' +
       camposMaterialEstudo('reg', materialInicial, materiais, opcoes.mostrarMaterial) +
-      '<label style="display:flex;align-items:center;gap:0.5rem;font-weight:400">' +
-      '<input type="checkbox" id="reg-teoria-ok" style="width:auto;min-height:0"' + (opcoes.teoriaOk ? ' checked' : '') +
-      '> Concluir a teoria deste tópico</label>' +
-      '<div id="reg-nota-topico" hidden>' + campoObservacoesTopico('reg-observacoes-topico') + '</div>' +
-      '<div class="modal-acoes">' +
-      '<button type="button" class="botao-quieto" id="reg-cancelar">Cancelar</button>' +
-      '<button type="submit">' + (registroTec ? 'Registrar resultado' : 'Registrar sessão') + '</button>' +
+      '<div class="reg-secao">' +
+        '<div class="reg-secao-titulo">Anotações e conclusão</div>' +
+        '<div class="reg-campo"><label for="reg-obs">Observação da sessão <span class="reg-label-opt">(opcional)</span></label><textarea id="reg-obs" rows="2" placeholder="Ex.: travei em prazos de recurso ou revisar artigo 37"></textarea></div>' +
+        '<div class="reg-switch-card" id="reg-switch-card">' +
+          '<label class="reg-switch-label" for="reg-teoria-ok">' +
+            '<span class="reg-switch-texto"><strong>Concluir a teoria deste tópico</strong><span>Agenda automaticamente as revisões espaçadas</span></span>' +
+            '<span class="reg-switch"><input type="checkbox" id="reg-teoria-ok"' + (opcoes.teoriaOk ? ' checked' : '') + '><span class="reg-switch-trilha" aria-hidden="true"></span></span>' +
+          '</label>' +
+          '<div id="reg-nota-topico" class="reg-nota-topico" hidden>' + campoObservacoesTopico('reg-observacoes-topico') + '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="msg-erro reg-erro oculto" id="reg-erro" role="alert"></div>' +
+      '<div class="modal-acoes reg-acoes">' +
+        '<button type="button" class="botao-quieto" id="reg-cancelar">Cancelar</button>' +
+        '<button type="submit">' + (registroTec ? 'Registrar resultado' : 'Registrar sessão') + '</button>' +
       '</div></form>'
     );
+    m.classList.add('modal-registro');
 
     const selDisc = m.querySelector('#reg-disc');
     const selTop = m.querySelector('#reg-topico');
+    const selTipo = m.querySelector('#reg-tipo');
+    const inputDur = m.querySelector('#reg-dur');
+    const inputFeitas = m.querySelector('#reg-feitas');
+    const inputCertas = m.querySelector('#reg-certas');
+    const aprovEl = m.querySelector('#reg-aproveitamento');
     const teoriaOk = m.querySelector('#reg-teoria-ok');
+    const switchCard = m.querySelector('#reg-switch-card');
     const campoNota = m.querySelector('#reg-observacoes-topico');
+    const discCorEl = m.querySelector('#reg-disc-cor');
     const rascunhos = new Map();
     if (topicoIni && opcoes.anotacoes != null) rascunhos.set(topicoIni, opcoes.anotacoes);
     let idNota;
@@ -1805,6 +1874,12 @@
       const topico = D.topicoPorId(state, idNota);
       campoNota.value = rascunhos.get(idNota) ?? (topico && topico.anotacoes || '');
       m.querySelector('#reg-nota-topico').hidden = !teoriaOk.checked;
+      switchCard.classList.toggle('ativo', teoriaOk.checked);
+    }
+
+    function atualizarCorDisciplina() {
+      const d = D.disciplinaPorId(state, selDisc.value);
+      if (discCorEl) discCorEl.style.background = (d && /^#/.test(d.cor || '')) ? d.cor : 'var(--caneta)';
     }
 
     function preencherTopicos() {
@@ -1812,12 +1887,73 @@
       selTop.innerHTML = d.topicos.filter(function (t) { return !t.orfao || t.id === topicoIni; }).map(function (t) {
         return '<option value="' + esc(t.id) + '"' + (t.id === topicoIni ? ' selected' : '') + '>' + esc(t.id + ' — ' + t.nome) + '</option>';
       }).join('');
+      atualizarCorDisciplina();
     }
     preencherTopicos();
     atualizarNotaTopico();
     selDisc.addEventListener('change', function () { preencherTopicos(); atualizarNotaTopico(); });
     selTop.addEventListener('change', atualizarNotaTopico);
     teoriaOk.addEventListener('change', atualizarNotaTopico);
+
+    function sincronizarBotoesTipo() {
+      m.querySelectorAll('[data-reg-tipo]').forEach(function (btn) {
+        const ativo = btn.getAttribute('data-reg-tipo') === selTipo.value;
+        btn.classList.toggle('ativo', ativo);
+        btn.setAttribute('aria-pressed', ativo ? 'true' : 'false');
+      });
+    }
+    m.querySelectorAll('[data-reg-tipo]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (registroTec) return;
+        selTipo.value = btn.getAttribute('data-reg-tipo');
+        sincronizarBotoesTipo();
+        if (selTipo.value === 'questoes' && escolhaQuestoes && !escolhaQuestoes.value) {
+          escolhaQuestoes.value = 'sim';
+          atualizarCamposQuestoes();
+        }
+        m.querySelector('#reg-erro').classList.add('oculto');
+      });
+    });
+
+    function sincronizarChipsDuracao() {
+      const val = String(inputDur.value || '').trim();
+      m.querySelectorAll('[data-reg-min]').forEach(function (btn) {
+        btn.classList.toggle('ativo', btn.getAttribute('data-reg-min') === val);
+      });
+    }
+    m.querySelectorAll('[data-reg-min]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        inputDur.value = btn.getAttribute('data-reg-min');
+        sincronizarChipsDuracao();
+        m.querySelector('#reg-erro').classList.add('oculto');
+      });
+    });
+    inputDur.addEventListener('input', sincronizarChipsDuracao);
+
+    function atualizarAproveitamento() {
+      if (!aprovEl) return;
+      const feitas = Number(inputFeitas.value);
+      const certas = Number(inputCertas.value);
+      if (!inputFeitas.value || !Number.isFinite(feitas) || feitas < 1) {
+        aprovEl.className = 'reg-aproveitamento';
+        aprovEl.innerHTML = '<span class="reg-aprov-dica">Informe questões e acertos para ver o aproveitamento na hora.</span>';
+        return;
+      }
+      if (!Number.isFinite(certas) || certas < 0 || certas > feitas) {
+        aprovEl.className = 'reg-aproveitamento reg-aprov-erro';
+        aprovEl.innerHTML = '<span class="reg-aprov-dica">Acertos não podem superar o total de questões feitas.</span>';
+        return;
+      }
+      const pct = Math.round((certas / feitas) * 100);
+      const nivel = pct >= 80 ? 'bom' : (pct >= 60 ? 'medio' : 'baixo');
+      aprovEl.className = 'reg-aproveitamento reg-aprov-' + nivel;
+      aprovEl.innerHTML =
+        '<div class="reg-aprov-topo"><span>Aproveitamento</span><strong>' + pct + '% · ' + certas + ' de ' + feitas + '</strong></div>' +
+        '<div class="reg-aprov-barra"><span style="width:' + pct + '%"></span></div>';
+    }
+    inputFeitas.addEventListener('input', function () { atualizarAproveitamento(); m.querySelector('#reg-erro').classList.add('oculto'); });
+    inputCertas.addEventListener('input', function () { atualizarAproveitamento(); m.querySelector('#reg-erro').classList.add('oculto'); });
+
     const continuarMaterial = m.querySelector('#reg-continuar-material');
     if (continuarMaterial) continuarMaterial.addEventListener('change', function () {
       const selecionado = materiais[continuarMaterial.value];
@@ -1830,15 +1966,41 @@
       m.querySelector('#reg-erro').classList.add('oculto');
     });
     const escolhaQuestoes = m.querySelector('#reg-questoes-realizadas');
+    function sincronizarBotoesQuestoes() {
+      if (!escolhaQuestoes) return;
+      m.querySelectorAll('[data-reg-q]').forEach(function (btn) {
+        const ativo = btn.getAttribute('data-reg-q') === escolhaQuestoes.value;
+        btn.classList.toggle('ativo', ativo);
+        btn.setAttribute('aria-pressed', ativo ? 'true' : 'false');
+      });
+    }
     function atualizarCamposQuestoes() {
       const sim = registroTec || escolhaQuestoes.value === 'sim';
       m.querySelector('#reg-campos-questoes').hidden = !sim;
       ['#reg-feitas', '#reg-certas'].forEach(id => { m.querySelector(id).disabled = !sim; });
       m.querySelector('#reg-feitas').min = sim ? '1' : '0';
+      sincronizarBotoesQuestoes();
+      atualizarAproveitamento();
     }
-    if (escolhaQuestoes) escolhaQuestoes.addEventListener('change', atualizarCamposQuestoes);
+    if (escolhaQuestoes) {
+      escolhaQuestoes.addEventListener('change', atualizarCamposQuestoes);
+      m.querySelectorAll('[data-reg-q]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          escolhaQuestoes.value = btn.getAttribute('data-reg-q');
+          atualizarCamposQuestoes();
+          m.querySelector('#reg-erro').classList.add('oculto');
+          if (escolhaQuestoes.value === 'sim') {
+            if (inputFeitas.value === '0') inputFeitas.value = '';
+            if (inputCertas.value === '0') inputCertas.value = '';
+            atualizarAproveitamento();
+            inputFeitas.focus();
+          }
+        });
+      });
+    }
     atualizarCamposQuestoes();
-    if (registroTec) m.querySelector('#reg-tipo').disabled = true;
+    if (registroTec) selTipo.disabled = true;
+    m.querySelector('#reg-fechar').addEventListener('click', fecharModal);
     m.querySelector('#reg-cancelar').addEventListener('click', fecharModal);
     m.querySelector('.estudo-material').addEventListener('input', function () {
       m.querySelector('#reg-erro').classList.add('oculto');
@@ -1875,7 +2037,7 @@
       const dataReg = opcoes.data || D.hojeISO();
       const dados = {
         topicoId: selTop.value,
-        tipo: m.querySelector('#reg-tipo').value,
+        tipo: selTipo.value,
         duracaoMin: dur, qFeitas: feitas, qCertas: certas,
         obs: m.querySelector('#reg-obs').value.trim(),
         materialEstudo: material,
@@ -12620,11 +12782,13 @@
       }).join('') + '</div><p class="sub ferramentas-rodape">Seleção consultada em 03/10/2026. Recursos e condições de acesso podem mudar. Os serviços abrem em outra aba. Logos identificam os serviços; esta seleção é independente.</p>';
   }
 
+  function autorizarNotebook() {
+    if (modoDemo || !window.FirebaseSync?.autorizarNotebookGoogle) throw new Error('Entre com sua conta Google pessoal para conectar o NotebookLM.');
+    return window.FirebaseSync.autorizarNotebookGoogle();
+  }
+
   function ligarFerramentas(raiz) {
-    window.GabariteiNotebook?.ligar(raiz, function () {
-      if (modoDemo || !window.FirebaseSync?.autorizarNotebookGoogle) throw new Error('Entre com sua conta Google pessoal para conectar o NotebookLM.');
-      return window.FirebaseSync.autorizarNotebookGoogle();
-    });
+    window.GabariteiNotebook?.ligar(raiz, autorizarNotebook);
     raiz.querySelectorAll('[data-ferramenta-categoria]').forEach(function (botao) {
       botao.addEventListener('click', function () {
         categoriaFerramentas = botao.getAttribute('data-ferramenta-categoria');
@@ -12924,7 +13088,7 @@
     mais: { render: telaMais, ligar: ligarMais }
   };
 
-  function ligarCadernos(){window.QuestoesIAUI.mount(document.getElementById('questoes-ia'),{usuario:usuarioAtual,planos:function(){return state.planos.map(function(p){const ref=p.plano&&p.plano.origemEditalId?editalPorId(p.plano.origemEditalId):null;return {id:p.id,nome:p.plano&&p.plano.concurso||'Meu plano',foto:p.plano&&p.plano.foto||ref&&ref.foto||'',disciplinas:p.disciplinas||[]};});}});}
+  function ligarCadernos(){window.QuestoesIAUI.mount(document.getElementById('questoes-ia'),{usuario:usuarioAtual,autorizarNotebook:autorizarNotebook,planos:function(){return state.planos.map(function(p){const ref=p.plano&&p.plano.origemEditalId?editalPorId(p.plano.origemEditalId):null;return {id:p.id,nome:p.plano&&p.plano.concurso||'Meu plano',foto:p.plano&&p.plano.foto||ref&&ref.foto||'',disciplinas:p.disciplinas||[]};});}});}
 
   let cadernoPlanoId = null;
   function estadoCaderno() {
@@ -13812,7 +13976,7 @@
     if(window.RedacoesUI && window.RedacoesUI.ocupado())return false;
     // A demonstração vive em memória: recarregar aqui apagaria o plano que a
     // pessoa está experimentando. A atualização pode esperar a saída do demo.
-    if (modoDemo || window.Timer.estado() || document.querySelector('[role="dialog"], #modal-raiz .modal')) return false;
+    if (modoDemo || window.Timer.estado() || document.querySelector('dialog[open], [role="dialog"], #modal-raiz .modal')) return false;
     const foco = document.activeElement;
     if (foco && foco.matches('input, textarea, select, [contenteditable="true"]')) return false;
     if (Array.from(document.querySelectorAll('form')).some(f => formulariosEditados.has(f))) return false;

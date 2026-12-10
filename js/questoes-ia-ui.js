@@ -11,8 +11,14 @@
   }
   function render(){return `<section class="questoes-ia qia-hub" id="questoes-ia">
     <header class="qia-cabecalho"><div class="qia-titulo"><p class="qia-eyebrow">PRÁTICA ORGANIZADA</p><h1>Caderno de questões</h1><p class="sub">Pratique por assunto nas suas plataformas ou crie questões com o seu material.</p></div><div class="qia-cabecalho-acoes"><div class="qia-provedor-atalhos"><button type="button" class="qia-ia-atalho" data-qia-chave aria-label="Ajustar minha IA" aria-haspopup="dialog" title="Ajustar minha IA"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5Z"/></svg><span>IA</span></button><button type="button" class="qia-ia-atalho qia-notebooklm-atalho" data-qia-notebooklm aria-label="NotebookLM" aria-haspopup="dialog" title="Importar do NotebookLM" hidden><img src="assets/ferramentas/logo-notebooklm.svg" width="20" height="20" alt=""></button></div><button type="button" class="botao" data-qia-aba="criar">Criar caderno</button></div></header>
-    <nav class="estudo-segmentos" aria-label="Áreas do caderno"><button type="button" data-qia-aba="edital" aria-pressed="true">Por edital</button><button type="button" data-qia-aba="meus" aria-pressed="false">Meus cadernos</button><button type="button" data-qia-aba="criar" aria-pressed="false">Criar com IA</button></nav>
-    <button type="button" class="botao-quieto" data-qia-notebooklm aria-haspopup="dialog" hidden>NotebookLM</button>
+    <div class="qia-caderno-toolbar">
+      <nav class="estudo-segmentos" aria-label="Áreas do caderno"><button type="button" data-qia-aba="edital" aria-pressed="true">Por edital</button><button type="button" data-qia-aba="meus" aria-pressed="false">Meus cadernos</button><button type="button" data-qia-aba="criar" aria-pressed="false">Criar com IA</button></nav>
+      <button type="button" class="botao botao-secundario" data-qia-notebook-pdf aria-haspopup="dialog" aria-controls="qia-notebook-pdf">Enviar PDF ao NotebookLM</button>
+    </div>
+    <dialog class="estudo-dialogo" id="qia-notebook-pdf" aria-labelledby="notebook-pdf-titulo">
+      ${window.GabariteiNotebook.render({ emDialogo: true })}
+      <div class="estudo-dialogo-acoes"><form method="dialog"><button class="botao-quieto">Fechar</button></form></div>
+    </dialog>
     <dialog class="estudo-dialogo" id="qia-notebooklm" aria-labelledby="qia-notebooklm-titulo">
       <h2 id="qia-notebooklm-titulo">Cadernos do NotebookLM</h2>
       <p class="sub qia-notebooklm-intro">Traga seus quizzes para o Gabaritei e acompanhe seus acertos em Meus cadernos.</p>
@@ -92,6 +98,10 @@
     const form=root.querySelector('#qia-form'),status=root.querySelector('.qia-status');
     const ativo=()=>atual===s&&s.root===root&&root.isConnected&&((ctx.usuario()&&ctx.usuario().uid)||'')===uid;
     const api=()=>{const p=window.FirebaseSync;if(!p||!p.gerarQuestoesIA)throw Error('A conexão com sua conta ainda está carregando. Tente novamente.');return p;};
+    const notebookPdf = root.querySelector('#qia-notebook-pdf');
+    root.querySelector('[data-qia-notebook-pdf]').onclick = () => notebookPdf.showModal();
+    window.GabariteiNotebook.ligar(notebookPdf, ctx.autorizarNotebook);
+
     const piloto = root.querySelector('[data-qia-notebooklm]');
     if (uid && window.FirebaseSync?.notebookLMPiloto?.()) {
       piloto.hidden = false;

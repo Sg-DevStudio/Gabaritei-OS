@@ -7,8 +7,9 @@
   const notebookId = /^notebooks\/([a-zA-Z0-9_-]+)$/;
   const fonteId = /^notebooks\/[a-zA-Z0-9_-]+\/sources\/[a-zA-Z0-9_-]+$/;
 
-  function render() {
-    return '<section class="card notebook-pdf" aria-labelledby="notebook-pdf-titulo">' +
+  function render({ emDialogo = false } = {}) {
+    const classe = emDialogo ? 'notebook-pdf' : 'card notebook-pdf';
+    return '<section class="' + classe + '" aria-labelledby="notebook-pdf-titulo">' +
       '<h2 id="notebook-pdf-titulo">Enviar PDF ao NotebookLM</h2>' +
       '<p>Adicione o PDF a um caderno da sua conta Google pessoal para estudar no Gemini Notebook.</p>' +
       '<button type="button" class="botao" data-notebook-conectar>Conectar conta Google</button> ' +
