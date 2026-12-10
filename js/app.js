@@ -689,7 +689,6 @@
       '<button id="login-demo" class="login-demo" type="button">Explorar com um plano de exemplo</button>' +
       '<p class="login-nota">Comece em segundos com sua conta Google. Seu progresso fica salvo e separado por conta.</p>' +
       '<button type="button" class="login-android" data-abrir-android>Baixar para Android · beta</button>' +
-      '<a class="login-android" href="#novidades">Novidades do Gabaritei</a>' +
       '</div>' +
       '<div class="login-preview" aria-hidden="true">' +
       '<div class="login-preview-top"></div>' +
@@ -4793,18 +4792,22 @@
         const pct = D.pontuacaoSimulado({ acertos: [a] }).pct;
         const rem = a.tipoErro ? D.remediacaoErro(a.tipoErro) : null;
         const tagErro = rem ? ' <span class="etiqueta etiqueta-erro" title="' + esc(rem.dica) + '">' + rem.icone + ' ' + esc(rem.rotulo) + '</span>' : '';
-        html += '<tr><td>' + (d ? tagDisc(d) + ' ' + esc(d.nome) : esc(a.disciplinaId)) + tagErro + '</td>' +
+        const temErroSim = a.certas + (a.brancas || 0) < a.total;
+        const btnDif = temErroSim
+          ? '<button type="button" class="sim-btn-dificuldade" data-rec-sim="' + esc(sim.id) + '" data-rec-disc="' + esc(a.disciplinaId) + '" title="Registrar e trabalhar uma dificuldade nesta disciplina">🎯 Trabalhar dificuldade</button>'
+          : '';
+        html += '<tr><td><div class="sim-disc-cell"><span class="sim-disc-nome">' + (d ? tagDisc(d) + ' ' + esc(d.nome) : esc(a.disciplinaId)) + tagErro + '</span>' + btnDif + '</div></td>' +
           '<td class="num">' + a.certas + '/' + a.total + '</td>' +
           '<td class="num">' + (pct === null ? '—' : pct + '%') + '</td>' +
           '<td class="num">' + semaforoHtml(pct, meta) + '</td></tr>';
-        if (a.certas + (a.brancas || 0) < a.total) {
-          html += '<tr><td colspan="4"><button class="botao-mini" data-rec-sim="' + esc(sim.id) + '" data-rec-disc="' + esc(a.disciplinaId) + '">Trabalhar uma dificuldade</button>';
-          (a.recuperacoes || []).forEach(function (rec) {
+        if (temErroSim && a.recuperacoes && a.recuperacoes.length > 0) {
+          html += '<tr class="sim-rec-row"><td colspan="4">';
+          a.recuperacoes.forEach(function (rec) {
             const resultado = D.avaliarRecuperacao(rec, D.sessoesDoPlano(state), meta);
             const topico = D.topicoPorId(state, rec.topicoId);
-            html += '<p class="sub"><strong>' + esc(topico ? topico.nome : 'Tópico removido') + '</strong>: ' + esc(rec.acao) + ' · ' + esc(resultado.mensagem) + '</p>' +
-              '<details><summary>Consultar dificuldade e explicação</summary><p>' + esc(rec.dificuldade) + '</p><p>' + esc(rec.explicacao) + '</p></details>';
-            if (topico) html += '<button class="botao-mini botao-quieto" data-sim-reg="' + esc(rec.topicoId) + '">Registrar nova prática</button>';
+            html += '<div class="sim-rec-item"><p class="sub"><strong>' + esc(topico ? topico.nome : 'Tópico removido') + '</strong>: ' + esc(rec.acao) + ' · ' + esc(resultado.mensagem) + '</p>' +
+              '<details><summary>Consultar dificuldade e explicação</summary><p>' + esc(rec.dificuldade) + '</p><p>' + esc(rec.explicacao) + '</p></details>' +
+              (topico ? '<button class="botao-mini botao-quieto" data-sim-reg="' + esc(rec.topicoId) + '">Registrar nova prática</button>' : '') + '</div>';
           });
           html += '</td></tr>';
         }
@@ -5575,86 +5578,148 @@
   }
 
   // ---------------- TELA: Configurações (F2) ----------------
+  let settingsAbaAtiva = 'appearance';
+
   function telaAjustes() {
     const u = usuarioAtual();
     const catalogo = usuarioAdmin() ? editaisEsquematizadosHtml() : planosBaseConfiguracaoHtml();
     const tema = state.config && state.config.tema === 'escuro' ? 'escuro' : 'claro';
-    let html = '<section class="settings-center"><h1 class="sr-only">Configurações</h1>' +
-      '<header class="settings-heading"><h2>Configurações</h2><button type="button" class="botao-secundario" data-settings-profile>Meu perfil</button></header>' +
-      '<nav class="settings-index" aria-label="Seções de configurações">' +
-      [['appearance','Aparência'],['home','Tela inicial'],['study','Estudos e revisão'],['account','Conta'],['backup','Backups'],['catalog','Catálogo e planos']].map(function (item) { return '<button type="button" class="botao-secundario" data-settings-target="' + item[0] + '" aria-controls="settings-' + item[0] + '">' + item[1] + '</button>'; }).join('') + '</nav>' +
-      '<div class="settings-groups"><details class="settings-group" id="settings-appearance" open><summary>Aparência e experiência</summary><div class="settings-group-body">' +
-      '<p class="sub">Tema</p><div class="compact-actions">' +
-      '<button type="button" class="botao-secundario" data-settings-theme="claro" aria-pressed="' + (tema === 'claro') + '">Claro</button>' +
-      '<button type="button" class="botao-secundario" data-settings-theme="escuro" aria-pressed="' + (tema === 'escuro') + '">Escuro</button></div>' +
-      '<button type="button" class="botao-quieto" data-abrir-android>Gabaritei no Android</button></div></details>' +
-      '<details class="settings-group" id="settings-home"><summary>Tela inicial</summary><div class="settings-group-body"><p class="sub">Escolha os cards que aparecem no site e a ordem de leitura. O app Android tem sua própria organização.</p><button type="button" class="botao-secundario" data-settings-home>Personalizar tela inicial</button></div></details>' +
-      '<details class="settings-group" id="settings-study"><summary>Estudos e revisão</summary><div class="settings-group-body"><div class="settings-actions">' +
-      '<a class="botao botao-secundario" href="#planejamento">Rotina e planejamento</a>' +
-      '<button type="button" class="botao-secundario" data-settings-revisions>Intervalos de revisão</button>' +
-      '<a class="botao botao-secundario" href="#timer">Cronômetro de estudo</a>' +
-      '<a class="botao botao-secundario" href="#stats">Estatísticas e desempenho</a>' +
-      '</div></div></details>' +
-      '<details class="settings-group" id="settings-account"><summary>Conta e sincronização</summary><div class="settings-group-body">';
-    if (u && u.email) html += '<p class="sub">' + esc(u.email) + '</p>';
-    html += '<div class="ajustes-sync-grid">';
-
+    const nomeConta = (state.config && state.config.nomeUsuario) || (u && u.nome) || (u && u.email ? u.email.split('@')[0] : 'Visitante');
+    const inicialConta = String(nomeConta || 'G').trim().charAt(0).toUpperCase();
     const syncAtual = statusSincronizacao();
     const syncTexto = syncAtual && syncAtual.texto ? syncAtual.texto : 'Verificando sincronização';
     const syncFonte = syncAtual && syncAtual.fonte ? syncAtual.fonte : (syncStatus && syncStatus.endpoint ? syncStatus.endpoint : 'servidor local não detectado');
-    const contaSync = firebaseStatus && firebaseStatus.usuario && firebaseStatus.usuario.email
-      ? '<p style="font-size:0.78rem;color:var(--grafite)">Conta: <strong id="sync-conta">' + esc(firebaseStatus.usuario.email) + '</strong></p>'
-      : '<p style="font-size:0.78rem;color:var(--grafite)">Conta: <strong id="sync-conta">não conectada</strong></p>';
-    html += '<div class="card"><h3>Sincronização entre aparelhos</h3>' +
-      '<p style="font-size:0.88rem;color:var(--grafite)">Status: <strong id="sync-status">' + esc(syncTexto) + '</strong></p>' +
-      '<details class="settings-diagnostics"><summary>Detalhes da conexão</summary><p class="sub"><span id="sync-endpoint">' + esc(syncFonte) + '</span></p></details>' +
-      contaSync +
-      '<div class="modal-acoes" style="justify-content:flex-start">' +
-      '<button id="fb-login">Entrar com Google</button>' +
-      '<button class="botao-secundario" id="sync-agora">Sincronizar agora</button>' +
-      '<button class="botao-secundario" id="fb-backups">Backups na nuvem</button>' +
-      '<button class="botao-quieto" id="fb-logout">Sair</button>' +
-      '</div></div>';
+    const emailConta = firebaseStatus && firebaseStatus.usuario && firebaseStatus.usuario.email ? firebaseStatus.usuario.email : '';
 
-    html += '</div></div></details><details class="settings-group" id="settings-backup"><summary>Backups e recuperação</summary><div class="settings-group-body">'; // .ajustes-sync-grid
+    const secoes = [
+      { id: 'appearance', icone: '🎨', titulo: 'Aparência', desc: 'Tema e aplicativo' },
+      { id: 'home', icone: '🏠', titulo: 'Tela inicial', desc: 'Cards e ordem' },
+      { id: 'study', icone: '📚', titulo: 'Estudos e revisão', desc: 'Rotina, timer e metas' },
+      { id: 'account', icone: '☁️', titulo: 'Conta e nuvem', desc: 'Login e sincronização' },
+      { id: 'backup', icone: '💾', titulo: 'Backups', desc: 'Exportar e restaurar' },
+      { id: 'catalog', icone: '🗂️', titulo: 'Catálogo e planos', desc: 'Editais e carreiras' },
+      { id: 'advanced', icone: '⚠️', titulo: 'Avançado', desc: 'Zona de risco', perigo: true }
+    ];
+    if (!secoes.some(function (s) { return s.id === settingsAbaAtiva; })) settingsAbaAtiva = 'appearance';
 
-    html += '<div class="card"><h3>Backup manual</h3>' +
-      '<p class="sub">Baixe uma cópia completa em JSON. Ela funciona mesmo sem Firebase e pode restaurar seus planos e registros neste ou em outro aparelho.</p>' +
-      '<div class="modal-acoes" style="justify-content:flex-start">' +
-      '<button class="botao-secundario" id="backup-exportar"' + (modoDemo ? ' disabled' : '') + '>Baixar backup (.json)</button>' +
-      (window.Store.lerCopiaRecuperacao() && !modoDemo ? '<button class="botao-quieto" id="backup-recuperacao">Baixar cópia de recuperação</button>' : '') +
-      '<button class="botao-quieto" id="backup-importar"' + (modoDemo ? ' disabled' : '') + '>Restaurar backup</button>' +
-      '<input id="backup-arquivo" class="oculto" type="file" accept=".json,application/json">' +
-      '</div>' + (modoDemo ? '<p class="sub">Saia do modo exemplo para usar backups dos seus dados reais.</p>' : '') + '</div>';
+    const navHtml = secoes.map(function (s) {
+      const ativo = s.id === settingsAbaAtiva;
+      return '<button type="button" class="settings-nav-item' + (ativo ? ' ativo' : '') + (s.perigo ? ' perigo' : '') + '" data-settings-target="' + s.id + '" aria-controls="settings-' + s.id + '" aria-selected="' + ativo + '">' +
+        '<span class="settings-nav-ic" aria-hidden="true">' + s.icone + '</span>' +
+        '<span class="settings-nav-txt"><strong>' + s.titulo + '</strong><small>' + s.desc + '</small></span>' +
+        '</button>';
+    }).join('');
 
-    // Recuperação de dados: registros de estudo de planos excluídos continuam
-    // salvos (excluirPlano preserva sessões/simulados), mas ficam invisíveis
-    // porque as telas filtram pelo plano ativo. Este card os traz de volta, e
-    // permite recriar um plano combinado a partir do edital-artefato guardado.
     const orfaos = registrosOrfaos();
     const editaisRec = editaisCombinadosSemPlano();
+    let recuperacaoHtml = '';
     if (orfaos.total > 0 || editaisRec.length > 0) {
-      html += '<div class="card"><h3>🩹 Recuperação de dados</h3>';
+      recuperacaoHtml += '<div class="settings-card"><div class="settings-card-head"><h3>🩹 Recuperação de dados</h3><p class="sub">Registros ou editais de planos excluídos que ainda estão guardados.</p></div>';
       if (editaisRec.length > 0) {
-        html += '<p class="sub">O edital de um plano combinado excluído ainda está guardado. Dá para recriar o plano a partir dele:</p>';
+        recuperacaoHtml += '<p class="sub">O edital de um plano combinado excluído ainda está guardado. Dá para recriar o plano a partir dele:</p>';
         editaisRec.forEach(function (e) {
-          html += '<div class="modal-acoes" style="justify-content:flex-start;margin-bottom:0.4rem">' +
+          recuperacaoHtml += '<div class="modal-acoes" style="justify-content:flex-start;margin-bottom:0.4rem">' +
             '<button class="botao-secundario botao-mini" data-rec-edital="' + esc(e.id) + '">Recriar plano «' + esc(e.titulo || 'combinado') + '»</button></div>';
         });
       }
       if (orfaos.total > 0) {
-        html += '<p class="sub">Há <strong>' + orfaos.total + '</strong> registro(s) de estudo (sessões, revisões, simulados, blocos de agenda ou flashcards) de plano(s) excluído(s). Eles continuam salvos — só não aparecem. Você pode trazê-los para o plano ativo.</p>' +
+        recuperacaoHtml += '<p class="sub">Há <strong>' + orfaos.total + '</strong> registro(s) de estudo de plano(s) excluído(s). Eles continuam salvos — só não aparecem. Você pode trazê-los para o plano ativo.</p>' +
           '<button class="botao-mini" id="rec-orfaos"' + (state.planoAtivoId ? '' : ' disabled') + '>Trazer para o plano ativo</button>' +
           (state.planoAtivoId ? '' : '<p class="sub">Crie ou recrie um plano primeiro para poder vinculá-los.</p>');
       }
-      html += '</div>';
+      recuperacaoHtml += '</div>';
     }
 
-    html += '</div></details><details class="settings-group" id="settings-catalog"><summary>Catálogo e planos</summary><div class="settings-group-body">' + catalogo + carreirasConfiguracaoHtml() + '</div></details>';
-    html += '<details class="settings-group settings-danger" id="settings-advanced"><summary>Opções avançadas</summary><div class="settings-group-body"><div class="card card-quieto"><h3 style="color:var(--errado)">Zona de risco</h3>' +
-      '<p class="sub">Apaga seus planos, sessões, revisões, simulados e agenda para recomeçar do zero. O catálogo de editais e suas configurações são mantidos.</p>' +
-      '<button class="botao-perigo botao-mini" id="zr-limpar">Apagar meus dados de estudo</button></div>';
-    return html + '</div></details></div></section>';
+    let html = '<section class="settings-shell"><h1 class="sr-only">Configurações</h1>' +
+      '<header class="settings-hero">' +
+      '<div class="settings-hero-info"><h2>Configurações</h2><p class="sub">Personalize o visual, a rotina de estudos, a sincronização e os backups do seu Gabaritei.</p></div>' +
+      '<button type="button" class="settings-profile-pill" data-settings-profile>' +
+      '<span class="settings-avatar" aria-hidden="true">' + esc(inicialConta) + '</span>' +
+      '<span class="settings-profile-meta"><strong>' + esc(nomeConta) + '</strong><small>' + esc(emailConta || (modoDemo ? 'Modo exemplo' : 'Abrir meu perfil')) + '</small></span>' +
+      '<span class="settings-profile-seta" aria-hidden="true">›</span></button></header>' +
+      '<div class="settings-layout">' +
+      '<nav class="settings-sidebar" aria-label="Seções de configurações">' + navHtml + '</nav>' +
+      '<div class="settings-content">';
+
+    // 1. Aparência
+    html += '<section class="settings-panel" id="settings-appearance"' + (settingsAbaAtiva === 'appearance' ? '' : ' hidden') + '>' +
+      '<div class="settings-panel-head"><h3>Aparência e experiência</h3><p class="sub">Escolha o tema que fica mais confortável para suas sessões de estudo.</p></div>' +
+      '<div class="settings-card">' +
+      '<div class="settings-card-head"><h4>Tema da interface</h4><p class="sub">A troca é instantânea e salva nas suas preferências.</p></div>' +
+      '<div class="settings-theme-grid">' +
+      '<button type="button" class="settings-theme-opt' + (tema === 'claro' ? ' ativo' : '') + '" data-settings-theme="claro" aria-pressed="' + (tema === 'claro') + '">' +
+      '<span class="settings-theme-preview claro" aria-hidden="true"><span></span><span></span><span></span></span>' +
+      '<span class="settings-theme-label"><strong>☀️ Claro</strong><small>Fundo suave para ambientes iluminados</small></span></button>' +
+      '<button type="button" class="settings-theme-opt' + (tema === 'escuro' ? ' ativo' : '') + '" data-settings-theme="escuro" aria-pressed="' + (tema === 'escuro') + '">' +
+      '<span class="settings-theme-preview escuro" aria-hidden="true"><span></span><span></span><span></span></span>' +
+      '<span class="settings-theme-label"><strong>🌙 Escuro</strong><small>Menos brilho para estudar à noite</small></span></button>' +
+      '</div></div>' +
+      '<div class="settings-card settings-row-card">' +
+      '<div><h4>📱 Gabaritei no Android</h4><p class="sub">Instale o aplicativo nativo no celular e mantenha seus estudos sincronizados.</p></div>' +
+      '<button type="button" class="botao botao-secundario" data-abrir-android>Ver app Android</button></div>' +
+      '</section>';
+
+    // 2. Tela inicial
+    html += '<section class="settings-panel" id="settings-home"' + (settingsAbaAtiva === 'home' ? '' : ' hidden') + '>' +
+      '<div class="settings-panel-head"><h3>Tela inicial</h3><p class="sub">Organize os blocos que aparecem na aba Hoje conforme sua rotina.</p></div>' +
+      '<div class="settings-card settings-row-card">' +
+      '<div><h4>🧩 Personalizar cards da tela Hoje</h4><p class="sub">Escolha quais cards ficam visíveis no site e a ordem de leitura. O app Android tem sua própria organização.</p></div>' +
+      '<button type="button" class="botao" data-settings-home>Personalizar tela inicial</button></div>' +
+      '</section>';
+
+    // 3. Estudos e revisão
+    html += '<section class="settings-panel" id="settings-study"' + (settingsAbaAtiva === 'study' ? '' : ' hidden') + '>' +
+      '<div class="settings-panel-head"><h3>Estudos e revisão</h3><p class="sub">Atalhos diretos para configurar sua rotina, revisões e métricas.</p></div>' +
+      '<div class="settings-card settings-list-card">' +
+      '<a class="settings-list-row" href="#planejamento"><span class="settings-list-ic" aria-hidden="true">🗓️</span><span class="settings-list-body"><strong>Rotina e planejamento</strong><small>Ajuste seus dias, horas disponíveis, cronograma ou ciclo de estudos</small></span><span class="settings-list-seta" aria-hidden="true">›</span></a>' +
+      '<button type="button" class="settings-list-row" data-settings-revisions><span class="settings-list-ic" aria-hidden="true">🔁</span><span class="settings-list-body"><strong>Intervalos de revisão</strong><small>Gerencie os prazos de revisão espaçada dos tópicos estudados</small></span><span class="settings-list-seta" aria-hidden="true">›</span></button>' +
+      '<a class="settings-list-row" href="#timer"><span class="settings-list-ic" aria-hidden="true">⏱️</span><span class="settings-list-body"><strong>Cronômetro de estudo</strong><small>Configure Pomodoro, cronômetro livre e alertas sonoros</small></span><span class="settings-list-seta" aria-hidden="true">›</span></a>' +
+      '<a class="settings-list-row" href="#stats"><span class="settings-list-ic" aria-hidden="true">📊</span><span class="settings-list-body"><strong>Estatísticas e desempenho</strong><small>Acompanhe horas líquidas, taxa de acertos e progresso em PDFs</small></span><span class="settings-list-seta" aria-hidden="true">›</span></a>' +
+      '</div></section>';
+
+    // 4. Conta e sincronização
+    html += '<section class="settings-panel" id="settings-account"' + (settingsAbaAtiva === 'account' ? '' : ' hidden') + '>' +
+      '<div class="settings-panel-head"><h3>Conta e sincronização</h3><p class="sub">Conecte sua conta Google para salvar seu progresso na nuvem e usar em vários aparelhos.</p></div>' +
+      '<div class="settings-card">' +
+      '<div class="settings-sync-top">' +
+      '<div><h4>Sincronização entre aparelhos</h4><p class="sub">Conta: <strong id="sync-conta">' + esc(emailConta || 'não conectada') + '</strong></p></div>' +
+      '<span class="settings-status-pill" id="sync-status">' + esc(syncTexto) + '</span></div>' +
+      '<div class="settings-btn-row">' +
+      '<button class="botao" id="fb-login">Entrar com Google</button>' +
+      '<button class="botao botao-secundario" id="sync-agora">Sincronizar agora</button>' +
+      '<button class="botao botao-secundario" id="fb-backups">Backups na nuvem</button>' +
+      '<button class="botao botao-quieto" id="fb-logout">Sair da conta</button>' +
+      '</div>' +
+      '<details class="settings-diagnostics"><summary>Detalhes da conexão</summary><p class="sub"><span id="sync-endpoint">' + esc(syncFonte) + '</span></p></details>' +
+      '</div></section>';
+
+    // 5. Backups e recuperação
+    html += '<section class="settings-panel" id="settings-backup"' + (settingsAbaAtiva === 'backup' ? '' : ' hidden') + '>' +
+      '<div class="settings-panel-head"><h3>Backups e recuperação</h3><p class="sub">Exporte seus dados em JSON quando quiser ou restaure uma cópia anterior.</p></div>' +
+      '<div class="settings-card">' +
+      '<div class="settings-card-head"><h4>Backup manual (.json)</h4><p class="sub">Funciona mesmo offline e guarda seus planos, sessões, revisões e simulados.</p></div>' +
+      '<div class="settings-btn-row">' +
+      '<button class="botao botao-secundario" id="backup-exportar"' + (modoDemo ? ' disabled' : '') + '>⬇️ Baixar backup (.json)</button>' +
+      (window.Store.lerCopiaRecuperacao() && !modoDemo ? '<button class="botao botao-quieto" id="backup-recuperacao">Baixar cópia de recuperação</button>' : '') +
+      '<button class="botao botao-quieto" id="backup-importar"' + (modoDemo ? ' disabled' : '') + '>⬆️ Restaurar backup</button>' +
+      '<input id="backup-arquivo" class="oculto" type="file" accept=".json,application/json">' +
+      '</div>' + (modoDemo ? '<p class="sub" style="margin-top:0.65rem">Saia do modo exemplo para usar backups dos seus dados reais.</p>' : '') + '</div>' +
+      recuperacaoHtml +
+      '</section>';
+
+    // 6. Catálogo e planos
+    html += '<section class="settings-panel" id="settings-catalog"' + (settingsAbaAtiva === 'catalog' ? '' : ' hidden') + '>' +
+      '<div class="settings-panel-head"><h3>Catálogo e planos</h3><p class="sub">Gerencie seus editais de referência e carreiras disponíveis.</p></div>' +
+      '<div class="settings-catalog-wrap">' + catalogo + carreirasConfiguracaoHtml() + '</div></section>';
+
+    // 7. Avançado (Zona de risco)
+    html += '<section class="settings-panel" id="settings-advanced"' + (settingsAbaAtiva === 'advanced' ? '' : ' hidden') + '>' +
+      '<div class="settings-panel-head"><h3>Opções avançadas</h3><p class="sub">Ações permanentes sobre os seus dados de estudo.</p></div>' +
+      '<div class="settings-card settings-danger-card">' +
+      '<div class="settings-card-head"><h4>⚠️ Zona de risco</h4><p class="sub">Apaga seus planos, sessões, revisões, simulados e agenda para recomeçar do zero. O catálogo de editais e suas configurações são mantidos.</p></div>' +
+      '<button class="botao-perigo" id="zr-limpar">Apagar meus dados de estudo</button></div></section>';
+
+    return html + '</div></div></section>';
   }
 
   // ---------------- Editais esquematizados (base para planos personalizados) ----------------
@@ -10715,7 +10780,7 @@
       agendaRef = modoPlano === 'ciclo' ? D.segundaDaSemana(D.hojeISO()) : (cron.length ? cron[0].inicio : D.segundaDaSemana(D.hojeISO()));
       agendaModo = 'semana';
       render();
-      if (modoPlano === 'ciclo') toast('Ciclo de estudos gerado com topicos sugeridos', 'sucesso');
+      if (modoPlano === 'ciclo') { toast('Ciclo de estudos gerado com topicos sugeridos', 'sucesso'); if (!jaViuGuiaCiclo()) setTimeout(abrirGuiaCiclo, 220); }
       else {
         toast('Plano gerado — o calendário foi preenchido com todas as semanas', 'sucesso');
         abrirExplicacaoLargada();
@@ -11345,8 +11410,14 @@
         '<button class="botao-quieto" id="pl-em-branco-vazio">Plano manual</button></p></div></div>';
     }
 
-    // Modo ciclo: o método ocupa a largura toda (não há paleta ao lado).
-    if (modoPlan === 'ciclo') return html + '<div class="planejamento-metodo-paleta metodo-solo">' + modoPlanCard + '</div>' + cicloHtml();
+    // Modo ciclo: integra o seletor Cronograma/Ciclo direto na barra de comando do ciclo (zero espaço ocioso).
+    if (modoPlan === 'ciclo') {
+      const modoToggleHtml = '<div class="modo-plan-toggle" role="tablist">' +
+        '<button type="button" class="modo-plan-op" data-modo-plan="cronograma" role="tab" aria-selected="false">📅 Cronograma</button>' +
+        '<button type="button" class="modo-plan-op ativo" data-modo-plan="ciclo" role="tab" aria-selected="true">🔄 Ciclo de estudos</button>' +
+        '</div>';
+      return html + cicloHtml(modoToggleHtml);
+    }
 
     // Cronograma: método (Cronograma/Ciclo) e a paleta "Personalize" lado a lado.
     // paleta de disciplinas (arrastáveis) — no mobile mostra 1 linha (5) + "Ver mais"
@@ -11496,14 +11567,189 @@
   }
 
   // ---- Ciclo de estudos: fila ponderada de matérias com meta de tempo ----
-  function cicloHtml() {
+  const CICLO_YOUTUBE_ID = 'zanF269RrWw';
+  const CICLO_YOUTUBE_TITULO = 'O guia rápido para montar seu ciclo de estudos';
+  const CICLO_YOUTUBE_CANAL = 'Estratégia Concursos';
+
+  function estimarCiclosParaEdital(ciclo) {
+    const blocos = (ciclo && ciclo.blocos) || [];
+    const totalCicloMin = blocos.reduce(function (n, b) { return n + (b.metaMin || 0); }, 0);
+    if (totalCicloMin <= 0) return null;
+    const discs = (state.disciplinas || []).filter(D.disciplinaAtivaPlanejamento);
+    let topicosRestantes = 0;
+    let topicosTotais = 0;
+    let horasTeoriaRestantes = 0;
+    let horasTeoriaTotais = 0;
+    discs.forEach(function (d) {
+      (d.topicos || []).forEach(function (t) {
+        if (!t || t.orfao) return;
+        topicosTotais += 1;
+        const h = Number(t.horas_teoria || t.horasTeoria || 2) || 2;
+        horasTeoriaTotais += h;
+        if (t.status !== 'teoria_concluida' && t.status !== 'dominado') {
+          topicosRestantes += 1;
+          horasTeoriaRestantes += h;
+        }
+      });
+    });
+    const fator = 1.8; // teoria + questões + revisões (mesma referência de esforço do catálogo)
+    const horasPorCiclo = totalCicloMin / 60;
+    const horasRestantes = horasTeoriaRestantes * fator;
+    const horasTotais = horasTeoriaTotais * fator;
+    const ciclosRestantes = horasRestantes > 0 ? Math.max(1, Math.ceil(horasRestantes / horasPorCiclo)) : 0;
+    const ciclosTotais = horasTotais > 0 ? Math.max(1, Math.ceil(horasTotais / horasPorCiclo)) : 0;
+    return {
+      totalCicloMin: totalCicloMin,
+      horasPorCiclo: horasPorCiclo,
+      topicosRestantes: topicosRestantes,
+      topicosTotais: topicosTotais,
+      ciclosRestantes: ciclosRestantes,
+      ciclosTotais: ciclosTotais
+    };
+  }
+
+  function guiaCicloConteudoHtml(emModal) {
+    const thumb = 'https://i.ytimg.com/vi/' + CICLO_YOUTUBE_ID + '/hqdefault.jpg';
+    const ytUrl = 'https://www.youtube.com/watch?v=' + CICLO_YOUTUBE_ID;
+    return '<div class="ciclo-video-card" data-ciclo-video-box>' +
+      '<button type="button" class="ciclo-video-thumb" data-ciclo-play-video aria-label="Assistir vídeo explicativo sobre ciclo de estudos">' +
+      '<img src="' + thumb + '" alt="Miniatura do vídeo sobre ciclo de estudos" loading="lazy">' +
+      '<span class="ciclo-video-play" aria-hidden="true">▶</span>' +
+      '</button>' +
+      '<div class="ciclo-video-meta">' +
+      '<strong>' + esc(CICLO_YOUTUBE_TITULO) + '</strong>' +
+      '<p class="sub">' + esc(CICLO_YOUTUBE_CANAL) + ' · Entenda em poucos minutos como o ciclo acelera sua preparação.</p>' +
+      '<div class="ciclo-video-acoes">' +
+      '<button type="button" class="botao-mini" data-ciclo-play-video>▶ Assistir aqui</button>' +
+      '<a class="botao-mini botao-quieto" href="' + ytUrl + '" target="_blank" rel="noopener noreferrer">Abrir no YouTube ↗</a>' +
+      '</div></div></div>' +
+      '<div class="ciclo-guia-passos">' +
+      '<div class="ciclo-guia-passo"><div class="ciclo-guia-passo-topo"><span class="ciclo-guia-emoji" aria-hidden="true">🔄</span><strong>Sem dias fixos</strong></div><p class="sub">Estude na ordem da fila. Se perder um dia, retome exatamente de onde parou — sem atrasar o plano.</p></div>' +
+      '<div class="ciclo-guia-passo"><div class="ciclo-guia-passo-topo"><span class="ciclo-guia-emoji" aria-hidden="true">⏱️</span><strong>Blocos por tempo</strong></div><p class="sub">Bateu a meta da disciplina? Passe para a próxima da fila. Quando fechar a última, inicia um novo ciclo.</p></div>' +
+      '<div class="ciclo-guia-passo"><div class="ciclo-guia-passo-topo"><span class="ciclo-guia-emoji" aria-hidden="true">📈</span><strong>Entrada gradual</strong></div><p class="sub">Comece pelo essencial no Ciclo 1. As outras matérias entram nos Ciclos 2 e 3 conforme você avança.</p></div>' +
+      '</div>' +
+      (emModal ? '<div class="modal-acoes"><button type="button" class="botao" data-ciclo-guia-ok>Entendi, vamos estudar!</button></div>' : '');
+  }
+
+  function ligarVideoGuiaCiclo(container) {
+    if (!container) return;
+    container.querySelectorAll('[data-ciclo-play-video]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const box = btn.closest('[data-ciclo-video-box]');
+        if (!box) return;
+        const embedUrl = 'https://www.youtube-nocookie.com/embed/' + CICLO_YOUTUBE_ID + '?autoplay=1&rel=0';
+        box.innerHTML = '<div class="ciclo-video-embed"><iframe src="' + embedUrl + '" title="' + esc(CICLO_YOUTUBE_TITULO) + '" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>';
+      });
+    });
+  }
+
+  function jaViuGuiaCiclo() {
+    if (state.config && state.config.guiaCicloVisto) return true;
+    try { return localStorage.getItem('gabaritei.guiaCicloVisto') === '1'; } catch (e) { return false; }
+  }
+
+  function marcarGuiaCicloVisto() {
+    state.config = state.config || {};
+    state.config.guiaCicloVisto = true;
+    try { localStorage.setItem('gabaritei.guiaCicloVisto', '1'); } catch (e) {}
+    salvar();
+  }
+
+  function abrirGuiaCiclo() {
+    const m = abrirModal(
+      '<div class="ciclo-guia-modal">' +
+      '<div class="ciclo-guia-head"><span class="ciclo-guia-pill">✨ Ciclo de estudos ativado</span>' +
+      '<h3>Como funciona o seu Ciclo de Estudos</h3>' +
+      '<p class="sub">Um método flexível para avançar em todas as matérias do edital no seu próprio ritmo.</p></div>' +
+      guiaCicloConteudoHtml(true) +
+      '</div>'
+    );
+    marcarGuiaCicloVisto();
+    ligarVideoGuiaCiclo(m);
+    const ok = m.querySelector('[data-ciclo-guia-ok]');
+    if (ok) ok.addEventListener('click', fecharModal);
+  }
+
+  let cicloMostrarFinalizados = true;
+
+  function arcoDonutPath(cx, cy, rInt, rExt, angIni, angFim) {
+    const rad = function (deg) { return (deg - 90) * Math.PI / 180; };
+    const x1 = cx + rExt * Math.cos(rad(angIni));
+    const y1 = cy + rExt * Math.sin(rad(angIni));
+    const x2 = cx + rExt * Math.cos(rad(angFim));
+    const y2 = cy + rExt * Math.sin(rad(angFim));
+    const x3 = cx + rInt * Math.cos(rad(angFim));
+    const y3 = cy + rInt * Math.sin(rad(angFim));
+    const x4 = cx + rInt * Math.cos(rad(angIni));
+    const y4 = cy + rInt * Math.sin(rad(angIni));
+    const large = (angFim - angIni) > 180 ? 1 : 0;
+    return 'M ' + x1.toFixed(2) + ' ' + y1.toFixed(2) +
+      ' A ' + rExt + ' ' + rExt + ' 0 ' + large + ' 1 ' + x2.toFixed(2) + ' ' + y2.toFixed(2) +
+      ' L ' + x3.toFixed(2) + ' ' + y3.toFixed(2) +
+      ' A ' + rInt + ' ' + rInt + ' 0 ' + large + ' 0 ' + x4.toFixed(2) + ' ' + y4.toFixed(2) + ' Z';
+  }
+
+  function rodaCicloSvgHtml(ativos, totalMetaAtivo, atualId) {
+    const cx = 160, cy = 160;
+    const rInt = 74, rMid = 116, rExt = 144;
+    if (!ativos.length || totalMetaAtivo <= 0) return '';
+    const gap = ativos.length > 1 ? 1.1 : 0;
+    let ang = 0;
+    let fatiasInt = '';
+    let fatiasExt = '';
+
+    ativos.forEach(function (b) {
+      const d = D.disciplinaPorId(state, b.disciplinaId);
+      const cor = d ? d.cor : '#64748b';
+      const nome = d ? d.nome : b.disciplinaId;
+      const meta = Math.max(1, b.metaMin || 0);
+      const feito = Math.min(b.feitoMin || 0, meta);
+      const span = (meta / totalMetaAtivo) * 360;
+      const a0 = ang + gap / 2;
+      const a1 = ang + Math.max(gap + 0.5, span) - gap / 2;
+      const clampedA1 = Math.min(ang + span - 0.15, Math.max(a0 + 0.4, a1));
+      const ehAtual = atualId && atualId === b.id;
+
+      // Anel interno: cor da disciplina (suavizada para destaque elegante)
+      fatiasInt += '<path class="ciclo-roda-fatia' + (ehAtual ? ' atual' : '') + '" d="' +
+        arcoDonutPath(cx, cy, rInt, rMid, a0, clampedA1) + '" fill="' + esc(cor) + '"' +
+        ' data-roda-bloco="' + esc(b.id) + '" data-roda-nome="' + esc(nome) + '"' +
+        ' data-roda-tempo="' + esc(D.formatarMin(feito) + ' / ' + D.formatarMin(meta)) + '">' +
+        '<title>' + esc(nome + ' · ' + D.formatarMin(feito) + ' / ' + D.formatarMin(meta)) + '</title></path>';
+
+      // Anel externo: progresso realizado do bloco sobre trilho neutro
+      if (feito > 0) {
+        const progSpan = (feito / meta) * (clampedA1 - a0);
+        const p1 = Math.min(clampedA1, a0 + Math.max(0.8, progSpan));
+        fatiasExt += '<path class="ciclo-roda-prog" d="' +
+          arcoDonutPath(cx, cy, rMid + 2, rExt, a0, p1) + '" fill="' + esc(cor) + '"' +
+          ' data-roda-bloco="' + esc(b.id) + '" data-roda-nome="' + esc(nome) + '"' +
+          ' data-roda-tempo="' + esc(D.formatarMin(feito) + ' / ' + D.formatarMin(meta)) + '"></path>';
+      }
+      ang += span;
+    });
+
+    return '<div class="ciclo-roda-wrap">' +
+      '<svg class="ciclo-roda-svg" viewBox="0 0 320 320" role="img" aria-label="Roda visual do ciclo de estudos com ' + D.formatarMin(totalMetaAtivo) + ' no ciclo atual">' +
+      '<circle class="ciclo-roda-trilho" cx="' + cx + '" cy="' + cy + '" r="' + ((rMid + 2 + rExt) / 2) + '" stroke-width="' + (rExt - rMid - 2) + '" fill="none" />' +
+      '<g class="ciclo-roda-interno">' + fatiasInt + '</g>' +
+      '<g class="ciclo-roda-externo">' + fatiasExt + '</g>' +
+      '</svg>' +
+      '<div class="ciclo-roda-centro" data-roda-centro>' +
+      '<strong data-roda-centro-val>' + D.formatarMin(totalMetaAtivo) + '</strong>' +
+      '<span data-roda-centro-sub>Ciclo atual</span>' +
+      '</div></div>';
+  }
+
+  function cicloHtml(modoToggleHtml) {
     normalizarCicloAtivoPelaRotina();
     const ciclo = state.plano.ciclo || { blocos: [], volta: 1 };
     const blocos = ciclo.blocos || [];
 
     if (blocos.length === 0) {
-      return '<div class="card"><div class="estado-vazio"><span class="bolha bolha-pendente"></span>' +
-        '<strong>Seu ciclo está vazio</strong>Gere uma fila ponderada pelas suas matérias (peso, incidência e seu desempenho) e ajuste arrastando.' +
+      return (modoToggleHtml ? '<div class="card ciclo-barra-topo ciclo-barra-topo-vazio"><div class="ciclo-barra-topo-esq">' + modoToggleHtml + '</div><button type="button" class="botao-mini botao-quieto" id="ciclo-como-usar-btn">❓ Como funciona</button></div>' : '') +
+        '<div class="card"><div class="estado-vazio"><span class="bolha bolha-pendente"></span>' +
+        '<strong>Seu ciclo está vazio</strong>Gere uma fila ponderada pelas suas matérias (peso, incidência e seu desempenho) e ajuste as horas do jeito que preferir.' +
         '<p style="margin-top:1rem;display:flex;gap:0.6rem;justify-content:center;flex-wrap:wrap">' +
         '<button class="botao" id="ciclo-gerar">✨ Gerar ciclo sugerido</button>' +
         '<button class="botao botao-secundario" id="ciclo-add">+ Adicionar matéria</button></p></div></div>';
@@ -11511,55 +11757,209 @@
 
     const atual = D.blocoCicloAtual(ciclo);
     const volta = ciclo.volta || 1;
-    // O progresso da volta considera só as disciplinas já ativas (rampa gradual).
+    const ciclosCompletos = Math.max(0, volta - 1);
     const ativos = D.blocosAtivosCiclo(ciclo);
-    const totalMeta = ativos.reduce(function (n, b) { return n + (b.metaMin || 0); }, 0);
-    const totalFeito = ativos.reduce(function (n, b) { return n + Math.min(b.feitoMin || 0, b.metaMin || 0); }, 0);
-    const pctVolta = totalMeta > 0 ? Math.round((totalFeito / totalMeta) * 100) : 0;
+    const totalMetaAtivo = ativos.reduce(function (n, b) { return n + (b.metaMin || 0); }, 0);
+    const totalFeitoAtivo = ativos.reduce(function (n, b) { return n + Math.min(b.feitoMin || 0, b.metaMin || 0); }, 0);
+    const pctVolta = totalMetaAtivo > 0 ? Math.round((totalFeitoAtivo / totalMetaAtivo) * 100) : 0;
 
-    let html = '<div class="card ciclo-card">' +
-      '<div class="ciclo-cab"><div><h3 style="margin:0">Sua fila do ciclo</h3>' +
-      '<p class="sub" style="margin:0.15rem 0 0">Volta ' + (ciclo.volta || 1) + ' · ' + D.formatarMin(totalFeito) + ' de ' + D.formatarMin(totalMeta) + ' (' + pctVolta + '%)</p></div>' +
-      '<div class="ciclo-cab-acoes"><button class="botao-mini botao-secundario" id="ciclo-gerar">✨ Regerar</button>' +
-      '<button class="botao-mini botao-quieto" id="ciclo-reiniciar">↺ Reiniciar volta</button></div></div>' +
-      '<div class="ciclo-lista">';
+    // Totais do ciclo completo por disciplina (para barra de espectro)
+    const totalCicloCompletoMin = blocos.reduce(function (n, b) { return n + (b.metaMin || 0); }, 0);
+    const porDiscMap = {};
+    const porDiscLista = [];
+    blocos.forEach(function (b) {
+      if (!porDiscMap[b.disciplinaId]) {
+        const d = D.disciplinaPorId(state, b.disciplinaId);
+        porDiscMap[b.disciplinaId] = {
+          id: b.disciplinaId,
+          nome: d ? d.nome : b.disciplinaId,
+          cor: d ? d.cor : '#9A9DA3',
+          min: 0
+        };
+        porDiscLista.push(porDiscMap[b.disciplinaId]);
+      }
+      porDiscMap[b.disciplinaId].min += (b.metaMin || 0);
+    });
 
-    blocos.forEach(function (b, i) {
+    const estimativa = estimarCiclosParaEdital(ciclo);
+    const prevTexto = !estimativa ? ''
+      : estimativa.topicosRestantes === 0
+        ? '🎉 Edital concluído! Use os ciclos para revisões e questões.'
+        : '~' + estimativa.ciclosRestantes + ' ciclo' + (estimativa.ciclosRestantes > 1 ? 's' : '') + ' em média para concluir os ' + estimativa.topicosRestantes + ' tópico' + (estimativa.topicosRestantes > 1 ? 's' : '') + ' restante' + (estimativa.topicosRestantes > 1 ? 's' : '') + ' do edital';
+
+    const barraSegHtml = totalCicloCompletoMin > 0
+      ? '<div class="ciclo-espectro-barra" role="img" aria-label="Distribuição de horas por disciplina">' +
+        porDiscLista.map(function (it) {
+          const pct = Math.max(2, (it.min / totalCicloCompletoMin) * 100);
+          return '<span style="width:' + pct.toFixed(2) + '%;background:' + esc(it.cor) + '" title="' + esc(it.nome) + ': ' + D.formatarMin(it.min) + '"></span>';
+        }).join('') + '</div>'
+      : '';
+
+    // Sequência de estudos do ciclo atual (estilo Estudei: lista limpa com filtro Finalizados)
+    const concluidosQtd = ativos.filter(function (b) { return (b.feitoMin || 0) >= (b.metaMin || 0); }).length;
+    const seqVisiveis = cicloMostrarFinalizados
+      ? ativos
+      : ativos.filter(function (b) { return (b.feitoMin || 0) < (b.metaMin || 0); });
+
+    function renderSequenciaItem(b) {
+      const idxGlobal = blocos.indexOf(b);
       const d = D.disciplinaPorId(state, b.disciplinaId);
       const t = b.topicoId ? D.topicoPorId(state, b.topicoId) : null;
-      const feito = Math.min(b.feitoMin || 0, b.metaMin || 0);
-      const completo = feito >= (b.metaMin || 0);
+      const meta = b.metaMin || 0;
+      const feito = Math.min(b.feitoMin || 0, meta);
+      const completo = feito >= meta && meta > 0;
       const ehAtual = atual && atual.id === b.id;
-      const bloqueado = (b.voltaInicio || 1) > volta; // entra numa volta futura (rampa)
-      const pct = b.metaMin > 0 ? Math.round((feito / b.metaMin) * 100) : 0;
+      const pct = meta > 0 ? Math.round((feito / meta) * 100) : 0;
       const cor = d ? d.cor : '#9A9DA3';
-      html += '<div class="ciclo-bloco' + (completo ? ' completo' : '') + (ehAtual ? ' atual' : '') + (bloqueado ? ' ciclo-bloco-bloqueado' : '') +
-        '" draggable="true" data-ciclo-bloco="' + esc(b.id) + '" style="border-left-color:' + esc(cor) + '">' +
+      return '<div class="ciclo-seq-item' + (completo ? ' completo' : '') + (ehAtual ? ' atual' : '') + '"' +
+        ' draggable="true" data-ciclo-bloco="' + esc(b.id) + '" style="--disc-cor:' + esc(cor) + '">' +
         '<span class="ciclo-bloco-arrasto" aria-hidden="true">⠿</span>' +
-        '<div class="ciclo-bloco-info">' +
-        '<div class="ciclo-bloco-topo"><span class="ciclo-bloco-nome">' + esc(d ? d.nome : b.disciplinaId) +
+        '<div class="ciclo-seq-corpo">' +
+        '<div class="ciclo-seq-topo">' +
+        '<span class="ciclo-seq-nome">' + esc(d ? d.nome : b.disciplinaId) +
         (ehAtual ? ' <span class="ciclo-badge-agora">agora</span>' : '') +
-        (bloqueado ? ' <span class="ciclo-badge-volta">entra na volta ' + (b.voltaInicio || 1) + '</span>' : '') +
         (completo ? ' <span class="ciclo-badge-ok">✓</span>' : '') + '</span>' +
-        '<span class="ciclo-bloco-min">' + D.formatarMin(feito) + ' / ' + D.formatarMin(b.metaMin || 0) + '</span></div>' +
+        '<span class="ciclo-seq-tempo">🕒 ' + D.formatarMin(feito) + ' / ' + D.formatarMin(meta) + '</span>' +
+        '</div>' +
         (t ? '<span class="ciclo-bloco-topico">🎯 ' + esc(t.nome) + '</span>' : '') +
         '<div class="ciclo-barra"><span style="width:' + pct + '%;background:' + esc(cor) + '"></span></div>' +
         '</div>' +
         '<div class="ciclo-bloco-acoes">' +
-        '<button class="ciclo-seta botao-mini botao-quieto" data-ciclo-mover="cima" data-id="' + esc(b.id) + '"' + (i === 0 ? ' disabled' : '') + ' aria-label="Subir">▲</button>' +
-        '<button class="ciclo-seta botao-mini botao-quieto" data-ciclo-mover="baixo" data-id="' + esc(b.id) + '"' + (i === blocos.length - 1 ? ' disabled' : '') + ' aria-label="Descer">▼</button>' +
+        '<button class="ciclo-seta botao-mini botao-quieto" data-ciclo-mover="cima" data-id="' + esc(b.id) + '"' + (idxGlobal === 0 ? ' disabled' : '') + ' aria-label="Subir">▲</button>' +
+        '<button class="ciclo-seta botao-mini botao-quieto" data-ciclo-mover="baixo" data-id="' + esc(b.id) + '"' + (idxGlobal === blocos.length - 1 ? ' disabled' : '') + ' aria-label="Descer">▼</button>' +
         '<button class="botao-mini botao-quieto" data-ciclo-editar="' + esc(b.id) + '" aria-label="Editar">✏️</button>' +
         '<button class="botao-mini botao-quieto" data-ciclo-remover="' + esc(b.id) + '" aria-label="Remover">✕</button>' +
         '</div></div>';
+    }
+
+    // Painel principal em 2 colunas (Esquerda: Métricas + Sequência | Direita: Roda Visual)
+    let html = '<div class="ciclo-painel-top">' +
+      '<div class="card ciclo-barra-topo">' +
+      '<div class="ciclo-barra-topo-linha1">' +
+      '<div class="ciclo-barra-topo-esq">' + (modoToggleHtml || '') + '</div>' +
+      '<div class="ciclo-barra-topo-dir">' +
+      '<div class="ciclo-barra-resumo"><span class="ciclo-kicker">🔄 Ciclo ' + volta + ' em andamento</span>' +
+      '<h3>Seu ciclo tem <span class="ciclo-total-destaque">' + D.formatarMin(totalCicloCompletoMin) + '</span> no total</h3></div>' +
+      '</div></div>' +
+      '<div class="ciclo-barra-topo-linha2">' +
+      '<button type="button" class="botao-mini botao-quieto" id="ciclo-como-usar-btn" title="Ver vídeo e explicação de como funciona o ciclo">❓ Como funciona o ciclo</button>' +
+      '<div class="ciclo-cab-acoes">' +
+      '<button type="button" class="botao" id="ciclo-editar-horas">⏱️ Ajustar horas do ciclo</button>' +
+      '<button type="button" class="botao-mini botao-secundario" id="ciclo-gerar">✨ Replanejar</button>' +
+      '<button type="button" class="botao-mini botao-quieto" id="ciclo-reiniciar">↺ Recomeçar ciclo</button>' +
+      '</div></div></div>' +
+      '<div class="ciclo-board-principal">' +
+      '<div class="ciclo-board-esq">' +
+      '<div class="ciclo-kpis-row">' +
+      '<div class="ciclo-kpi-card ciclo-kpi-completos">' +
+      '<span class="ciclo-kpi-label">CICLOS COMPLETOS</span>' +
+      '<div class="ciclo-kpi-anel"><strong>' + ciclosCompletos + '</strong></div>' +
+      '</div>' +
+      '<div class="ciclo-kpi-card ciclo-kpi-progresso">' +
+      '<div class="ciclo-kpi-prog-head"><span class="ciclo-kpi-label">PROGRESSO DO CICLO ' + volta + '</span>' +
+      '<span class="ciclo-kpi-prog-tempo">' + D.formatarMin(totalFeitoAtivo) + ' / ' + D.formatarMin(totalMetaAtivo) + '</span></div>' +
+      '<div class="ciclo-kpi-barra">' + (pctVolta > 0 ? '<span style="width:' + Math.max(pctVolta, 12) + '%">' + pctVolta + '%</span>' : '<em class="ciclo-kpi-zero">0%</em>') + '</div>' +
+      (prevTexto ? '<small class="ciclo-kpi-prev">🎯 ' + prevTexto + '</small>' : '') +
+      '</div></div>' +
+      '<div class="ciclo-seq-card">' +
+      '<div class="ciclo-seq-cab"><span class="ciclo-kpi-label">SEQUÊNCIA DOS ESTUDOS</span>' +
+      '<label class="ciclo-seq-filtro"><input type="checkbox" id="ciclo-toggle-finalizados"' + (cicloMostrarFinalizados ? ' checked' : '') + '> Finalizados (' + concluidosQtd + ')</label></div>' +
+      '<div class="ciclo-seq-lista">' +
+      (seqVisiveis.length ? seqVisiveis.map(renderSequenciaItem).join('') : '<p class="sub" style="padding:0.75rem 0;text-align:center">Todos os blocos visíveis já foram concluídos!</p>') +
+      '</div>' +
+      '<div class="ciclo-seq-rodape">' +
+      '<button class="botao-mini botao-secundario" id="ciclo-add">+ Adicionar matéria</button>' +
+      '<button class="botao-mini" id="ciclo-editar-horas-rodape">Editar ciclo</button>' +
+      '</div></div></div>' +
+      '<div class="ciclo-board-dir">' +
+      '<div class="ciclo-roda-card">' +
+      '<div class="ciclo-roda-head"><span class="ciclo-kpi-label">CICLO VISUAL</span>' +
+      '<span class="ciclo-roda-legenda">Anel interno: plano · Externo: estudado</span></div>' +
+      rodaCicloSvgHtml(ativos, totalMetaAtivo, atual ? atual.id : null) +
+      '<p class="ciclo-roda-dica">Passe o mouse ou clique em uma fatia para ver a disciplina.</p>' +
+      barraSegHtml +
+      '</div></div></div></div>';
+
+    // Evolução por ciclos (colunas verticais Ciclo 1 | Ciclo 2 | Ciclo 3 | Ciclo 4+)
+    const maxVoltaInicio = blocos.reduce(function (m, b) { return Math.max(m, b.voltaInicio || 1); }, 1);
+    const fasesVisiveis = [];
+    const limiteInicial = Math.max(Math.min(maxVoltaInicio, 3), 1);
+    for (let v = 1; v <= Math.max(limiteInicial, volta); v++) {
+      if (v <= limiteInicial || v === volta) fasesVisiveis.push(v);
+    }
+
+    function renderBlocoColuna(b, modoColuna) {
+      const d = D.disciplinaPorId(state, b.disciplinaId);
+      const t = b.topicoId ? D.topicoPorId(state, b.topicoId) : null;
+      const feito = modoColuna === 'ativo' ? Math.min(b.feitoMin || 0, b.metaMin || 0) : (modoColuna === 'concluido' ? (b.metaMin || 0) : 0);
+      const completo = modoColuna === 'concluido' || (modoColuna === 'ativo' && feito >= (b.metaMin || 0));
+      const ehAtual = modoColuna === 'ativo' && atual && atual.id === b.id;
+      const cor = d ? d.cor : '#9A9DA3';
+      const ehNovoNaFase = (b.voltaInicio || 1) > 1 && modoColuna === 'futuro';
+      return '<div class="ciclo-bloco ciclo-bloco-compacto' + (completo ? ' completo' : '') + (ehAtual ? ' atual' : '') + (modoColuna === 'futuro' ? ' ciclo-bloco-bloqueado' : '') +
+        '" style="border-left-color:' + esc(cor) + '">' +
+        '<div class="ciclo-bloco-info">' +
+        '<div class="ciclo-bloco-topo"><span class="ciclo-bloco-nome">' + esc(d ? d.nome : b.disciplinaId) +
+        (ehAtual ? ' <span class="ciclo-badge-agora">agora</span>' : '') +
+        (ehNovoNaFase ? ' <span class="ciclo-badge-volta">+ nova</span>' : '') +
+        (completo ? ' <span class="ciclo-badge-ok">✓</span>' : '') + '</span>' +
+        '<span class="ciclo-bloco-min">' + D.formatarMin(b.metaMin || 0) + '</span></div>' +
+        (t ? '<span class="ciclo-bloco-topico">🎯 ' + esc(t.nome) + '</span>' : '') +
+        '</div>' +
+        '<div class="ciclo-bloco-acoes"><button class="botao-mini botao-quieto" data-ciclo-editar="' + esc(b.id) + '" aria-label="Editar">✏️</button></div></div>';
+    }
+
+    html += '<div class="card ciclo-card ciclo-evolucao-card">' +
+      '<div class="ciclo-evolucao-head"><div><h4>📈 Evolução dos ciclos</h4>' +
+      '<p class="sub">Veja como as disciplinas entram gradualmente do Ciclo 1 ao Ciclo 3 e nos próximos ciclos.</p></div></div>' +
+      '<div class="ciclo-colunas" role="list" aria-label="Colunas dos ciclos de estudo">';
+
+    fasesVisiveis.forEach(function (v) {
+      const modoColuna = v < volta ? 'concluido' : (v === volta ? 'ativo' : 'futuro');
+      const blocosDaColuna = modoColuna === 'futuro'
+        ? blocos.filter(function (b) { return (b.voltaInicio || 1) === v; })
+        : blocos.filter(function (b) { return (b.voltaInicio || 1) <= v; });
+      const totalColunaMin = blocos.filter(function (b) { return (b.voltaInicio || 1) <= v; })
+        .reduce(function (n, b) { return n + (b.metaMin || 0); }, 0);
+      const anterioresQtd = modoColuna === 'futuro'
+        ? blocos.filter(function (b) { return (b.voltaInicio || 1) < v; }).length
+        : 0;
+      const statusBadge = modoColuna === 'ativo'
+        ? '<span class="ciclo-col-badge ativo">Em andamento</span>'
+        : modoColuna === 'concluido'
+          ? '<span class="ciclo-col-badge ok">✓ Concluído</span>'
+          : '<span class="ciclo-col-badge futuro">🔒 Após Ciclo ' + (v - 1) + '</span>';
+
+      html += '<section class="ciclo-coluna ' + modoColuna + '" role="listitem">' +
+        '<header class="ciclo-coluna-cab">' +
+        '<div><h4>Ciclo ' + v + '</h4><span class="sub">' + D.formatarMin(totalColunaMin) + ' · ' + blocos.filter(function (b) { return (b.voltaInicio || 1) <= v; }).length + ' blocos</span></div>' +
+        statusBadge + '</header>';
+      if (anterioresQtd > 0) {
+        html += '<p class="ciclo-col-nota">Mantém os ' + anterioresQtd + ' blocos anteriores + adiciona:</p>';
+      }
+      html += '<div class="ciclo-lista">';
+      if (blocosDaColuna.length === 0) {
+        html += '<p class="sub" style="margin:0.4rem 0">Mantém todas as matérias do ciclo anterior.</p>';
+      } else {
+        blocosDaColuna.forEach(function (b) {
+          html += renderBlocoColuna(b, modoColuna);
+        });
+      }
+      html += '</div></section>';
     });
 
-    html += '</div>' +
-      '<div class="ciclo-rodape"><button class="botao-mini botao-secundario" id="ciclo-add">+ Adicionar matéria</button>' +
-      '<span class="paleta-dica">arraste pelo ⠿ ou use ▲▼ para reordenar</span></div>' +
+    const proximoDepois = Math.max(limiteInicial, volta) + 1;
+    html += '<section class="ciclo-coluna ciclo-coluna-proximo" role="listitem">' +
+      '<div class="ciclo-proximo-inner">' +
+      '<span class="ciclo-proximo-ic" aria-hidden="true">🚀</span>' +
+      '<h4>Ciclo ' + proximoDepois + '+</h4>' +
+      '<p class="sub">Os próximos ciclos aparecem automaticamente à medida que você conclui o Ciclo ' + volta + '.</p>' +
+      '</div></section></div>' +
+      '<details class="ciclo-como-usar" id="ciclo-como-usar"><summary>❓ Como usar o Ciclo de Estudos (com vídeo)</summary>' +
+      '<div class="ciclo-como-usar-corpo">' + guiaCicloConteudoHtml(false) + '</div></details>' +
       '</div>';
     return html;
   }
-
   // Tela de detalhes de um dia (a partir da visão mensal estilo Google)
   function abrirDetalhesDia(dataISO) {
     const blocos = blocosDoDia(dataISO);
@@ -12003,6 +12403,47 @@
     if (add) add.addEventListener('click', function () { abrirEditarCiclo(null); });
     const reiniciar = raiz.querySelector('#ciclo-reiniciar');
     if (reiniciar) reiniciar.addEventListener('click', reiniciarVoltaCiclo);
+    const editarHoras = raiz.querySelector('#ciclo-editar-horas');
+    if (editarHoras) editarHoras.addEventListener('click', abrirEditorHorasCiclo);
+    const editarHorasRod = raiz.querySelector('#ciclo-editar-horas-rodape');
+    if (editarHorasRod) editarHorasRod.addEventListener('click', abrirEditorHorasCiclo);
+    const toggleFin = raiz.querySelector('#ciclo-toggle-finalizados');
+    if (toggleFin) toggleFin.addEventListener('change', function () {
+      cicloMostrarFinalizados = !!toggleFin.checked;
+      render();
+    });
+
+    // Interatividade da roda visual do ciclo (hover atualiza centro, clique destaca o bloco na lista)
+    const centroVal = raiz.querySelector('[data-roda-centro-val]');
+    const centroSub = raiz.querySelector('[data-roda-centro-sub]');
+    if (centroVal && centroSub) {
+      const valPadrao = centroVal.textContent;
+      const subPadrao = centroSub.textContent;
+      raiz.querySelectorAll('[data-roda-bloco]').forEach(function (fatia) {
+        const idBloco = fatia.getAttribute('data-roda-bloco');
+        const nome = fatia.getAttribute('data-roda-nome') || '';
+        const tempo = fatia.getAttribute('data-roda-tempo') || '';
+        fatia.addEventListener('mouseenter', function () {
+          centroVal.textContent = tempo;
+          centroSub.textContent = nome;
+        });
+        fatia.addEventListener('mouseleave', function () {
+          centroVal.textContent = valPadrao;
+          centroSub.textContent = subPadrao;
+        });
+        fatia.addEventListener('click', function () {
+          const item = raiz.querySelector('.ciclo-seq-item[data-ciclo-bloco="' + idBloco + '"]');
+          if (item) {
+            item.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            item.classList.add('destaque-clique');
+            setTimeout(function () { item.classList.remove('destaque-clique'); }, 1200);
+          }
+        });
+      });
+    }
+    const comoUsarBtn = raiz.querySelector('#ciclo-como-usar-btn');
+    if (comoUsarBtn) comoUsarBtn.addEventListener('click', abrirGuiaCiclo);
+    ligarVideoGuiaCiclo(raiz.querySelector('#ciclo-como-usar'));
 
     raiz.querySelectorAll('[data-ciclo-mover]').forEach(function (b) {
       b.addEventListener('click', function () {
@@ -12032,6 +12473,161 @@
     });
   }
 
+  function abrirEditorHorasCiclo() {
+    const ciclo = state.plano && state.plano.ciclo;
+    if (!ciclo || !ciclo.blocos || ciclo.blocos.length === 0) return;
+
+    // Agrupa blocos por disciplina preservando a ordem de aparição
+    const grupos = [];
+    const mapa = {};
+    ciclo.blocos.forEach(function (b) {
+      if (!mapa[b.disciplinaId]) {
+        const d = D.disciplinaPorId(state, b.disciplinaId);
+        mapa[b.disciplinaId] = {
+          disciplinaId: b.disciplinaId,
+          nome: d ? d.nome : b.disciplinaId,
+          cor: d ? d.cor : '#9A9DA3',
+          blocos: [],
+          min: 0
+        };
+        grupos.push(mapa[b.disciplinaId]);
+      }
+      mapa[b.disciplinaId].blocos.push(b);
+      mapa[b.disciplinaId].min += (b.metaMin || 0);
+    });
+
+    const totalInicial = grupos.reduce(function (n, g) { return n + g.min; }, 0);
+    const estBase = estimarCiclosParaEdital(ciclo);
+
+    function renderLinhas() {
+      const total = grupos.reduce(function (n, g) { return n + g.min; }, 0);
+      return grupos.map(function (g, idx) {
+        const pct = total > 0 ? Math.round((g.min / total) * 100) : 0;
+        return '<div class="ciclo-ed-row" data-ed-idx="' + idx + '">' +
+          '<div class="ciclo-ed-disc"><span class="ciclo-ed-dot" style="background:' + esc(g.cor) + '"></span>' +
+          '<div><strong>' + esc(g.nome) + '</strong><small>' + pct + '% do ciclo · ' + g.blocos.length + ' bloco' + (g.blocos.length > 1 ? 's' : '') + '</small></div></div>' +
+          '<div class="ciclo-ed-ctrl">' +
+          '<button type="button" class="botao-mini botao-quieto" data-ed-step="-15" data-ed-idx="' + idx + '" aria-label="Diminuir 15 minutos">−15m</button>' +
+          '<span class="ciclo-ed-val">' + D.formatarMin(g.min) + '</span>' +
+          '<button type="button" class="botao-mini botao-quieto" data-ed-step="15" data-ed-idx="' + idx + '" aria-label="Aumentar 15 minutos">+15m</button>' +
+          '</div></div>';
+      }).join('');
+    }
+
+    const m = abrirModal(
+      '<div class="ciclo-editor-modal">' +
+      '<div class="ciclo-editor-head"><h3>⏱️ Ajustar horas do ciclo</h3>' +
+      '<p class="sub">Defina o total de horas do seu ciclo ou ajuste cada disciplina manualmente.</p></div>' +
+      '<div class="ciclo-editor-total-box">' +
+      '<div><span class="ciclo-editor-rotulo">Carga total do ciclo</span>' +
+      '<div class="ciclo-editor-total-val" id="ciclo-ed-total">' + D.formatarMin(totalInicial) + '</div>' +
+      '<small id="ciclo-ed-prev" class="sub"></small></div>' +
+      '<div class="ciclo-editor-total-acoes">' +
+      '<button type="button" class="botao-mini botao-secundario" id="ciclo-ed-menos-h">−1h</button>' +
+      '<button type="button" class="botao-mini botao-secundario" id="ciclo-ed-mais-h">+1h</button>' +
+      '<button type="button" class="botao-mini" id="ciclo-ed-sugerir" title="Redistribuir o total atual usando peso, incidência e desempenho">✨ Sugerir distribuição</button>' +
+      '</div></div>' +
+      '<div class="ciclo-dist-barra" id="ciclo-ed-barra"></div>' +
+      '<div class="ciclo-ed-lista" id="ciclo-ed-lista">' + renderLinhas() + '</div>' +
+      '<div class="modal-acoes">' +
+      '<button type="button" class="botao-quieto" id="ciclo-ed-cancelar">Cancelar</button>' +
+      '<button type="button" class="botao" id="ciclo-ed-salvar">Salvar carga horária</button>' +
+      '</div></div>'
+    );
+
+    function atualizarVistaEditor() {
+      const total = grupos.reduce(function (n, g) { return n + g.min; }, 0);
+      m.querySelector('#ciclo-ed-total').textContent = D.formatarMin(total);
+      const prevEl = m.querySelector('#ciclo-ed-prev');
+      if (estBase && estBase.topicosRestantes > 0 && total > 0) {
+        const horasTotRest = estBase.ciclosRestantes * estBase.horasPorCiclo;
+        const novosCiclos = Math.max(1, Math.ceil(horasTotRest / (total / 60)));
+        prevEl.textContent = 'Previsão: ~' + novosCiclos + ' ciclo' + (novosCiclos > 1 ? 's' : '') + ' para fechar os ' + estBase.topicosRestantes + ' tópicos restantes';
+      } else {
+        prevEl.textContent = '';
+      }
+      m.querySelector('#ciclo-ed-barra').innerHTML = total > 0 ? grupos.map(function (g) {
+        const pct = Math.max(2, (g.min / total) * 100);
+        return '<span style="width:' + pct.toFixed(2) + '%;background:' + esc(g.cor) + '" title="' + esc(g.nome) + ': ' + D.formatarMin(g.min) + '"></span>';
+      }).join('') : '';
+      m.querySelector('#ciclo-ed-lista').innerHTML = renderLinhas();
+      m.querySelectorAll('[data-ed-step]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const idx = parseInt(btn.getAttribute('data-ed-idx'), 10);
+          const delta = parseInt(btn.getAttribute('data-ed-step'), 10);
+          grupos[idx].min = Math.max(15, Math.min(720, grupos[idx].min + delta));
+          atualizarVistaEditor();
+        });
+      });
+    }
+
+    function escalarTotalPara(novoTotalMin) {
+      const alvo = Math.max(grupos.length * 15, Math.round(novoTotalMin / 15) * 15);
+      const atualTot = grupos.reduce(function (n, g) { return n + g.min; }, 0) || 1;
+      let soma = 0;
+      grupos.forEach(function (g, i) {
+        if (i === grupos.length - 1) {
+          g.min = Math.max(15, alvo - soma);
+        } else {
+          const prop = Math.max(15, Math.round(((g.min / atualTot) * alvo) / 15) * 15);
+          g.min = prop;
+          soma += prop;
+        }
+      });
+      atualizarVistaEditor();
+    }
+
+    m.querySelector('#ciclo-ed-menos-h').addEventListener('click', function () {
+      const total = grupos.reduce(function (n, g) { return n + g.min; }, 0);
+      escalarTotalPara(Math.max(grupos.length * 15, total - 60));
+    });
+    m.querySelector('#ciclo-ed-mais-h').addEventListener('click', function () {
+      const total = grupos.reduce(function (n, g) { return n + g.min; }, 0);
+      escalarTotalPara(Math.min(grupos.length * 720, total + 60));
+    });
+    m.querySelector('#ciclo-ed-sugerir').addEventListener('click', function () {
+      const total = grupos.reduce(function (n, g) { return n + g.min; }, 0) || 600;
+      const rotina = rotinaEstudosAtual();
+      const sugeridos = D.sugerirCiclo(state, {
+        minutosSemana: total,
+        minBloco: rotina.minBloco,
+        maxBloco: rotina.maxBloco,
+        ordemAtaque: state.plano.ordemAtaque || 'incidencia'
+      });
+      const sugPorDisc = {};
+      sugeridos.forEach(function (b) {
+        sugPorDisc[b.disciplinaId] = (sugPorDisc[b.disciplinaId] || 0) + (b.metaMin || 0);
+      });
+      grupos.forEach(function (g) {
+        if (sugPorDisc[g.disciplinaId] > 0) {
+          g.min = Math.max(15, Math.round(sugPorDisc[g.disciplinaId] / 15) * 15);
+        }
+      });
+      atualizarVistaEditor();
+      toast('Distribuição sugerida aplicada com base no seu edital!', 'sucesso');
+    });
+
+    m.querySelector('#ciclo-ed-cancelar').addEventListener('click', fecharModal);
+    m.querySelector('#ciclo-ed-salvar').addEventListener('click', function () {
+      grupos.forEach(function (g) {
+        const n = g.blocos.length;
+        const base = Math.max(15, Math.floor((g.min / n) / 5) * 5);
+        let resto = g.min - base * n;
+        g.blocos.forEach(function (b, i) {
+          const extra = i === 0 ? resto : 0;
+          b.metaMin = Math.max(15, base + extra);
+          if ((b.feitoMin || 0) > b.metaMin) b.feitoMin = b.metaMin;
+        });
+      });
+      salvar();
+      fecharModal();
+      render();
+      toast('Carga horária do ciclo atualizada!', 'sucesso');
+    });
+
+    atualizarVistaEditor();
+  }
+
   function gerarCicloSugerido() {
     const ciclo = state.plano.ciclo || (state.plano.ciclo = { blocos: [], volta: 1 });
     function gerar() {
@@ -12052,6 +12648,7 @@
       ciclo.volta = 1;
       salvar(); render();
       toast('Ciclo gerado pelas suas matérias — ajuste à vontade.', 'sucesso');
+      if (!jaViuGuiaCiclo()) setTimeout(abrirGuiaCiclo, 120);
     }
     if (ciclo.blocos && ciclo.blocos.length > 0) {
       confirmar({
@@ -12063,7 +12660,6 @@
       gerar();
     }
   }
-
   function reiniciarVoltaCiclo() {
     const ciclo = state.plano.ciclo;
     if (!ciclo || !ciclo.blocos || ciclo.blocos.length === 0) return;
@@ -12766,7 +13362,7 @@
     function linkExterno(url, texto, classe) {
       return '<a class="' + classe + '" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(texto) + '<span class="sr-only"> (abre em nova aba)</span></a>';
     }
-    return '<h1 class="sr-only">Ferramentas</h1>' + (window.GabariteiNotebook?.render() || '') +
+    return '<h1 class="sr-only">Ferramentas</h1>' +
       '<div class="ferramentas-filtros" role="group" aria-label="Filtrar ferramentas por categoria">' + categorias.map(function (c) { return '<button type="button" data-ferramenta-categoria="' + esc(c) + '" aria-pressed="' + (c === categoriaFerramentas) + '">' + esc(c) + '</button>'; }).join('') + '</div><p class="sub ferramentas-contagem" role="status">' + ferramentas.length + (ferramentas.length === 1 ? ' ferramenta · ' : ' ferramentas · ') + esc(categoriaFerramentas) + '</p>' +
       '<div class="ferramentas-grid">' + ferramentas.map(function (f, i) {
         return '<article class="card ferramenta-card" aria-labelledby="ferramenta-' + i + '">' +
@@ -12788,7 +13384,6 @@
   }
 
   function ligarFerramentas(raiz) {
-    window.GabariteiNotebook?.ligar(raiz, autorizarNotebook);
     raiz.querySelectorAll('[data-ferramenta-categoria]').forEach(function (botao) {
       botao.addEventListener('click', function () {
         categoriaFerramentas = botao.getAttribute('data-ferramenta-categoria');
@@ -12808,7 +13403,6 @@
       ['#simulados', 'Simulados'],
       ['#timer', 'Timer'],
       ['#ferramentas', 'Ferramentas'],
-      ['#novidades', 'Novidades'],
       ['#ajustes', 'Configurações']
     ];
     return '<h1 class="sr-only">Mais opções</h1><div class="card card-quieto mais-menu mais-menu-anima">' +
@@ -13214,12 +13808,11 @@
     const modal = abrirModal('<h3>Gabaritei no Android</h3><p class="sub">Estudos, questões e estatísticas em um app nativo.</p>' +
       '<div class="android-app-download"><a href="' + url + '" aria-label="Baixar o APK Android pelo QR Code"><img src="assets/android/qr-download.png?v=android-native-v0221" alt="QR Code para baixar o Gabaritei OS" width="144" height="144"></a>' +
       '<a class="botao" href="' + url + '">Baixar Gabaritei · APK</a><small>Android 8 ou superior · 0.22.1 · em testes</small>' +
-      '<a class="android-app-detalhes" href="#novidades" id="android-novidades">Sobre esta versão</a></div>' +
+      '</div>' +
       '<button type="button" class="botao-quieto" data-notificacoes-android' + (window.GabariteiAndroid && window.GabariteiAndroid.ativo() ? '' : ' hidden') + '>Notificações Android</button>' +
       '<div class="modal-acoes"><button type="button" id="android-fechar" class="botao-quieto">Fechar</button></div>');
     modal.classList.add('modal-dialogo', 'android-app-dialog');
     modal.querySelector('#android-fechar').addEventListener('click', fecharModal);
-    modal.querySelector('#android-novidades').addEventListener('click', fecharModal);
   }
 
   function semanaInicioHtml() {
@@ -13920,8 +14513,16 @@
     const target = event.target.closest && event.target.closest('[data-settings-target], [data-settings-theme], [data-settings-profile], [data-settings-revisions], [data-settings-home]');
     if (!target) return;
     if (target.hasAttribute('data-settings-target')) {
-      const section = document.getElementById('settings-' + target.getAttribute('data-settings-target'));
-      if (section) { section.open = true; section.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); const summary = section.querySelector('summary'); if (summary) summary.focus({ preventScroll: true }); }
+      const alvoId = target.getAttribute('data-settings-target');
+      settingsAbaAtiva = alvoId;
+      document.querySelectorAll('.settings-panel').forEach(function (p) {
+        p.hidden = p.id !== 'settings-' + alvoId;
+      });
+      document.querySelectorAll('[data-settings-target]').forEach(function (b) {
+        const ativo = b.getAttribute('data-settings-target') === alvoId;
+        b.classList.toggle('ativo', ativo);
+        b.setAttribute('aria-selected', String(ativo));
+      });
     } else if (target.hasAttribute('data-settings-theme')) {
       const current = state.config && state.config.tema === 'escuro' ? 'escuro' : 'claro';
       if (current !== target.getAttribute('data-settings-theme')) alternarTema();
