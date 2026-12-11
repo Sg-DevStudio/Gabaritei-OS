@@ -74,7 +74,7 @@ import androidx.compose.ui.unit.dp
             val entries=groups[platform].orEmpty()
             if(entries.isNotEmpty()){
                 var choose by remember{mutableStateOf(false)}
-                OutlinedButton(onClick={if(entries.size==1)onOpen(entries.single().url)else choose=true},contentPadding=PaddingValues(horizontal=12.dp,vertical=6.dp)){
+                OutlinedButton(onClick={if(entries.size==1)onOpen(entries.single().url)else choose=true},shape=androidx.compose.foundation.shape.RoundedCornerShape(12.dp),border=androidx.compose.foundation.BorderStroke(1.dp,MaterialTheme.colorScheme.outlineVariant),contentPadding=PaddingValues(horizontal=12.dp,vertical=6.dp)){
                     androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(when(platform){"TEC Concursos"->R.drawable.tec_question_logo;"Gran Questões"->R.drawable.gran_question_logo;else->R.drawable.qconcursos_logo}),"Resolver questões deste assunto no $platform",Modifier.size(24.dp))
                     Spacer(Modifier.width(6.dp));Text(when(platform){"TEC Concursos"->"TEC";"Gran Questões"->"Gran";else->"Qconcursos"},style=MaterialTheme.typography.labelSmall)
                 }

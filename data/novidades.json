@@ -1,6 +1,27 @@
 {
   "versoes": [
     {
+      "versao": "0.23.0",
+      "data": "2026-12-11",
+      "mudancas": [
+        {
+          "plataforma": "android",
+          "titulo": "Novo visual v2 nos modos escuro e claro",
+          "texto": "Todas as telas do app foram renovadas com novos cartões, barra lateral colorida por disciplina, números alinhados e troca rápida de tema na barra superior."
+        },
+        {
+          "plataforma": "android",
+          "titulo": "Registrar estudo em painel deslizante",
+          "texto": "O registro agora abre em um painel moderno com atalhos de duração, barra de aproveitamento ao vivo, progresso em PDF retrátil e observações ao concluir o tópico."
+        },
+        {
+          "plataforma": "android",
+          "titulo": "Navegação + Estudar e telas de foco elevadas",
+          "texto": "Botão central + Estudar com atalho rápido, menu Mais em grade, cronômetro com anel de foco e telas Hoje, Ciclo, Edital, Cadernos, Estatísticas, Histórico e Revisões unificadas."
+        }
+      ]
+    },
+    {
       "versao": "0.22.1",
       "data": "2026-12-10",
       "mudancas": [

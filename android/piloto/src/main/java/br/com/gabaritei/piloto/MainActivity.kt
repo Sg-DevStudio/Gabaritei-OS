@@ -238,12 +238,31 @@ private fun duration(seconds:Long):String = "%02d:%02d:%02d".format(seconds/3600
             onNotifications={enableTimerNotifications()},onPrecision={context.startActivity(Intent(SystemSettings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:${context.packageName}")))},snackbar=snackbar,
             syncFeedback={StudySyncFeedback(sync,pending,catalogBusy,account!=null,online){accountDialog=true};IconButton(onClick={accountDialog=true}){ProfileAvatar(profilePhoto,Modifier.size(28.dp).semantics{contentDescription="Conta e sincronização"})}})
     }else {
-        Scaffold(snackbarHost={SnackbarHost(snackbar)},bottomBar={PrimaryNavigation(tab,moreMenu,onNavigate={tab=it},onStudy={studyActions=true},onMore={moreMenu=true})},topBar={
-            StudyTopBar(if(tab==0)"Gabaritei OS"else destinations[tab],profilePhoto,sync,pending,catalogBusy,account!=null,online,onHome={tab=0},onAccount={accountDialog=true},extraActions={
-                if(tab==2)IconButton(onClick={geminiNotebook=true}){Icon(painterResource(R.drawable.book_outline),"Enviar PDF ao NotebookLM")}
-                if(tab==2||tab==9)PersonalAIAction(vm.practice)
-            })
-        }) { padding ->
+        val darkThemeNow = GabariteiTokens.isDark()
+        Scaffold(
+            containerColor = MaterialTheme.colorScheme.background,
+            snackbarHost = { SnackbarHost(snackbar) },
+            bottomBar = { PrimaryNavigation(tab, moreMenu, onNavigate = { tab = it }, onStudy = { studyActions = true }, onMore = { moreMenu = true }) },
+            topBar = {
+                StudyTopBar(
+                    title = if (tab == 0) "Gabaritei OS" else destinations[tab],
+                    photo = profilePhoto,
+                    sync = sync,
+                    pending = pending,
+                    catalogBusy = catalogBusy,
+                    connected = account != null,
+                    online = online,
+                    onHome = { tab = 0 },
+                    onAccount = { accountDialog = true },
+                    subtitle = if (tab == 0) plan?.name?.replace(Regex(" \\(.*?\\)"), "") else null,
+                    onToggleTheme = { onTheme(if (darkThemeNow) "light" else "dark") },
+                    extraActions = {
+                        if (tab == 2) IconButton(onClick = { geminiNotebook = true }) { Icon(painterResource(R.drawable.book_outline), "Enviar PDF ao NotebookLM") }
+                        if (tab == 2 || tab == 9) PersonalAIAction(vm.practice)
+                    }
+                )
+            }
+        ) { padding ->
             if(studyIntro||!ready)Box(Modifier.fillMaxSize().padding(padding),contentAlignment=Alignment.Center){if(error!=null)Text(error!!)else if(studyIntro)StudyLoading()else CircularProgressIndicator()}
             else if(tab==9)NativeEssaysScreen(vm.practice,Modifier.padding(padding))
             else if(tab==2&&(notebookSection!=0||plans.isEmpty()))NativeQuestionScreen(vm.practice,if(notebookSection==0)1 else notebookSection,{notebookSection=it},Modifier.padding(padding))
@@ -261,13 +280,59 @@ private fun duration(seconds:Long):String = "%02d:%02d:%02d".format(seconds/3600
                 OutlinedButton(onClick={tab=2;notebookSection=2}){Text("Criar questões")}
             }
             else if(plan!=null&&selected!=null) LazyColumn(Modifier.padding(padding).fillMaxSize(),state=pageScroll,contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                if(tab!=1)item { Surface(onClick={tab=1},shape=RoundedCornerShape(16.dp),color=MaterialTheme.colorScheme.secondaryContainer){Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                    Icon(painterResource(R.drawable.book_outline),null,Modifier.size(20.dp),tint=MaterialTheme.colorScheme.primary)
-                    Column(Modifier.weight(1f)){Text(plan.name.replace(Regex(" \\(.*?\\)"),""),fontSize=12.sp,lineHeight=17.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)}
-                }} }
+                if (tab != 1) item {
+                    Surface(
+                        onClick = { tab = 1 },
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(painterResource(R.drawable.book_outline), null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                            Text(
+                                plan.name.replace(Regex(" \\(.*?\\)"), ""),
+                                modifier = Modifier.weight(1f),
+                                fontSize = 12.sp,
+                                lineHeight = 16.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                            )
+                            Text("Trocar", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+                            Icon(Icons.Outlined.KeyboardArrowRight, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                }
                 when(tab) {
                     0 -> {
-                        timer?.let { t -> item(key="home-active-timer") { Surface(onClick={timerScreen=true},shape=RoundedCornerShape(14.dp),color=MaterialTheme.colorScheme.primaryContainer){Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(if(t.startedElapsed==null)"Seu estudo está pausado"else"Estudo em andamento",fontWeight=FontWeight.SemiBold);Text("Abrir cronômetro",style=MaterialTheme.typography.bodySmall)};Icon(Icons.AutoMirrored.Outlined.ArrowForward,"Abrir cronômetro")}} } }
+                        timer?.let { t ->
+                            val isPaused = t.startedElapsed == null
+                            item(key = "home-active-timer") {
+                                Surface(
+                                    onClick = { timerScreen = true },
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = if (isPaused) GabariteiTokens.warningBg() else GabariteiTokens.primarySoft(),
+                                    border = BorderStroke(1.dp, if (isPaused) GabariteiTokens.warningBorder() else GabariteiTokens.primaryBorder())
+                                ) {
+                                    Row(
+                                        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        DisciplineDot(if (isPaused) GabariteiTokens.warning() else GabariteiTokens.success(), 9.dp)
+                                        Column(Modifier.weight(1f)) {
+                                            Text(if (isPaused) "Seu estudo está pausado" else "Estudo em andamento", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                            Text("Toque para abrir o cronômetro", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                        Icon(Icons.AutoMirrored.Outlined.ArrowForward, "Abrir cronômetro", tint = MaterialTheme.colorScheme.primary)
+                                    }
+                                }
+                            }
+                        }
 
                         val layout=HomeLayouts.read(raw)
                         if(layout.visible.isEmpty())item{Block{Text("Os cartões da inicial estão ocultos.");TextButton(onClick={accountDialog=true}){Text("Personalizar tela inicial")}}}
@@ -276,29 +341,127 @@ private fun duration(seconds:Long):String = "%02d:%02d:%02d".format(seconds/3600
                         item(key="home-quote") { MotivationCard(onOpen) }
                             }
                             "study" -> {
-                        item(key="home-study") { if(activeTopics.isEmpty())Block{Text("Suas disciplinas estão pausadas ou arquivadas.");TextButton(onClick={organizeDisciplines=true;tab=5}){Text("Organizar disciplinas")}}else Block {
-                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){Text("PLANEJAMENTO DO DIA",fontSize=10.sp,lineHeight=14.sp,fontWeight=FontWeight.SemiBold,color=MaterialTheme.colorScheme.onSurfaceVariant);Text(today.format(DateTimeFormatter.ofPattern("dd MMM",Locale("pt","BR"))),fontSize=11.sp,lineHeight=15.sp,color=MaterialTheme.colorScheme.primary)}
-                            if(nextStudy==null){
-                                val finished=DailyStudyPlan.agenda(raw,plan,today).any{it.done}||DailyStudyPlan.cycle(raw,plan).any{it.done}
-                                Text(if(finished)"Planejamento concluído!"else"Nenhum estudo programado para hoje.",fontWeight=FontWeight.SemiBold)
-                                Text("Você pode estudar por conta própria ou abrir o planejamento.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            Surface(shape=RoundedCornerShape(16.dp),color=MaterialTheme.colorScheme.primaryContainer){Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
-                                Text(if(nextStudy==null)"ESTUDO LIVRE · ${if(studyGoalMinutes>0)"$studyGoalMinutes MIN"else"SEM META DE TEMPO"}"else "${if(nextStudy.cycle)"PRÓXIMA ETAPA DO CICLO"else"PRÓXIMO ESTUDO"} · $studyGoalMinutes MIN",fontSize=9.sp,lineHeight=13.sp,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.onPrimaryContainer)
-                                Text(plan.discipline(selected).name,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
-                                Row(verticalAlignment=Alignment.CenterVertically) {
-                                    Text(selected.name,Modifier.weight(1f),fontSize=13.sp,lineHeight=19.sp)
-                                    IconButton(onClick={if(nextStudy==null)picker=true else tab=5},modifier=Modifier.size(48.dp)){Icon(Icons.Outlined.Edit,if(nextStudy==null)"Escolher tópico"else"Abrir planejamento",Modifier.size(18.dp))}
+                        item(key="home-study") {
+                            if (activeTopics.isEmpty()) {
+                                GabariteiCard {
+                                    Text("Suas disciplinas estão pausadas ou arquivadas.", fontWeight = FontWeight.SemiBold)
+                                    TextButton(onClick = { organizeDisciplines = true; tab = 5 }) { Text("Organizar disciplinas") }
                                 }
-                            }}
-                            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                                Button(onClick={if(!plan.enrolled)creatingPlan=plan else vm.start(plan,selected,nextStudy?.reference)},enabled=timer==null&&activeTopics.isNotEmpty(),modifier=Modifier.weight(1f),shape=RoundedCornerShape(14.dp)){Icon(Icons.Outlined.PlayArrow,null,Modifier.size(18.dp));Text("Iniciar estudo",fontSize=12.sp,lineHeight=17.sp)}
-                                OutlinedButton(enabled=activeTopics.isNotEmpty(),onClick={if(!plan.enrolled)creatingPlan=plan else {recordingTimer=null;recordingBlock=nextStudy?.reference.orEmpty();recordCategory=nextStudy?.kind.orEmpty();record=plan to selected}},shape=RoundedCornerShape(14.dp)){Text("Registrar",fontSize=12.sp,lineHeight=17.sp)}
-                                IconButton(onClick={tab=2}){Icon(painterResource(R.drawable.book_outline),"Abrir caderno de questões",tint=MaterialTheme.colorScheme.primary)}
+                            } else {
+                                val selectedDiscipline = plan.discipline(selected)
+                                val heroAccent = GabariteiTokens.disciplineAccent(selectedDiscipline.id.ifBlank { selectedDiscipline.name })
+                                val cycleBlocks = DailyStudyPlan.cycle(raw, plan)
+                                val cycleTotal = cycleBlocks.sumOf { it.minutes }
+                                val cycleStudied = cycleBlocks.sumOf { it.studied.coerceAtMost(it.minutes) }
+                                val cycleRatio = if (cycleTotal > 0) (cycleStudied / cycleTotal).toFloat().coerceIn(0f, 1f) else null
+
+                                GabariteiCard(
+                                    containerColor = GabariteiTokens.surfaceHigh(),
+                                    borderColor = GabariteiTokens.primaryBorder(),
+                                    radius = 20.dp
+                                ) {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                        StatusPill(
+                                            text = if (nextStudy == null) "Estudo livre" else if (nextStudy.cycle) "Próximo no ciclo" else "Próximo estudo",
+                                            color = MaterialTheme.colorScheme.primary,
+                                            backgroundColor = GabariteiTokens.primarySoft(),
+                                            dotColor = heroAccent
+                                        )
+                                        Text(
+                                            if (studyGoalMinutes > 0) "Meta · $studyGoalMinutes min" else today.format(DateTimeFormatter.ofPattern("dd MMM", Locale("pt", "BR"))),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    if (nextStudy == null) {
+                                        val finished = DailyStudyPlan.agenda(raw, plan, today).any { it.done } || cycleBlocks.any { it.done }
+                                        Text(if (finished) "Planejamento concluído!" else "Nenhum estudo programado para hoje.", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = if (finished) GabariteiTokens.success() else MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                            Text(
+                                                selectedDiscipline.name,
+                                                style = MaterialTheme.typography.titleMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1,
+                                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                            )
+                                            Text(selected.name, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                        IconButton(onClick = { if (nextStudy == null) picker = true else tab = 5 }) {
+                                            Icon(Icons.Outlined.Edit, if (nextStudy == null) "Escolher tópico" else "Abrir planejamento", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                    }
+                                    if (cycleRatio != null) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                                Text("Progresso do ciclo atual", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                Text("${(cycleRatio * 100).toInt()}% · ${StudyMetrics.time(cycleStudied)} / ${StudyMetrics.time(cycleTotal)}", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+                                            }
+                                            GabariteiProgressBar(progress = cycleRatio, color = GabariteiTokens.PrimaryAction, height = 7.dp)
+                                        }
+                                    }
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Button(
+                                            onClick = { if (!plan.enrolled) creatingPlan = plan else vm.start(plan, selected, nextStudy?.reference) },
+                                            enabled = timer == null && activeTopics.isNotEmpty(),
+                                            modifier = Modifier.weight(1.25f).height(46.dp),
+                                            shape = RoundedCornerShape(14.dp),
+                                            colors = ButtonDefaults.buttonColors(containerColor = GabariteiTokens.PrimaryAction, contentColor = Color.White)
+                                        ) {
+                                            Icon(Icons.Outlined.PlayArrow, null, Modifier.size(18.dp))
+                                            Spacer(Modifier.width(4.dp))
+                                            Text("Iniciar estudo", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                        }
+                                        OutlinedButton(
+                                            enabled = activeTopics.isNotEmpty(),
+                                            onClick = { if (!plan.enrolled) creatingPlan = plan else { recordingTimer = null; recordingBlock = nextStudy?.reference.orEmpty(); recordCategory = nextStudy?.kind.orEmpty(); record = plan to selected } },
+                                            modifier = Modifier.weight(0.95f).height(46.dp),
+                                            shape = RoundedCornerShape(14.dp),
+                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                        ) {
+                                            Text("Registrar", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                        }
+                                    }
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                        TextButton(onClick = { tab = 2 }, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                                            Text("Abrir caderno de questões →", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                        }
+                                        TextButton(onClick = { tab = 5 }, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                                            Text("Ver ciclo", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                        }
+                                    }
+                                    if (nextSuggested != null) {
+                                        val nextAccent = GabariteiTokens.disciplineAccent(nextSuggested.discipline.id.ifBlank { nextSuggested.discipline.name })
+                                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                        Row(
+                                            Modifier.fillMaxWidth().clickable { tab = 5 }.padding(top = 2.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            DisciplineDot(nextAccent, 8.dp)
+                                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                Text(
+                                                    "${if (nextSuggested.cycle) "Depois no ciclo" else "Ainda hoje"} · ${nextSuggested.remainingMinutes} min",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                                Text(
+                                                    nextSuggested.discipline.name,
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    maxLines = 1,
+                                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                                )
+                                                Text(nextSuggested.topic.name, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                            }
+                                            Icon(Icons.Outlined.KeyboardArrowRight, "Ver planejamento completo", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                    }
+                                }
                             }
-                            if(nextSuggested!=null){HorizontalDivider(color=MaterialTheme.colorScheme.outlineVariant);Row(verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)){Text(if(nextSuggested.cycle)"DEPOIS NO CICLO"else"AINDA HOJE",fontSize=9.sp,lineHeight=13.sp,fontWeight=FontWeight.SemiBold,color=MaterialTheme.colorScheme.onSurfaceVariant);Text("${nextSuggested.discipline.name} · ${nextSuggested.remainingMinutes} min",fontSize=12.sp,lineHeight=17.sp,fontWeight=FontWeight.SemiBold);Text(nextSuggested.topic.name,fontSize=11.sp,lineHeight=15.sp,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=2)};IconButton(onClick={tab=5}){Icon(Icons.AutoMirrored.Outlined.ArrowForward,"Ver planejamento completo",Modifier.size(18.dp))}}}
-                            TextButton(onClick={tab=5}){Text("Ver planejamento completo")}
-                        } }
+                        }
                             }
                             "metrics" -> {
                         item(key="home-metrics") { val totals=StatisticsModel.total(activities);val content=outline?:plan
@@ -319,7 +482,23 @@ private fun duration(seconds:Long):String = "%02d:%02d:%02d".format(seconds/3600
                             }
                             "reviews" -> {
                         val due=runCatching{JSONObject(raw).array("revisoes").objects().count{it.optString("planoId")==plan.id&&it.isNull("dataConcluida")&&it.optString("dataAgendada")<=LocalDate.now().toString()}}.getOrDefault(0)
-                        if(due>0)item{Block{Text("$due revisões pendentes",fontWeight=FontWeight.SemiBold);TextButton(onClick={tab=7}){Text("Revisar agora")}}}
+                        if (due > 0) item {
+                            GabariteiCard(
+                                containerColor = GabariteiTokens.warningBg(),
+                                borderColor = GabariteiTokens.warningBorder(),
+                                radius = 16.dp,
+                                onClick = { tab = 7 }
+                            ) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    DisciplineDot(GabariteiTokens.warning(), 9.dp)
+                                    Column(Modifier.weight(1f)) {
+                                        Text("$due ${if (due == 1) "revisão pendente" else "revisões pendentes"}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                        Text("Toque para abrir sua fila programada", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    Text("Revisar →", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = GabariteiTokens.warning())
+                                }
+                            }
+                        }
                             }
                         }}
                     }
@@ -334,12 +513,13 @@ private fun duration(seconds:Long):String = "%02d:%02d:%02d".format(seconds/3600
                             Button(onClick={if(plan.enrolled)personalNotebook=true else creatingPlan=plan}){Text(if(plan.enrolled)"Adicionar meus links"else"Criar plano para adicionar links")}
                         }}
                         if(hasLinks||personalNotebook){
-                        item{OutlinedTextField(questionSearch,{questionSearch=it},modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text("Buscar disciplina ou tópico")},trailingIcon={if(questionSearch.isNotBlank())IconButton(onClick={questionSearch=""}){Icon(Icons.Outlined.Clear,"Limpar busca")}})}
+                        item{OutlinedTextField(questionSearch,{questionSearch=it},modifier=Modifier.fillMaxWidth(),singleLine=true,shape=RoundedCornerShape(14.dp),leadingIcon={Icon(Icons.Outlined.Search,null,Modifier.size(20.dp),tint=MaterialTheme.colorScheme.onSurfaceVariant)},placeholder={Text("Buscar disciplina ou tópico")},trailingIcon={if(questionSearch.isNotBlank())IconButton(onClick={questionSearch=""}){Icon(Icons.Outlined.Clear,"Limpar busca")}})}
                         val filtered=plan.disciplines.filter{d->searchKey(d.name).contains(searchKey(questionSearch))||d.topics.any{searchKey(it.name).contains(searchKey(questionSearch))}}
-                        if(filtered.isEmpty())item{Block{Text("Nenhum tópico encontrado.")}}
+                        if(filtered.isEmpty())item{GabariteiCard{Text("Nenhum tópico encontrado.",fontWeight=FontWeight.SemiBold)}}
                         items(filtered,key={it.id}) { d ->
                             var expanded by rememberSaveable(plan.id,d.id){mutableStateOf(false)}
-                            Block {
+                            val accent=GabariteiTokens.disciplineAccent(d.id.ifBlank{d.name})
+                            GabariteiCard(accentColor=accent,radius=16.dp) {
                                 ExpandableTitle(d.name,expanded){expanded=!expanded}
                                 if(expanded||questionSearch.isNotBlank())d.topics.filter{searchKey(d.name).contains(searchKey(questionSearch))||searchKey(it.name).contains(searchKey(questionSearch))}.forEach { t ->
                                     val options=notebookLinks[t.id].orEmpty().distinctBy{it.url}
@@ -373,20 +553,127 @@ private fun duration(seconds:Long):String = "%02d:%02d:%02d".format(seconds/3600
                     7 -> {
                         val removed=runCatching{JSONObject(raw).obj("config").array("removidos").let{a->(0 until a.length()).map{a.optString(it)}}}.getOrDefault(emptyList())
                         val due=runCatching{JSONObject(raw).array("revisoes").objects().filter{it.optString("planoId")==plan.id&&it.isNull("dataConcluida")&&it.optString("id") !in removed}.sortedBy{it.optString("dataAgendada")}}.getOrDefault(emptyList())
-                        item{Text("Revisões programadas",style=MaterialTheme.typography.titleMedium);Text("Registre a revisão para atualizar a fila.",style=MaterialTheme.typography.bodySmall)}
-                        if(due.isEmpty())item{Block{Text("Nenhuma revisão pendente.");Text("As revisões são sugeridas ao concluir um tópico.",style=MaterialTheme.typography.bodySmall)}}
-                        items(due,key={it.optString("id")}){r->val topic=plan.topics.find{it.id==r.optString("topicoId")};if(topic!=null)Block{Text(topic.name,fontWeight=FontWeight.SemiBold);Text("${r.optString("dataAgendada")} · ${r.optString("tipo")}",style=MaterialTheme.typography.bodySmall);TextButton(onClick={recordCategory="revisao";recordingBlock="";recordingTimer=null;record=plan to topic}){Text("Registrar revisão")};topic.link?.let{url->TextButton(onClick={onOpen(url)}){Text("Resolver questões ↗")}}}}
+                        val todayIso = LocalDate.now().toString()
+                        item {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("Revisões programadas", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Text("Registre cada revisão concluída para manter sua fila em dia.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                        if (due.isEmpty()) item {
+                            GabariteiCard {
+                                Text("Nenhuma revisão pendente.", fontWeight = FontWeight.SemiBold)
+                                Text("As revisões são agendadas automaticamente ao concluir um tópico.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                        items(due, key = { it.optString("id") }) { r ->
+                            val topic = plan.topics.find { it.id == r.optString("topicoId") }
+                            if (topic != null) {
+                                val disc = plan.discipline(topic)
+                                val sched = r.optString("dataAgendada")
+                                val late = sched.isNotBlank() && sched < todayIso
+                                val isToday = sched == todayIso
+                                val badgeColor = when { late -> GabariteiTokens.error(); isToday -> GabariteiTokens.warning(); else -> MaterialTheme.colorScheme.primary }
+                                val badgeBg = when { late -> GabariteiTokens.errorBg(); isToday -> GabariteiTokens.warningBg(); else -> GabariteiTokens.primarySoft() }
+                                val badgeText = when { late -> "Atrasada"; isToday -> "Hoje"; else -> "Programada" }
+                                GabariteiCard(
+                                    accentColor = GabariteiTokens.disciplineAccent(disc.id.ifBlank { disc.name }),
+                                    borderColor = if (late) GabariteiTokens.errorBorder() else if (isToday) GabariteiTokens.warningBorder() else MaterialTheme.colorScheme.outlineVariant,
+                                    radius = 16.dp
+                                ) {
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text(disc.name, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                        StatusPill(badgeText, color = badgeColor, backgroundColor = badgeBg, dotColor = badgeColor)
+                                    }
+                                    Text(topic.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                    Text("$sched · ${r.optString("tipo").ifBlank { "Revisão" }}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Button(
+                                            onClick = { recordCategory = "revisao"; recordingBlock = ""; recordingTimer = null; record = plan to topic },
+                                            modifier = Modifier.weight(1f),
+                                            shape = RoundedCornerShape(12.dp),
+                                            colors = ButtonDefaults.buttonColors(containerColor = GabariteiTokens.PrimaryAction, contentColor = Color.White)
+                                        ) { Text("Registrar revisão", fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
+                                        topic.link?.let { url ->
+                                            OutlinedButton(onClick = { onOpen(url) }, shape = RoundedCornerShape(12.dp)) {
+                                                Text("Questões ↗", fontSize = 12.sp)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                     4 -> {
-                        item{Row(verticalAlignment=Alignment.CenterVertically){Checkbox(historyFree,{historyFree=it;historyDay=null});Text("Ver estudos livres",style=MaterialTheme.typography.bodyMedium)}}
-                        item{Text("${historyRecords.size} ${if(historyRecords.size==1)"sessão" else "sessões"} · ${duration(historyRecords.sumOf { it.seconds })} estudados",style=MaterialTheme.typography.bodyMedium)}
-                        if(historyRecords.isEmpty())item{Block{Text("Seu primeiro registro aparecerá aqui.");TextButton(onClick={if(!plan.enrolled)creatingPlan=plan else {recordingTimer=null;recordingBlock=nextStudy?.reference.orEmpty();recordCategory=nextStudy?.kind.orEmpty();record=plan to selected}}){Text("Registrar estudo")}}}
-                        if(historyDay!=null)item{Row(verticalAlignment=Alignment.CenterVertically){Text("Registros de ${historyDay}",Modifier.weight(1f),style=MaterialTheme.typography.bodySmall);TextButton(onClick={historyDay=null}){Text("Ver todos")}}}
-                        items(historyRecords.filter{historyDay==null||Instant.ofEpochMilli(it.endedAt).atZone(ZoneId.systemDefault()).toLocalDate().toString()==historyDay},key={it.id}) { s -> Block {
-                            Text(StudyMetrics.sessionTitle(plan,s,raw),fontWeight=FontWeight.SemiBold)
-                            Text(DateTimeFormatter.ofPattern("dd/MM/yyyy · HH:mm").format(Instant.ofEpochMilli(s.endedAt).atZone(ZoneId.systemDefault())),style=MaterialTheme.typography.bodySmall)
-                            Text("${duration(s.seconds)} · ${s.questions} questões · ${s.correct} acertos",style=MaterialTheme.typography.bodySmall)
-                        } }
+                        item {
+                            SegmentedTabs(
+                                options = listOf("plan" to "Plano atual", "free" to "Estudos livres"),
+                                selected = if (historyFree) "free" else "plan",
+                                onSelect = { historyFree = (it == "free"); historyDay = null }
+                            )
+                        }
+                        item {
+                            GabariteiCard(containerColor = GabariteiTokens.surfaceHigh(), radius = 16.dp, padding = PaddingValues(14.dp)) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Column {
+                                        Text("Total no histórico", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(duration(historyRecords.sumOf { it.seconds }), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                    }
+                                    StatusPill(
+                                        text = "${historyRecords.size} ${if (historyRecords.size == 1) "sessão" else "sessões"}",
+                                        color = MaterialTheme.colorScheme.primary,
+                                        backgroundColor = GabariteiTokens.primarySoft()
+                                    )
+                                }
+                            }
+                        }
+                        if (historyRecords.isEmpty()) item {
+                            GabariteiCard {
+                                Text("Seu primeiro registro aparecerá aqui.", fontWeight = FontWeight.SemiBold)
+                                Text("Quando você registrar ou cronometrar um estudo, ele fica salvo nesta linha do tempo.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Button(
+                                    onClick = { if (!plan.enrolled) creatingPlan = plan else { recordingTimer = null; recordingBlock = nextStudy?.reference.orEmpty(); recordCategory = nextStudy?.kind.orEmpty(); record = plan to selected } },
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = GabariteiTokens.PrimaryAction, contentColor = Color.White)
+                                ) { Text("Registrar estudo") }
+                            }
+                        }
+                        if (historyDay != null) item {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text("Registros de $historyDay", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                TextButton(onClick = { historyDay = null }) { Text("Ver todos") }
+                            }
+                        }
+                        items(historyRecords.filter { historyDay == null || Instant.ofEpochMilli(it.endedAt).atZone(ZoneId.systemDefault()).toLocalDate().toString() == historyDay }, key = { it.id }) { s ->
+                            val title = StudyMetrics.sessionTitle(plan, s, raw)
+                            val accent = GabariteiTokens.disciplineAccent(s.topicId.ifBlank { title })
+                            val acc = if (s.questions > 0) (s.correct * 100.0 / s.questions) else null
+                            GabariteiCard(accentColor = accent, radius = 16.dp) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                    if (acc != null) {
+                                        StatusPill(
+                                            text = "${acc.toInt()}%",
+                                            color = GabariteiTokens.accuracyColor(acc),
+                                            backgroundColor = GabariteiTokens.accuracyBg(acc)
+                                        )
+                                    }
+                                }
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        DateTimeFormatter.ofPattern("dd/MM/yyyy · HH:mm").format(Instant.ofEpochMilli(s.endedAt).atZone(ZoneId.systemDefault())),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        if (s.questions > 0) "${duration(s.seconds)} · ${s.correct}/${s.questions} acertos" else duration(s.seconds),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -394,21 +681,60 @@ private fun duration(seconds:Long):String = "%02d:%02d:%02d".format(seconds/3600
         if(moreMenu)MoreNavigationSheet(onClose={moreMenu=false},onNavigate={tab=it},onProfile={accountDialog=true},onReminders={reminderSettings=true},onEssays={tab=9})
     }
     if(studyActions&&plan!=null&&selected!=null)StudyActionsSheet(selected.name,onClose={studyActions=false},onStart={if(!plan.enrolled)creatingPlan=plan else{vm.start(plan,selected,nextStudy?.reference);tab=0}},onRecord={if(!plan.enrolled)creatingPlan=plan else{recordingTimer=null;recordingBlock=nextStudy?.reference.orEmpty();recordCategory=nextStudy?.kind.orEmpty();record=plan to selected}},onFree={freeStudy=true},canStart=timer==null&&activeTopics.isNotEmpty())
-    editalTopic?.let{t->if(outline!=null)ModalBottomSheet(onDismissRequest={editalTopic=null},sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true),containerColor=MaterialTheme.colorScheme.surface){
-        Column(Modifier.padding(20.dp).padding(bottom=16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-            Text(outline.discipline(t).name,style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(t.name,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
-            Text(if(t.id in completed)"Concluído no edital"else"Pendente no edital",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-            if(t.studyNotes.isNotBlank()){
-                Text("Observações do tópico",style=MaterialTheme.typography.labelMedium)
-                Text(t.studyNotes,style=MaterialTheme.typography.bodyMedium,maxLines=8,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+    editalTopic?.let { t ->
+        if (outline != null) {
+            val disc = outline.discipline(t)
+            val isDone = t.id in completed
+            ModalBottomSheet(
+                onDismissRequest = { editalTopic = null },
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                containerColor = MaterialTheme.colorScheme.surface
+            ) {
+                Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
+                            DisciplineDot(GabariteiTokens.disciplineAccent(disc.id.ifBlank { disc.name }), 9.dp)
+                            Text(disc.name, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        }
+                        StatusPill(
+                            text = if (isDone) "Concluído" else "Pendente",
+                            color = if (isDone) GabariteiTokens.success() else MaterialTheme.colorScheme.onSurfaceVariant,
+                            backgroundColor = if (isDone) GabariteiTokens.successBg() else MaterialTheme.colorScheme.surfaceVariant
+                        )
+                    }
+                    Text(t.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    if (t.studyNotes.isNotBlank()) {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = GabariteiTokens.inputContainer(),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                        ) {
+                            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("Observações do tópico", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(t.studyNotes, style = MaterialTheme.typography.bodyMedium, maxLines = 8, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                    val active = activeTopics.any { it.id == t.id }
+                    Button(
+                        onClick = { editalTopic = null; if (active && plan != null) { vm.select(plan, t); tab = 0 } else tab = 6 },
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = GabariteiTokens.PrimaryAction, contentColor = Color.White)
+                    ) { Text(if (active) "Escolher para estudar" else "Organizar na rotina", fontWeight = FontWeight.SemiBold) }
+                    val links = notebookLinks[t.id].orEmpty().distinctBy { it.url }
+                    if (links.isNotEmpty()) {
+                        OutlinedButton(
+                            onClick = { editalTopic = null; if (links.size == 1) onOpen(links.single().url) else chooseLink = t },
+                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                            shape = RoundedCornerShape(14.dp)
+                        ) { Text("Resolver questões", fontWeight = FontWeight.SemiBold) }
+                    }
+                }
             }
-            val active=activeTopics.any{it.id==t.id}
-            Button(onClick={editalTopic=null;if(active&&plan!=null){vm.select(plan,t);tab=0}else tab=6},modifier=Modifier.fillMaxWidth()){Text(if(active)"Escolher para estudar"else"Organizar na rotina")}
-            val links=notebookLinks[t.id].orEmpty().distinctBy{it.url}
-            if(links.isNotEmpty())OutlinedButton(onClick={editalTopic=null;if(links.size==1)onOpen(links.single().url)else chooseLink=t},modifier=Modifier.fillMaxWidth()){Text("Resolver questões")}
         }
-    }}
+    }
     if(freeStudy)FreeStudyDialog(vm,startingMaterial,recentFreeMaterials){freeStudy=false;startingMaterial=MaterialDraft()}
     if(geminiNotebook)GeminiNotebookDialog(account?.email,onClose={geminiNotebook=false},onOpen=onOpen)
     if(accountDialog)SettingsCenter(profilePhoto,account?.name?:"Perfil local",fullscreen,onClose={accountDialog=false},onStatistics={accountDialog=false;tab=3;scope.launch{scrollStates[3].scrollToItem(0)}},onPlanning={accountDialog=false;tab=5},onRevisions={accountDialog=false;tab=7},onNotebook={accountDialog=false;tab=2},home={if(ready)HomeLayoutEditor(raw,account?.uid.orEmpty()){value,done->vm.setHomeLayout(value,account?.uid.orEmpty(),done)}else Text("Carregando preferências…")},profile={
@@ -469,7 +795,7 @@ private fun duration(seconds:Long):String = "%02d:%02d:%02d".format(seconds/3600
     if(confirmRemote)AlertDialog(onDismissRequest={confirmRemote=false},title={Text("Manter os dados do site?")},text={Text("As alterações pendentes serão guardadas em uma cópia local de recuperação e deixarão de ser enviadas. O app baixará o histórico do site.")},confirmButton={TextButton(onClick={confirmRemote=false;vm.keepRemote()}){Text("Manter versão do site")}},dismissButton={TextButton(onClick={confirmRemote=false}){Text("Cancelar")}})
     if(howTo)AlertDialog(onDismissRequest={howTo=false},title={Text("Como usar?")},text={Text("Toque no subtópico para resolver. Se houver mais de um link, escolha a plataforma. Pressione o subtópico para editar ou adicionar links.")},confirmButton={TextButton(onClick={howTo=false}){Text("Fechar")}})
     if(picker&&plan!=null) TopicPicker(plan,progress.filter{it.planId==plan.id},selected?.id,onClose={picker=false},onSelect={vm.select(plan,it);picker=false})
-    record?.let { (p,t) -> RecordDialog(p,t,recordingTimer,vm,recordCategory,recordingBlock,startingMaterial,recentMaterials,onClose={record=null;recordingTimer=null;recordCategory="";recordingBlock="";startingMaterial=MaterialDraft()}) }
+    record?.let { (p,t) -> StudyRecordBottomSheet(p,t,recordingTimer,vm,recordCategory,recordingBlock,startingMaterial,recentMaterials,onClose={record=null;recordingTimer=null;recordCategory="";recordingBlock="";startingMaterial=MaterialDraft()}) }
     chooseLink?.let{t->if(plan!=null)NotebookChooser(t,notebookLinks[t.id].orEmpty().distinctBy{it.url},onClose={chooseLink=null},onOpen={chooseLink=null;onOpen(it)})}
     editLink?.let{t->if(plan!=null)NotebookLinksDialog(t,notebookLinks[t.id].orEmpty(),onClose={editLink=null},onSave={old,url,name,remove,done->vm.saveNotebookLink(plan,t,old,url,name,remove,done)})}
     discard?.let { t -> AlertDialog(onDismissRequest={discard=null},title={Text("Descartar cronômetro?")},text={Text("Este tempo não será registrado no histórico.")},confirmButton={TextButton(onClick={vm.discard(t);discard=null}){Text("Descartar")}},dismissButton={TextButton(onClick={discard=null}){Text("Continuar estudando")}}) }
@@ -538,17 +864,53 @@ private fun duration(seconds:Long):String = "%02d:%02d:%02d".format(seconds/3600
     }){Text(if(saving)"Salvando…" else "Salvar registro")}},dismissButton={TextButton(enabled=!saving,onClick=onClose){Text("Cancelar")}})
 }
 internal fun searchKey(value:String)=java.text.Normalizer.normalize(value,java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}"),"").lowercase(Locale.ROOT)
-@Composable private fun WeekSummary(sessions:List<StudyActivity>,onDay:(LocalDate)->Unit){
-    val today=LocalDate.now();val monday=today.minusDays((today.dayOfWeek.value-1).toLong())
-    Block{
-        Text("Sua semana",style=MaterialTheme.typography.titleSmall,fontWeight=FontWeight.SemiBold)
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(3.dp)){
-            (0..6).forEach{i->val day=monday.plusDays(i.toLong());val min=sessions.filter{it.date==day}.sumOf{it.minutes}.toInt()
-                Surface(onClick={onDay(day)},modifier=Modifier.weight(1f),shape=RoundedCornerShape(14.dp),color=if(day==today)MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface){
-                    Column(Modifier.padding(vertical=10.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(5.dp)){
-                        Text(listOf("Seg","Ter","Qua","Qui","Sex","Sáb","Dom")[i],fontSize=11.sp,lineHeight=15.sp)
-                        Text("${day.dayOfMonth}",fontWeight=FontWeight.SemiBold,fontSize=14.sp,lineHeight=20.sp)
-                        Text("${min}m",fontSize=10.sp,lineHeight=14.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+@Composable private fun WeekSummary(sessions: List<StudyActivity>, onDay: (LocalDate) -> Unit) {
+    val today = LocalDate.now()
+    val monday = today.minusDays((today.dayOfWeek.value - 1).toLong())
+    GabariteiCard {
+        Text("Sua semana", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            (0..6).forEach { i ->
+                val day = monday.plusDays(i.toLong())
+                val min = sessions.filter { it.date == day }.sumOf { it.minutes }.toInt()
+                val isToday = day == today
+                val studied = min > 0
+                Surface(
+                    onClick = { onDay(day) },
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(14.dp),
+                    color = when {
+                        isToday -> GabariteiTokens.PrimaryAction
+                        studied -> GabariteiTokens.successBg()
+                        else -> GabariteiTokens.inputContainer()
+                    },
+                    border = BorderStroke(
+                        1.dp,
+                        when {
+                            isToday -> GabariteiTokens.PrimaryAction
+                            studied -> GabariteiTokens.successBorder()
+                            else -> MaterialTheme.colorScheme.outlineVariant
+                        }
+                    )
+                ) {
+                    Column(Modifier.padding(vertical = 9.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            listOf("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom")[i],
+                            fontSize = 10.sp,
+                            color = if (isToday) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            "${day.dayOfMonth}",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp,
+                            color = if (isToday) Color.White else MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            "${min}m",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (isToday) Color.White else if (studied) GabariteiTokens.success() else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }

@@ -21,6 +21,12 @@ import androidx.compose.ui.unit.sp
 import org.json.JSONObject
 import org.json.JSONArray
 import java.time.LocalDate
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
+import kotlin.math.roundToInt
 import java.util.UUID
 
 @Composable fun DisciplineManager(plan:Plan,raw:String,vm:PilotViewModel){
@@ -80,50 +86,365 @@ import java.util.UUID
     }){Text(if(saving)"Salvando…" else "Salvar estudo")}},dismissButton={TextButton(enabled=!saving,onClick=onClose){Text("Cancelar")}})
 }
 
-@Composable fun PlanningScreen(plan:Plan,raw:String,vm:PilotViewModel,onRecord:(Topic,String)->Unit,onStart:(Topic,String)->Unit){
-    var date by rememberSaveable{mutableStateOf(LocalDate.now().toString())};var duration by remember{mutableStateOf<JSONObject?>(null)}
-    val blocks=DailyStudyPlan.agenda(raw,plan,LocalDate.parse(date))
-    val cycle=DailyStudyPlan.cycle(raw,plan)
-    Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
-        Text("Planejamento",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
-        if(cycle.isNotEmpty())Block{
-            val round=runCatching{DailyStudyPlan.metadata(JSONObject(raw),plan.id).obj("ciclo").optInt("volta",1)}.getOrDefault(1)
-            Text("Ciclo · volta $round",fontWeight=FontWeight.SemiBold)
-            cycle.forEach{b->
-                Text(b.discipline.name,style=MaterialTheme.typography.bodyMedium)
-                Text(b.topic.name,style=MaterialTheme.typography.bodySmall)
-                Text("${b.studied.toInt()} / ${b.minutes.toInt()} min${if(b.done)" · Concluído"else""}",style=MaterialTheme.typography.bodySmall)
-                Row{
-                    if(!b.done)TextButton(onClick={onStart(b.topic,b.reference)}){Text("Estudar")}
-                    TextButton(onClick={duration=JSONObject().put("id",b.id).put("cycleBlock",true).put("duracaoMin",b.minutes.toInt())}){Text("Ajustar etapa")}
+@Composable
+fun PlanningScreen(
+    plan: Plan,
+    raw: String,
+    vm: PilotViewModel,
+    onRecord: (Topic, String) -> Unit,
+    onStart: (Topic, String) -> Unit
+) {
+    var date by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
+    var duration by remember { mutableStateOf<JSONObject?>(null) }
+    val blocks = DailyStudyPlan.agenda(raw, plan, LocalDate.parse(date))
+    val cycle = DailyStudyPlan.cycle(raw, plan)
+    var mode by rememberSaveable(plan.id) { mutableStateOf(if (cycle.isNotEmpty()) "cycle" else "agenda") }
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SegmentedTabs(
+            options = listOf("cycle" to "Ciclo de estudos", "agenda" to "Agenda do dia"),
+            selected = mode,
+            onSelect = { mode = it }
+        )
+
+        if (mode == "cycle") {
+            if (cycle.isEmpty()) {
+                GabariteiCard {
+                    Text("Nenhum ciclo ativo neste plano", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text(
+                        "Você pode estudar pela aba Agenda do dia ou escolher qualquer tópico na tela Hoje.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else {
+                val round = runCatching { DailyStudyPlan.metadata(JSONObject(raw), plan.id).obj("ciclo").optInt("volta", 1) }.getOrDefault(1)
+                val totalMin = cycle.sumOf { it.minutes }.coerceAtLeast(1.0)
+                val studiedMin = cycle.sumOf { it.studied.coerceAtMost(it.minutes) }
+                val cycleRatio = (studiedMin / totalMin).toFloat().coerceIn(0f, 1f)
+                val currentBlock = cycle.firstOrNull { !it.done }
+
+                GabariteiCard(
+                    containerColor = GabariteiTokens.surfaceHigh(),
+                    borderColor = GabariteiTokens.primaryBorder(),
+                    radius = 20.dp
+                ) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Ciclo · volta $round", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text(
+                                "${StudyMetrics.time(studiedMin)} de ${StudyMetrics.time(totalMin)} concluídos",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Text(
+                            "${(cycleRatio * 100).roundToInt()}%",
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    GabariteiProgressBar(progress = cycleRatio, color = GabariteiTokens.PrimaryAction, height = 8.dp)
+                }
+
+                Text(
+                    "Sequência dos estudos",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+
+                cycle.forEach { b ->
+                    val accent = GabariteiTokens.disciplineAccent(b.discipline.id.ifBlank { b.discipline.name })
+                    val isNow = currentBlock?.id == b.id
+                    val blockRatio = if (b.minutes <= 0) 0f else (b.studied / b.minutes).toFloat().coerceIn(0f, 1f)
+
+                    GabariteiCard(
+                        accentColor = accent,
+                        containerColor = if (isNow) GabariteiTokens.surfaceHigh() else MaterialTheme.colorScheme.surface,
+                        borderColor = if (isNow) GabariteiTokens.primaryBorder() else MaterialTheme.colorScheme.outlineVariant,
+                        radius = 16.dp
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(
+                                        b.discipline.name,
+                                        modifier = Modifier.weight(1f, fill = false),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    if (isNow) {
+                                        StatusPill("Agora", color = MaterialTheme.colorScheme.primary, backgroundColor = GabariteiTokens.primarySoft())
+                                    } else if (b.done) {
+                                        StatusPill("Concluído", color = GabariteiTokens.success(), backgroundColor = GabariteiTokens.successBg())
+                                    }
+                                }
+                                Text(
+                                    b.topic.name,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(
+                                        "${b.studied.toInt()} / ${b.minutes.toInt()} min",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (b.done) GabariteiTokens.success() else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Box(Modifier.weight(1f)) {
+                                        GabariteiProgressBar(
+                                            progress = blockRatio,
+                                            color = if (b.done) GabariteiTokens.success() else accent,
+                                            height = 5.dp
+                                        )
+                                    }
+                                }
+                            }
+                            if (!b.done) {
+                                Surface(
+                                    onClick = { onStart(b.topic, b.reference) },
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (isNow) GabariteiTokens.PrimaryAction else GabariteiTokens.primarySoft()
+                                ) {
+                                    Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            Icons.Outlined.PlayArrow,
+                                            "Estudar ${b.discipline.name}",
+                                            tint = if (isNow) Color.White else MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            if (!b.done) {
+                                TextButton(
+                                    onClick = { onRecord(b.topic, b.reference) },
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                ) {
+                                    Text("Registrar", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                            TextButton(
+                                onClick = { duration = JSONObject().put("id", b.id).put("cycleBlock", true).put("duracaoMin", b.minutes.toInt()) },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                            ) {
+                                Text("Ajustar etapa", fontSize = 12.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            // Agenda do dia
+            GabariteiCard(padding = PaddingValues(horizontal = 10.dp, vertical = 8.dp), radius = 16.dp) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { date = LocalDate.parse(date).minusDays(1).toString() }) {
+                        Icon(Icons.Outlined.KeyboardArrowLeft, "Dia anterior")
+                    }
+                    Text(
+                        LocalDate.parse(date).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")),
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    IconButton(onClick = { date = LocalDate.parse(date).plusDays(1).toString() }) {
+                        Icon(Icons.Outlined.KeyboardArrowRight, "Próximo dia")
+                    }
+                    TextButton(onClick = { date = LocalDate.now().toString() }) {
+                        Text("Hoje", fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+
+            if (blocks.isEmpty()) {
+                GabariteiCard {
+                    Text("Nenhum bloco programado neste dia.", fontWeight = FontWeight.SemiBold)
+                    Text("Escolha um tópico para estudar no seu ritmo ou volte ao Ciclo.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+
+            blocks.forEach { b ->
+                val accent = GabariteiTokens.disciplineAccent(b.discipline.id.ifBlank { b.discipline.name })
+                val blockRatio = if (b.minutes <= 0) 0f else (b.studied / b.minutes).toFloat().coerceIn(0f, 1f)
+                GabariteiCard(accentColor = accent, radius = 16.dp) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(
+                                b.discipline.name,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(b.topic.name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                "${b.studied.toInt()} / ${b.minutes.toInt()} min${if (b.done) " · Concluído" else if (b.studied > 0) " · faltam ${b.remainingMinutes} min" else ""}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (b.done) GabariteiTokens.success() else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        if (!b.done) {
+                            Surface(
+                                onClick = { onStart(b.topic, b.reference) },
+                                shape = RoundedCornerShape(12.dp),
+                                color = GabariteiTokens.PrimaryAction
+                            ) {
+                                Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Outlined.PlayArrow, "Estudar", tint = Color.White)
+                                }
+                            }
+                        }
+                    }
+                    GabariteiProgressBar(progress = blockRatio, color = if (b.done) GabariteiTokens.success() else accent, height = 5.dp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        TextButton(onClick = { onRecord(b.topic, b.reference) }, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                            Text("Registrar", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        if (!b.done) {
+                            TextButton(
+                                onClick = { duration = JSONObject().put("id", b.id).put("duracaoMin", b.minutes.toInt()) },
+                                contentPadding = PaddingValues(horizontal = 8.dp)
+                            ) {
+                                Text("Ajustar tempo", fontSize = 12.sp)
+                            }
+                        }
+                    }
                 }
             }
         }
-        Row(verticalAlignment=Alignment.CenterVertically){IconButton(onClick={date=LocalDate.parse(date).minusDays(1).toString()}){Icon(Icons.Outlined.KeyboardArrowLeft,"Dia anterior")};Text(LocalDate.parse(date).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")),Modifier.weight(1f));IconButton(onClick={date=LocalDate.parse(date).plusDays(1).toString()}){Icon(Icons.Outlined.KeyboardArrowRight,"Próximo dia")};TextButton(onClick={date=LocalDate.now().toString()}){Text("Hoje")}}
-        if(blocks.isEmpty())Block{Text("Nenhum bloco neste dia.");Text("Escolha um tópico para estudar no seu ritmo.",style=MaterialTheme.typography.bodySmall)}
-        blocks.forEach{b->Block{
-            Text(b.discipline.name,fontWeight=FontWeight.SemiBold)
-            Text(b.topic.name,style=MaterialTheme.typography.bodySmall)
-            Text("${b.studied.toInt()} / ${b.minutes.toInt()} min${if(b.done)" · Concluído"else if(b.studied>0)" · faltam ${b.remainingMinutes} min"else""}",style=MaterialTheme.typography.bodySmall)
-            Row{
-                if(!b.done)TextButton(onClick={onStart(b.topic,b.reference)}){Text("Estudar")}
-                TextButton(onClick={onRecord(b.topic,b.reference)}){Text("Registrar")}
-                if(!b.done)TextButton(onClick={duration=JSONObject().put("id",b.id).put("duracaoMin",b.minutes.toInt())}){Text("Ajustar tempo")}
-            }
-        }}
     }
-    duration?.let{b->var value by remember{mutableStateOf(b.optInt("duracaoMin").toString())};var error by remember{mutableStateOf<String?>(null)}
-        AlertDialog(onDismissRequest={duration=null},title={Text("Tempo deste bloco")},text={Column{OutlinedTextField(value,{value=it},label={Text("Minutos")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number));error?.let{Text(it)}}},confirmButton={TextButton(onClick={val m=value.toIntOrNull();if(m==null||m !in 1..720)error="Use de 1 a 720 minutos." else vm.edit(plan,JSONObject().put("action",if(b.optBoolean("cycleBlock"))"cycle-block" else "agenda").put("blockId",b.getString("id")).put("minutes",m)){err->if(err==null)duration=null else error=err}}){Text("Salvar")}},dismissButton={TextButton(onClick={duration=null}){Text("Cancelar")}})
+
+    duration?.let { b ->
+        var value by remember { mutableStateOf(b.optInt("duracaoMin").toString()) }
+        var error by remember { mutableStateOf<String?>(null) }
+        AlertDialog(
+            containerColor = MaterialTheme.colorScheme.surface,
+            onDismissRequest = { duration = null },
+            title = { Text("Tempo deste bloco") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = value,
+                        onValueChange = { value = it.filter(Char::isDigit).take(4); error = null },
+                        label = { Text("Minutos") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                    )
+                    error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val m = value.toIntOrNull()
+                    if (m == null || m !in 1..720) error = "Use de 1 a 720 minutos."
+                    else vm.edit(
+                        plan,
+                        JSONObject()
+                            .put("action", if (b.optBoolean("cycleBlock")) "cycle-block" else "agenda")
+                            .put("blockId", b.getString("id"))
+                            .put("minutes", m)
+                    ) { err -> if (err == null) duration = null else error = err }
+                }) { Text("Salvar", fontWeight = FontWeight.SemiBold) }
+            },
+            dismissButton = { TextButton(onClick = { duration = null }) { Text("Cancelar") } }
+        )
     }
 }
 
-@Composable fun WeeklyGoals(activities:List<StudyActivity>){
-    val context=androidx.compose.ui.platform.LocalContext.current
-    val preferences=remember{context.getSharedPreferences("native_goals",0)}
-    var minutes by rememberSaveable{mutableIntStateOf(preferences.getInt("minutes",600))};var questions by rememberSaveable{mutableIntStateOf(preferences.getInt("questions",100))};var edit by remember{mutableStateOf(false)}
-    val start=LocalDate.now().with(java.time.DayOfWeek.MONDAY);val rows=activities.filter{!it.date.isBefore(start)&&!it.date.isAfter(LocalDate.now())};val m=rows.sumOf{it.minutes};val q=rows.sumOf{it.questions}
-    Block{Row(verticalAlignment=Alignment.CenterVertically){Text("Metas da semana",Modifier.weight(1f),fontWeight=FontWeight.SemiBold);IconButton(onClick={edit=true}){Icon(Icons.Outlined.Settings,"Editar metas semanais",Modifier.size(20.dp))}};Text("${StudyMetrics.time(m)} / ${StudyMetrics.time(minutes.toDouble())} · $q / $questions questões",style=MaterialTheme.typography.bodySmall);LinearProgressIndicator(progress={(m/minutes.coerceAtLeast(1)).toFloat().coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth());LinearProgressIndicator(progress={(q.toFloat()/questions.coerceAtLeast(1)).coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth())}
-    if(edit){var h by remember{mutableStateOf((minutes/60).toString())};var count by remember{mutableStateOf(questions.toString())};var error by remember{mutableStateOf<String?>(null)}
-        AlertDialog(onDismissRequest={edit=false},title={Text("Metas semanais do app")},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){OutlinedTextField(h,{h=it},label={Text("Horas por semana")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number));OutlinedTextField(count,{count=it},label={Text("Questões por semana")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number));Text("Preferência deste aparelho; não altera sua agenda.",style=MaterialTheme.typography.bodySmall);error?.let{Text(it)}}},confirmButton={TextButton(onClick={val hours=h.toIntOrNull();val n=count.toIntOrNull();if(hours==null||hours !in 1..168||n==null||n !in 1..10000)error="Confira as quantidades."else{minutes=hours*60;questions=n;preferences.edit().putInt("minutes",minutes).putInt("questions",questions).apply();edit=false}}){Text("Salvar")}},dismissButton={TextButton(onClick={edit=false}){Text("Cancelar")}})
+@Composable
+fun WeeklyGoals(activities: List<StudyActivity>) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val preferences = remember { context.getSharedPreferences("native_goals", 0) }
+    var minutes by rememberSaveable { mutableIntStateOf(preferences.getInt("minutes", 600)) }
+    var questions by rememberSaveable { mutableIntStateOf(preferences.getInt("questions", 100)) }
+    var edit by remember { mutableStateOf(false) }
+
+    val start = LocalDate.now().with(java.time.DayOfWeek.MONDAY)
+    val rows = activities.filter { !it.date.isBefore(start) && !it.date.isAfter(LocalDate.now()) }
+    val m = rows.sumOf { it.minutes }
+    val q = rows.sumOf { it.questions }
+    val timeRatio = (m / minutes.coerceAtLeast(1)).toFloat().coerceIn(0f, 1f)
+    val questionRatio = (q.toFloat() / questions.coerceAtLeast(1)).coerceIn(0f, 1f)
+
+    GabariteiCard {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Metas da semana", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            IconButton(onClick = { edit = true }, modifier = Modifier.size(34.dp)) {
+                Icon(Icons.Outlined.Settings, "Editar metas semanais", Modifier.size(19.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+
+        // Horas da semana
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("Horas da semana", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    "${StudyMetrics.time(m)} / ${StudyMetrics.time(minutes.toDouble())} (${(timeRatio * 100).roundToInt()}%)",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+            GabariteiProgressBar(progress = timeRatio, color = GabariteiTokens.PrimaryAction, height = 7.dp)
+        }
+
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
+
+        // Questões da semana
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("Questões da semana", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    "$q / $questions (${(questionRatio * 100).roundToInt()}%)",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+            GabariteiProgressBar(progress = questionRatio, color = GabariteiTokens.success(), height = 7.dp)
+        }
+    }
+
+    if (edit) {
+        var h by remember { mutableStateOf((minutes / 60).toString()) }
+        var count by remember { mutableStateOf(questions.toString()) }
+        var error by remember { mutableStateOf<String?>(null) }
+        AlertDialog(
+            containerColor = MaterialTheme.colorScheme.surface,
+            onDismissRequest = { edit = false },
+            title = { Text("Metas semanais do app") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(h, { h = it.filter(Char::isDigit).take(3) }, label = { Text("Horas por semana") }, singleLine = true, shape = RoundedCornerShape(12.dp), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                    OutlinedTextField(count, { count = it.filter(Char::isDigit).take(5) }, label = { Text("Questões por semana") }, singleLine = true, shape = RoundedCornerShape(12.dp), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                    Text("Preferência deste aparelho; não altera sua agenda.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val hours = h.toIntOrNull(); val n = count.toIntOrNull()
+                    if (hours == null || hours !in 1..168 || n == null || n !in 1..10000) error = "Confira as quantidades."
+                    else {
+                        minutes = hours * 60; questions = n
+                        preferences.edit().putInt("minutes", minutes).putInt("questions", questions).apply()
+                        edit = false
+                    }
+                }) { Text("Salvar", fontWeight = FontWeight.SemiBold) }
+            },
+            dismissButton = { TextButton(onClick = { edit = false }) { Text("Cancelar") } }
+        )
     }
 }
