@@ -11897,11 +11897,6 @@
       '<div class="card ciclo-barra-topo">' +
       '<div class="ciclo-barra-topo-linha1">' +
       '<div class="ciclo-barra-topo-esq">' + (modoToggleHtml || '') + comoFuncionaMini + '</div>' +
-      '<div class="ciclo-barra-topo-dir">' +
-      '<div class="ciclo-barra-resumo"><span class="ciclo-kicker">🔄 Ciclo ' + volta + ' em andamento</span>' +
-      '<h3>Seu ciclo tem <span class="ciclo-total-destaque">' + D.formatarMin(totalCicloCompletoMin) + '</span> no total</h3></div>' +
-      '</div></div>' +
-      '<div class="ciclo-barra-topo-linha2">' +
       '<div class="ciclo-cab-acoes">' +
       '<button type="button" class="botao" id="ciclo-editar-horas">⏱️ Ajustar horas do ciclo</button>' +
       '<button type="button" class="botao-mini botao-secundario" id="ciclo-gerar">✨ Replanejar</button>' +
@@ -11937,7 +11932,9 @@
       '</div></div></div>' +
       '<div class="ciclo-board-dir">' +
       '<div class="ciclo-roda-card">' +
-      '<div class="ciclo-roda-head"><span class="ciclo-kpi-label">CICLO VISUAL</span>' +
+      '<div class="ciclo-roda-head">' +
+      '<div class="ciclo-roda-titulo"><span class="ciclo-kicker">🔄 Ciclo ' + volta + ' em andamento</span>' +
+      '<h3>Seu ciclo tem <span class="ciclo-total-destaque">' + D.formatarMin(totalCicloCompletoMin) + '</span> no total</h3></div>' +
       '<span class="ciclo-roda-legenda">Anel interno: plano · Externo: estudado</span></div>' +
       rodaCicloSvgHtml(ativos, totalMetaAtivo, atual ? atual.id : null) +
       '<p class="ciclo-roda-dica">Passe o mouse ou clique em uma fatia para ver a disciplina.</p>' +
