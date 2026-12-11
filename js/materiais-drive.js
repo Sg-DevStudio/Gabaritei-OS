@@ -1,0 +1,626 @@
+(function (global) {
+  'use strict';
+
+  const DRIVE_API = 'https://www.googleapis.com/drive/v3';
+  const DRIVE_UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
+  const DB_NAME = 'gabaritei-materiais-v1';
+  const DB_STORE = 'arquivos';
+  const PASTA_RAIZ = 'Gabaritei OS';
+  const PASTA_MATERIAIS = 'Materiais';
+  const FILE_ID_RE = /^[a-zA-Z0-9_-]{8,128}$/;
+
+  let dbPromise = null;
+  let driveTokenCache = '';
+  let drivePastaIdCache = '';
+
+  function agoraISO() {
+    return new Date().toISOString();
+  }
+
+  function novoId(prefixo) {
+    return (prefixo || 'mat') + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
+  }
+
+  function hexParaRgb(hex) {
+    const clean = String(hex || '#FACC15').replace('#', '');
+    const full =
+      clean.length === 3
+        ? clean
+            .split('')
+            .map((c) => c + c)
+            .join('')
+        : clean.padEnd(6, '0');
+    return {
+      r: parseInt(full.slice(0, 2), 16) / 255,
+      g: parseInt(full.slice(2, 4), 16) / 255,
+      b: parseInt(full.slice(4, 6), 16) / 255,
+    };
+  }
+
+  // ---------- IndexedDB (cache local offline de PDFs) ----------
+  function abrirDb() {
+    if (typeof indexedDB === 'undefined')
+      return Promise.reject(new Error('Armazenamento local de PDFs indispon\u00edvel neste navegador.'));
+    if (dbPromise) return dbPromise;
+    dbPromise = new Promise((resolve, reject) => {
+      const req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(DB_STORE)) db.createObjectStore(DB_STORE);
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => {
+        dbPromise = null;
+        reject(req.error || new Error('Falha ao abrir cache local de PDFs.'));
+      };
+    });
+    return dbPromise;
+  }
+
+  async function idbPut(chave, valor) {
+    const db = await abrirDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(DB_STORE, 'readwrite');
+      tx.objectStore(DB_STORE).put(valor, chave);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error || new Error('Falha ao salvar PDF localmente.'));
+    });
+  }
+
+  async function idbGet(chave) {
+    const db = await abrirDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(DB_STORE, 'readonly');
+      const req = tx.objectStore(DB_STORE).get(chave);
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => reject(req.error || new Error('Falha ao ler PDF local.'));
+    });
+  }
+
+  async function idbDel(chave) {
+    const db = await abrirDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(DB_STORE, 'readwrite');
+      tx.objectStore(DB_STORE).delete(chave);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error || new Error('Falha ao remover PDF local.'));
+    });
+  }
+
+  async function paraUint8(dados) {
+    if (dados instanceof Uint8Array) return dados;
+    if (dados instanceof ArrayBuffer) return new Uint8Array(dados);
+    if (dados && typeof dados.arrayBuffer === 'function') return new Uint8Array(await dados.arrayBuffer());
+    throw new Error('Conte\u00fado de PDF inv\u00e1lido.');
+  }
+
+  async function salvarPdfLocal(id, dados, opcoes) {
+    const bytes = await paraUint8(dados);
+    const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+    if (opcoes?.comoBase) await idbPut('base:' + id, buffer);
+    else await idbPut('atual:' + id, buffer);
+    return bytes;
+  }
+
+  async function lerPdfLocal(id, opcoes) {
+    const pref = opcoes && opcoes.base ? 'base:' : 'atual:';
+    let buf = await idbGet(pref + id);
+    if (!buf && !opcoes?.base) buf = await idbGet('base:' + id);
+
+    return buf ? new Uint8Array(buf) : null;
+  }
+
+  async function removerPdfLocal(id) {
+    await idbDel('atual:' + id);
+    await idbDel('base:' + id);
+  }
+
+  // ---------- Modelo de metadados e v\u00ednculos entre planos ----------
+  function criarMaterial(dados) {
+    const agora = agoraISO();
+    const total = Math.max(0, Math.round(Number(dados.totalPaginas) || 0));
+    const vinculos = [];
+    if (dados.planoId && dados.topicoId) {
+      vinculos.push({
+        planoId: String(dados.planoId),
+        disciplinaId: String(dados.disciplinaId || ''),
+        topicoId: String(dados.topicoId),
+      });
+    }
+    return {
+      id: dados.id || novoId('mat'),
+      nome: String(dados.nome || 'Material.pdf')
+        .trim()
+        .slice(0, 160),
+      totalPaginas: total,
+      paginaAtual: total > 0 ? 1 : 0,
+      paginasLidas: [],
+      tamanhoBytes: Math.max(0, Math.round(Number(dados.tamanhoBytes) || 0)),
+      driveFileId: dados.driveFileId || '',
+      driveModifiedTime: dados.driveModifiedTime || '',
+      vinculos: vinculos,
+      marcacoes: Array.isArray(dados.marcacoes) ? dados.marcacoes : [],
+      criadoEm: dados.criadoEm || agora,
+      atualizadoEm: agora,
+    };
+  }
+
+  function vincularMaterial(material, vinculo) {
+    if (!material || !vinculo || !vinculo.planoId || !vinculo.topicoId) return material;
+    if (!Array.isArray(material.vinculos)) material.vinculos = [];
+    const existe = material.vinculos.some(
+      (v) => v && v.planoId === String(vinculo.planoId) && v.topicoId === String(vinculo.topicoId),
+    );
+    if (!existe) {
+      material.vinculos.push({
+        planoId: String(vinculo.planoId),
+        disciplinaId: String(vinculo.disciplinaId || ''),
+        topicoId: String(vinculo.topicoId),
+      });
+      material.atualizadoEm = agoraISO();
+    }
+    return material;
+  }
+
+  function desvincularMaterial(material, vinculo) {
+    if (!material || !Array.isArray(material.vinculos)) return material;
+    material.vinculos = material.vinculos.filter(
+      (v) => !(v && v.planoId === String(vinculo.planoId) && v.topicoId === String(vinculo.topicoId)),
+    );
+    material.atualizadoEm = agoraISO();
+    return material;
+  }
+
+  function contarPlanosVinculados(material) {
+    const ids = new Set(((material && material.vinculos) || []).map((v) => v && v.planoId).filter(Boolean));
+    return ids.size;
+  }
+
+  function materiaisDoTopico(lista, planoId, disciplinaId, topicoId) {
+    return (lista || []).filter(
+      (m) =>
+        m &&
+        !m.excluidoEm &&
+        Array.isArray(m.vinculos) &&
+        m.vinculos.some((v) => v && v.planoId === String(planoId) && v.topicoId === String(topicoId)),
+    );
+  }
+
+  function registrarLeitura(material, paginaAtual, totalPaginas) {
+    if (!material) return material;
+    const total = Math.max(material.totalPaginas || 0, Math.round(Number(totalPaginas) || 0));
+    if (total > 0) material.totalPaginas = total;
+    const pag = Math.max(1, Math.min(material.totalPaginas || 99999, Math.round(Number(paginaAtual) || 1)));
+    material.paginaAtual = pag;
+    const conjunto = new Set(
+      Array.isArray(material.paginasLidas)
+        ? material.paginasLidas.filter((n) => Number.isInteger(n) && n >= 1)
+        : [],
+    );
+    conjunto.add(pag);
+    material.paginasLidas = Array.from(conjunto).sort((a, b) => a - b);
+    material.atualizadoEm = agoraISO();
+    return material;
+  }
+
+  function progressoLeitura(material) {
+    const total = Math.max(0, Math.round(Number(material && material.totalPaginas) || 0));
+    const atual = Math.max(0, Math.round(Number(material && material.paginaAtual) || 0));
+    const lidas = new Set((material?.paginasLidas || []).filter((n) => Number.isInteger(n) && n > 0 && n <= total))
+      .size;
+    const pct = total ? (lidas === total ? 100 : Math.floor((lidas * 100) / total)) : 0;
+    return { paginaAtual: atual || (total > 0 ? 1 : 0), totalPaginas: total, lidas, pct };
+  }
+
+  // ---------- Cliente oficial Google Drive API v3 (drive.file) ----------
+  function criarClienteDrive(token, request) {
+    const fetchFn = request || global.fetch.bind(global);
+    if (!token) throw new Error('Conecte sua conta Google para usar o Google Drive.');
+
+    async function chamarJson(url, opcoes) {
+      const opts = Object.assign({ method: 'GET' }, opcoes);
+      const headers = Object.assign({ Authorization: 'Bearer ' + token }, opts.headers || {});
+      const resp = await fetchFn(url, {
+        method: opts.method,
+        headers,
+        body: opts.body,
+        redirect: 'error',
+        cache: 'no-store',
+      });
+      const json = await resp.json().catch(() => ({}));
+      if (resp.ok) return json;
+      const erro = new Error('O Google Drive n\u00e3o concluiu a opera\u00e7\u00e3o. Tente novamente.');
+      erro.status = resp.status;
+      const motivos = ((json.error && json.error.errors) || [])
+        .map((e) => e.reason)
+        .concat(((json.error && json.error.details) || []).map((d) => d.reason));
+      if (resp.status === 401 && driveTokenCache === token) definirSessaoDrive('', '');
+      if (resp.status === 401)
+        erro.message = 'Sua sess\u00e3o do Google Drive expirou. Clique em Conectar Google Drive novamente.';
+      else if (motivos.includes('accessNotConfigured') || motivos.includes('SERVICE_DISABLED')) {
+        erro.message =
+          'A Google Drive API precisa ser ativada no projeto Google Cloud do Gabaritei. Seus PDFs continuam salvos localmente.';
+      } else if (resp.status === 404) erro.message = 'Arquivo n\u00e3o encontrado no Google Drive.';
+      else if (resp.status === 429)
+        erro.message = 'Limite tempor\u00e1rio do Google Drive atingido. Tente novamente em instantes.';
+      throw erro;
+    }
+
+    async function buscarOuCriarPasta(nome, parentId) {
+      const qParts = [
+        "mimeType = 'application/vnd.google-apps.folder'",
+        "name = '" + nome.replace(/'/g, "\\'") + "'",
+        'trashed = false',
+      ];
+      if (parentId) qParts.push("'" + parentId + "' in parents");
+      const params = new URLSearchParams({ q: qParts.join(' and '), fields: 'files(id,name)', pageSize: '5' });
+      const busca = await chamarJson(DRIVE_API + '/files?' + params);
+      if (busca.files && busca.files.length > 0) return busca.files[0].id;
+      const meta = { name: nome, mimeType: 'application/vnd.google-apps.folder' };
+      if (parentId) meta.parents = [parentId];
+      const criada = await chamarJson(DRIVE_API + '/files?fields=id,name', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(meta),
+      });
+      return criada.id;
+    }
+
+    async function garantirPasta() {
+      const raizId = await buscarOuCriarPasta(PASTA_RAIZ, '');
+      return buscarOuCriarPasta(PASTA_MATERIAIS, raizId);
+    }
+
+    async function enviarNovoPdf(dados, nome, folderId, mime = 'application/pdf') {
+      const bytes = await paraUint8(dados);
+      const boundary = 'gabaritei_' + Date.now().toString(36);
+      const meta = { name: nome, mimeType: mime };
+      if (folderId) meta.parents = [folderId];
+      const parteMeta =
+        '--' +
+        boundary +
+        '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' +
+        JSON.stringify(meta) +
+        '\r\n--' +
+        boundary +
+        '\r\nContent-Type: ' +
+        mime +
+        '\r\n\r\n';
+      const fim = '\r\n--' + boundary + '--';
+      const enc = new TextEncoder();
+      const head = enc.encode(parteMeta);
+      const tail = enc.encode(fim);
+      const corpo = new Uint8Array(head.length + bytes.length + tail.length);
+      corpo.set(head, 0);
+      corpo.set(bytes, head.length);
+      corpo.set(tail, head.length + bytes.length);
+      return chamarJson(DRIVE_UPLOAD + '/files?uploadType=multipart&fields=id,name,size,modifiedTime', {
+        method: 'POST',
+        headers: { 'Content-Type': 'multipart/related; boundary=' + boundary },
+        body: corpo,
+      });
+    }
+
+    async function atualizarPdf(fileId, dados, opcoes) {
+      if (!FILE_ID_RE.test(String(fileId || '')))
+        throw new Error('Identificador de arquivo do Drive inv\u00e1lido.');
+      const opts = opcoes || {};
+      if (opts.modifiedTimeEsperado && !opts.forcar) {
+        const atual = await chamarJson(
+          DRIVE_API + '/files/' + encodeURIComponent(fileId) + '?fields=id,modifiedTime',
+        );
+        if (atual.modifiedTime && atual.modifiedTime !== opts.modifiedTimeEsperado) {
+          const conflito = new Error(
+            'Este PDF foi alterado em outro aparelho. Deseja sobrescrever com suas marca\u00e7\u00f5es atuais?',
+          );
+          conflito.codigo = 'CONFLITO_VERSAO';
+          conflito.remoteModifiedTime = atual.modifiedTime;
+          throw conflito;
+        }
+      }
+      const bytes = await paraUint8(dados);
+      return chamarJson(
+        DRIVE_UPLOAD +
+          '/files/' +
+          encodeURIComponent(fileId) +
+          '?uploadType=media&fields=id,name,size,modifiedTime',
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/pdf' },
+          body: bytes,
+        },
+      );
+    }
+
+    async function baixarPdf(fileId) {
+      if (!FILE_ID_RE.test(String(fileId || '')))
+        throw new Error('Identificador de arquivo do Drive inv\u00e1lido.');
+      const resp = await fetchFn(DRIVE_API + '/files/' + encodeURIComponent(fileId) + '?alt=media', {
+        method: 'GET',
+        headers: { Authorization: 'Bearer ' + token },
+        redirect: 'error',
+        cache: 'no-store',
+      });
+      if (!resp.ok) {
+        if (resp.status === 401 && driveTokenCache === token) definirSessaoDrive('', '');
+        const erro = new Error(
+          resp.status === 401
+            ? 'Sua sess\u00e3o do Google Drive expirou. Conecte novamente.'
+            : 'N\u00e3o foi poss\u00edvel baixar o PDF do Google Drive.',
+        );
+        erro.status = resp.status;
+        throw erro;
+      }
+      return new Uint8Array(await resp.arrayBuffer());
+    }
+
+    async function listarPdfsPasta(folderId) {
+      const q = "'" + folderId + "' in parents and mimeType = 'application/pdf' and trashed = false";
+      const params = new URLSearchParams({
+        q,
+        fields: 'files(id,name,size,modifiedTime)',
+        orderBy: 'modifiedTime desc',
+        pageSize: '100',
+      });
+      const res = await chamarJson(DRIVE_API + '/files?' + params);
+      return res.files || [];
+    }
+
+    return { garantirPasta, enviarNovoPdf, atualizarPdf, baixarPdf, listarPdfsPasta };
+  }
+
+  async function assinaturaPdf(bytes) {
+    const digest = await global.crypto.subtle.digest('SHA-256', bytes);
+    return Array.from(new Uint8Array(digest), (n) => n.toString(16).padStart(2, '0')).join('');
+  }
+
+  function termos(texto) {
+    return new Set(
+      String(texto || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .split(/[^a-z0-9]+/)
+        .filter((t) => t.length > 2 && !['dos', 'das', 'com', 'para', 'pdf'].includes(t)),
+    );
+  }
+
+  function relevancia(mat, assunto, planos) {
+    const busca = termos(assunto);
+    if (!busca.size) return 0;
+    const titulos = [mat.nome];
+    for (const v of mat.vinculos || []) {
+      const plano = planos.find((p) => p.id === v.planoId);
+      const disciplina = plano?.disciplinas?.find((d) => d.id === v.disciplinaId);
+      titulos.push(disciplina?.topicos?.find((t) => t.id === v.topicoId)?.nome);
+    }
+    return Math.max(
+      ...titulos.map((titulo) => {
+        const nomes = termos(titulo);
+        const comuns = [...busca].filter((t) => nomes.has(t)).length;
+        return comuns / (busca.size + nomes.size - comuns);
+      }),
+    );
+  }
+
+  const emEnvio = new Set();
+  async function enviarVersao(mat, bytes, base, cliente, pasta, persistir) {
+    if (emEnvio.has(mat.id)) throw new Error('Envio em andamento. Aguarde antes de salvar novamente.');
+    emEnvio.add(mat.id);
+    try {
+      const nome = mat.nome.replace(/\.pdf$/i, '') + '.pdf';
+      if (!mat.driveOriginalId) {
+        if (!base) throw new Error('Original indisponível. Reconecte o Drive.');
+        // O primeiro upload é o original. Edições sempre usam outro arquivo.
+        if (!mat.driveFileId) {
+          const original = await cliente.enviarNovoPdf(base, nome, pasta);
+          mat.driveFileId = original.id;
+          mat.driveModifiedTime = original.modifiedTime;
+        }
+        mat.driveOriginalId = mat.driveFileId;
+        await persistir();
+      }
+      if (mat.driveOriginalId !== mat.driveFileId && !mat.driveModifiedTime)
+        throw new Error('Versão remota desconhecida. Confira o Drive antes de substituir o PDF.');
+      const resultado =
+        mat.driveOriginalId === mat.driveFileId
+          ? await cliente.enviarNovoPdf(bytes, nome.replace(/\.pdf$/i, ' (anotado).pdf'), pasta)
+          : await cliente.atualizarPdf(mat.driveFileId, bytes, { modifiedTimeEsperado: mat.driveModifiedTime });
+      mat.driveFileId = resultado.id;
+      mat.driveModifiedTime = resultado.modifiedTime;
+      mat.atualizadoEm = agoraISO();
+      await persistir();
+    } finally {
+      emEnvio.delete(mat.id);
+    }
+  }
+
+  async function marcarPendente(mat, tipo) {
+    await idbPut('fila:' + mat.id, {
+      tipo,
+      arquivo: mat.driveFileId,
+      versao: mat.driveModifiedTime,
+      id: novoId('fila'),
+    });
+  }
+  async function pendencia(mat) {
+    return idbGet('fila:' + mat.id);
+  }
+  async function sincronizarMaterial(mat, persistir) {
+    const item = await pendencia(mat);
+    if (!item || !driveConectado()) return false;
+    if (item.arquivo !== mat.driveFileId || item.versao !== mat.driveModifiedTime)
+      throw new Error('Outra versão foi detectada. A cópia local foi preservada.');
+    const { token, pastaId } = obterSessaoDrive();
+    const cliente = criarClienteDrive(token);
+    const bytes = await lerPdfLocal(mat.id);
+    const base = await lerPdfLocal(mat.id, { base: true });
+    if (!bytes || !base) throw new Error('PDF incompleto neste aparelho.');
+    const pasta = pastaId || (await cliente.garantirPasta());
+    if (token !== driveTokenCache) return false;
+    if (item.tipo === 'original') {
+      if (emEnvio.has(mat.id)) return false;
+      emEnvio.add(mat.id);
+      try {
+        const res = await cliente.enviarNovoPdf(base, mat.nome.replace(/\.pdf$/i, '') + '.pdf', pasta);
+        mat.driveOriginalId = mat.driveFileId = res.id;
+        mat.driveModifiedTime = res.modifiedTime;
+        persistir();
+      } finally {
+        emEnvio.delete(mat.id);
+      }
+    } else {
+      await enviarVersao(mat, bytes, base, cliente, pasta, async () => {
+        if (mat.driveOriginalId === mat.driveFileId && (await pendencia(mat))?.id === item.id)
+          await idbPut('fila:' + mat.id, { ...item, arquivo: mat.driveFileId, versao: mat.driveModifiedTime });
+        persistir();
+      });
+    }
+    if ((await pendencia(mat))?.id === item.id) await idbDel('fila:' + mat.id);
+    return true;
+  }
+
+  async function resumoLocal(mat) {
+    const base = await idbGet('base:' + mat.id);
+    const atual = await idbGet('atual:' + mat.id);
+    return {
+      disponivel: !!base,
+      tamanho: (base?.byteLength || 0) + (atual?.byteLength || 0),
+      pendente: !!(await pendencia(mat)),
+    };
+  }
+
+  function driveConectado() {
+    return !!driveTokenCache;
+  }
+  function definirSessaoDrive(token, pastaId) {
+    driveTokenCache = token || '';
+    if (pastaId !== undefined) drivePastaIdCache = pastaId || '';
+  }
+  function obterSessaoDrive() {
+    return { token: driveTokenCache, pastaId: drivePastaIdCache };
+  }
+
+  // ---------- Grava\u00e7\u00e3o real das marca\u00e7\u00f5es no PDF via pdf-lib ----------
+  async function aplicarMarcacoesNoPdf(basePdfBytes, marcacoes, PDFLib) {
+    const lib = PDFLib || global.PDFLib;
+    if (!lib || !lib.PDFDocument) throw new Error('Biblioteca pdf-lib indispon\u00edvel.');
+    const bytes = await paraUint8(basePdfBytes);
+    const pdfDoc = await lib.PDFDocument.load(bytes);
+    const pages = pdfDoc.getPages();
+    const lista = Array.isArray(marcacoes) ? marcacoes : [];
+
+    for (const ann of lista) {
+      if (!ann || !ann.pagina) continue;
+      const page = pages[ann.pagina - 1];
+      if (!page) continue;
+      const { width, height } = page.getSize();
+      const c = hexParaRgb(ann.cor || '#FACC15');
+      const corRgb = lib.rgb(c.r, c.g, c.b);
+
+      if (ann.tipo === 'highlight' && Array.isArray(ann.rects)) {
+        for (const r of ann.rects) {
+          const rx = Math.max(0, Number(r.x) || 0) * width;
+          const rw = Math.max(0.002, Number(r.w) || 0) * width;
+          const rh = Math.max(0.004, Number(r.h) || 0) * height;
+          const ry = height - (Number(r.y) || 0) * height - rh;
+          page.drawRectangle({
+            x: rx,
+            y: ry,
+            width: rw,
+            height: rh,
+            color: corRgb,
+            opacity: 0.34,
+            borderWidth: 0,
+          });
+        }
+      } else if (ann.tipo === 'underline' && Array.isArray(ann.rects)) {
+        for (const r of ann.rects) {
+          const rx = Math.max(0, Number(r.x) || 0) * width;
+          const rw = Math.max(0.002, Number(r.w) || 0) * width;
+          const rh = Math.max(0.004, Number(r.h) || 0) * height;
+          const ry = height - (Number(r.y) || 0) * height - rh;
+          page.drawLine({
+            start: { x: rx, y: ry },
+            end: { x: rx + rw, y: ry },
+            thickness: 2,
+            color: corRgb,
+            opacity: 0.92,
+          });
+        }
+      } else if (ann.tipo === 'ink' && Array.isArray(ann.pontos) && ann.pontos.length > 1) {
+        for (let i = 1; i < ann.pontos.length; i++) {
+          const p0 = ann.pontos[i - 1],
+            p1 = ann.pontos[i];
+          page.drawLine({
+            start: { x: p0[0] * width, y: height - p0[1] * height },
+            end: { x: p1[0] * width, y: height - p1[1] * height },
+            thickness: 2.2,
+            color: corRgb,
+            opacity: 0.88,
+          });
+        }
+      } else if (ann.tipo === 'note' && ann.nota) {
+        const nx = Math.min(0.95, Math.max(0.02, Number(ann.x) || 0.85)) * width;
+        const ny = height - Math.min(0.95, Math.max(0.02, Number(ann.y) || 0.15)) * height;
+        page.drawRectangle({
+          x: nx - 7,
+          y: ny - 7,
+          width: 14,
+          height: 14,
+          color: lib.rgb(0.98, 0.8, 0.08),
+          borderColor: lib.rgb(0.7, 0.45, 0.02),
+          borderWidth: 1,
+          opacity: 0.92,
+        });
+        if (lib.PDFName && lib.PDFString && lib.PDFArray) {
+          const annotDict = pdfDoc.context.obj({
+            Type: 'Annot',
+            Subtype: 'Text',
+            Rect: [nx - 10, ny - 10, nx + 10, ny + 10],
+            Contents: lib.PDFString.of(String(ann.nota).slice(0, 1200)),
+            T: lib.PDFString.of('Gabaritei OS'),
+            Name: lib.PDFName.of('Comment'),
+            C: [0.98, 0.8, 0.08],
+          });
+          const annotRef = pdfDoc.context.register(annotDict);
+          let annots = page.node.lookup(lib.PDFName.of('Annots'));
+          if (!annots) {
+            annots = pdfDoc.context.obj([]);
+            page.node.set(lib.PDFName.of('Annots'), annots);
+          }
+          if (typeof annots.push === 'function') annots.push(annotRef);
+        }
+      }
+    }
+    return pdfDoc.save();
+  }
+
+  global.GabariteiMateriais = {
+    PASTA_RAIZ,
+    PASTA_MATERIAIS,
+    novoId,
+    criarMaterial,
+    vincularMaterial,
+    desvincularMaterial,
+    contarPlanosVinculados,
+    materiaisDoTopico,
+    registrarLeitura,
+    progressoLeitura,
+    salvarPdfLocal,
+    lerPdfLocal,
+    removerPdfLocal,
+    criarClienteDrive,
+    driveConectado,
+    resumoLocal,
+    assinaturaPdf,
+    relevancia,
+    enviarVersao,
+    marcarPendente,
+    pendencia,
+    sincronizarMaterial,
+    definirSessaoDrive,
+    obterSessaoDrive,
+    aplicarMarcacoesNoPdf,
+  };
+})(typeof window === 'undefined' ? globalThis : window);

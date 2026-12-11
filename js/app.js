@@ -2081,6 +2081,7 @@
       origemRegistroRapido: dados.origemRegistroRapido || ''
     };
     if (dados.plataformaQuestoes === 'tec') sessao.plataformaQuestoes = 'tec';
+    if (dados.leituraPdf) sessao.leituraPdf = dados.leituraPdf;
     if (dados.materialEstudo) sessao.materialEstudo = dados.materialEstudo;
     state.sessoes.push(sessao);
 
@@ -9298,11 +9299,9 @@
       '<div class="plano-progresso num">' + progresso.pct + '%</div></div>' +
       '<div class="barra" style="margin:0.5rem 0 0.7rem"><span style="width:' + progresso.pct + '%"></span></div>' +
       '<div class="compact-actions plano-acoes-card">' +
-      '<a class="botao botao-mini botao-secundario" href="#caderno-' + encodeURIComponent(state.planoAtivoId) + '">Caderno de questões</a>' +
+      '<a class="botao botao-mini botao-secundario" href="#caderno-' + encodeURIComponent(state.planoAtivoId) + '">Materiais e questões</a>' +
       '<button class="botao-mini" id="pl-acao-editar">Editar plano</button>' +
       '<button class="botao-mini botao-secundario" id="pl-acao-edital">Edital</button>' +
-      '<button type="button" class="botao-mini botao-secundario" id="pl-acao-revisoes" aria-pressed="' + D.sugestoesRevisaoAtivas(state) + '" title="Controla sugestões automáticas deste plano. O histórico e os blocos manuais são preservados.">' +
-      (D.sugestoesRevisaoAtivas(state) ? 'Desativar sugestões de revisão' : 'Ativar sugestões de revisão') + '</button>' +
       '<button class="botao-mini botao-perigo" id="pl-acao-excluir">Excluir</button>' +
       '</div>' +
       ((state.plano.atualizacoesEdital || []).length ? '<details class="atualizacao-lista"><summary>Histórico das atualizações da referência</summary><ul>' + state.plano.atualizacoesEdital.slice().reverse().map(function (a) {
@@ -12178,18 +12177,7 @@
     });
     const acaoPerfil = raiz.querySelector('#pl-acao-perfil');
     if (acaoPerfil) acaoPerfil.addEventListener('click', function () { abrirPerfilPlano(state.planoAtivoId); });
-    const acaoRevisoes = raiz.querySelector('#pl-acao-revisoes');
-    if (acaoRevisoes) acaoRevisoes.addEventListener('click', function () {
-      if (!state.plano) return;
-      state.plano.sugestoesRevisao = !D.sugestoesRevisaoAtivas(state);
-      regenerarAgendaFuturas();
-      salvar(); render();
-      const botao = document.getElementById('pl-acao-revisoes');
-      if (botao) botao.focus();
-      toast(D.sugestoesRevisaoAtivas(state)
-        ? 'Sugestões de revisão ativadas neste plano.'
-        : 'Sugestões de revisão desativadas. Seu histórico foi preservado.', 'sucesso');
-    });
+
     const acaoExcluir = raiz.querySelector('#pl-acao-excluir');
     if (acaoExcluir) acaoExcluir.addEventListener('click', async function () {
       if (state.planoAtivoId) await excluirPlano(state.planoAtivoId, true);
@@ -13397,6 +13385,11 @@
     return window.FirebaseSync.autorizarNotebookGoogle();
   }
 
+  function autorizarDrive() {
+    if (modoDemo || !window.FirebaseSync?.autorizarDriveGoogle) throw new Error('Entre com sua conta Google para sincronizar PDFs no Google Drive.');
+    return window.FirebaseSync.autorizarDriveGoogle();
+  }
+
   function ligarFerramentas(raiz) {
     raiz.querySelectorAll('[data-ferramenta-categoria]').forEach(function (botao) {
       botao.addEventListener('click', function () {
@@ -13520,6 +13513,14 @@
       '</small></span>' +
       '<input id="pf-lembretes-push" type="checkbox"' +
       (state.config.lembretesPush ? ' checked' : '') + (pushDisponivel ? '' : ' disabled') + '></label>' +
+      '<label class="pf-toggle" for="pf-sugestoes-revisao">' +
+      '<span><strong>Sugestões automáticas de revisão</strong><small>Agenda revisões espaçadas após seus estudos. Desativar preserva seu histórico e o giro normal do Ciclo de Estudos.</small></span>' +
+      '<input id="pf-sugestoes-revisao" type="checkbox"' +
+      (state.config.sugestoesRevisao !== false ? ' checked' : '') + '></label>' +
+      '<label>Revisões neste plano <select id="pf-revisoes-plano">' +
+      [['padrao','Seguir perfil'],['sim','Ativadas'],['nao','Desativadas']].map(([v,t]) =>
+        '<option value="' + v + '"' + (v === (typeof state.plano?.sugestoesRevisao === 'boolean' ? (state.plano.sugestoesRevisao ? 'sim' : 'nao') : 'padrao') ? ' selected' : '') + '>' + t + '</option>').join('') +
+      '</select></label>' +
       '<p style="font-size:0.85rem;color:var(--grafite);margin-top:0.75rem">Conta: <strong>' + esc(email || 'não conectada') + '</strong>' +
       (state.plano ? '<br>Plano ativo: <strong>' + esc(state.plano.concurso) + '</strong>' : '') + '</p>' +
       '<div class="modal-acoes" style="justify-content:space-between;flex-wrap:wrap;gap:0.5rem">' +
@@ -13561,6 +13562,25 @@
       state.config.somConquistasOff = !pfSom.checked;
       salvar({ sincronizar: false });
       if (pfSom.checked) tocarSomConquista(50); // prévia do som ao reativar
+    });
+    const excecao = m.querySelector('#pf-revisoes-plano');
+    if (excecao && state.plano) excecao.onchange = () => {
+      if (excecao.value === 'padrao') delete state.plano.sugestoesRevisao;
+      else state.plano.sugestoesRevisao = excecao.value === 'sim';
+      regenerarAgendaFuturas();
+      salvar();
+      render();
+    };
+    const pfRevisoes = m.querySelector('#pf-sugestoes-revisao');
+    if (pfRevisoes) pfRevisoes.addEventListener('change', function () {
+      const ativo = !!pfRevisoes.checked;
+      state.config.sugestoesRevisao = ativo;
+      regenerarAgendaFuturas();
+      salvar();
+      render();
+      toast(ativo
+        ? 'Sugestões automáticas de revisão ativadas.'
+        : 'Sugestões automáticas de revisão desativadas. Histórico e Ciclo de Estudos preservados.', 'sucesso');
     });
     const pfPush = m.querySelector('#pf-lembretes-push');
     if (pfPush) pfPush.addEventListener('change', async function () {
@@ -13696,7 +13716,7 @@
     mais: { render: telaMais, ligar: ligarMais }
   };
 
-  function ligarCadernos(){window.QuestoesIAUI.mount(document.getElementById('questoes-ia'),{usuario:usuarioAtual,autorizarNotebook:autorizarNotebook,planos:function(){return state.planos.map(function(p){const ref=p.plano&&p.plano.origemEditalId?editalPorId(p.plano.origemEditalId):null;return {id:p.id,nome:p.plano&&p.plano.concurso||'Meu plano',foto:p.plano&&p.plano.foto||ref&&ref.foto||'',disciplinas:p.disciplinas||[]};});}});}
+  function ligarCadernos(){window.QuestoesIAUI.mount(document.getElementById('questoes-ia'),{usuario:usuarioAtual,autorizarNotebook:autorizarNotebook,autorizarDrive:autorizarDrive,notificar:toast,planoAtivoId:function(){return state.planoAtivoId;},materiais:function(){if(!Array.isArray(state.materiais))state.materiais=[];return state.materiais;},salvarEstado:function(){if(!salvar())throw new Error('Armazenamento local cheio. Não foi possível salvar o progresso.');},alternarTopicoConcluido:function(planoId,disciplinaId,topicoId,concluido){const entrada=(state.planos||[]).find(function(p){return p.id===planoId;});const disc=entrada&&(entrada.disciplinas||[]).find(function(d){return d.id===disciplinaId;});const top=disc&&(disc.topicos||[]).find(function(t){return t.id===topicoId;});if(!top)return;if(concluido){top.status='teoria_concluida';top.reaberto=false;if(planoId===state.planoAtivoId)agendarRevisoesSeNecessario(top.id);}else{top.status='em_curso';top.reaberto=true;}salvar();},planos:function(){return state.planos.map(function(p){const ref=p.plano&&p.plano.origemEditalId?editalPorId(p.plano.origemEditalId):null;return {id:p.id,nome:p.plano&&p.plano.concurso||'Meu plano',foto:p.plano&&p.plano.foto||ref&&ref.foto||'',disciplinas:p.disciplinas||[]};});}});}
 
   let cadernoPlanoId = null;
   function estadoCaderno() {
@@ -14094,6 +14114,7 @@
       if (rota === 'hoje') organizarInicio(conteudo);
       tela.ligar(conteudo);
       ligarTec(conteudo);
+      window.Biblioteca?.montar({state, D, rota, conteudo, salvar, render, toast, concluirRegistro, autorizarDrive, usuarioAtual, regenerarAgendaFuturas, rotinaEstudosAtual, diaFolgaRotina});
       if (!mudouRota && rota === 'planos' && buscaAntes && !document.querySelector('#modal-raiz .modal')) {
         const buscaAtual = conteudo.querySelector('#cat-busca');
         if (buscaAtual) {

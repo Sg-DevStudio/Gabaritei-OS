@@ -16,7 +16,7 @@ function state() {
   return s;
 }
 
-test('controle é apresentado na mesma linha de Editar plano, Edital e Excluir', () => {
+test('card do plano em Planejamento não exibe mais o botão de revisões (movido ao Perfil)', () => {
   const context = { state: state(), D, esc: String, planoAtivoEntry: () => ({}), atualizacaoEditalPendente: () => null,
     fotoPlanoAtivoHtml: () => '', modoAprofundamentoControleHtml: () => '', avisoAtualizacaoPlanoHtml: () => '' };
   vm.createContext(context);
@@ -25,26 +25,26 @@ test('controle é apresentado na mesma linha de Editar plano, Edital e Excluir',
   vm.runInContext(source.slice(start, end), context);
   const html = context.planoAtualHtml();
   const actions = html.slice(html.indexOf('class="compact-actions plano-acoes-card"'));
-  for (const id of ['pl-acao-editar', 'pl-acao-edital', 'pl-acao-revisoes', 'pl-acao-excluir']) assert(actions.includes('id="' + id + '"'));
-  assert(html.includes('aria-pressed="true"'));
-  assert(html.includes('Desativar sugestões de revisão'));
-  context.state.plano.sugestoesRevisao = false;
-  assert(context.planoAtualHtml().includes('aria-pressed="false"'));
-  assert(context.planoAtualHtml().includes('Ativar sugestões de revisão'));
+  for (const id of ['pl-acao-editar', 'pl-acao-edital', 'pl-acao-excluir']) assert(actions.includes('id="' + id + '"'));
+  assert(!actions.includes('id="pl-acao-revisoes"'));
 });
 
-test('clicar no controle persiste a preferência, regenera agenda e preserva revisões', () => {
-  let click, regenerated = 0, focused = 0;
+test('controle no Perfil persiste a preferência, regenera agenda e preserva revisões', () => {
+  let change, regenerated = 0;
   const s = state();
-  const context = { state: s, D, raiz: { querySelector: () => ({ addEventListener: (_event, fn) => { click = fn; } }) },
-    document: { getElementById: () => ({ focus: () => { focused++; } }) },
+  const input = { checked: false, addEventListener: (_event, fn) => { change = fn; } };
+  const context = { state: s, D, m: { querySelector: sel => sel === '#pf-sugestoes-revisao' ? input : null },
     regenerarAgendaFuturas: () => { regenerated++; }, salvar: () => S.salvar(s), render() {}, toast() {} };
-  const start = source.indexOf("    const acaoRevisoes = raiz.querySelector('#pl-acao-revisoes');");
-  const end = source.indexOf("    const acaoExcluir = raiz.querySelector", start);
+  const start = source.indexOf("    const pfRevisoes = m.querySelector('#pf-sugestoes-revisao');");
+  const end = source.indexOf("    const pfPush = m.querySelector('#pf-lembretes-push');", start);
   vm.runInNewContext(source.slice(start, end), context);
-  click(); assert.equal(S.carregar().plano.sugestoesRevisao, false);
-  assert.equal(s.revisoes.length, 1); assert.equal(regenerated, 1); assert.equal(focused, 1);
-  click(); assert.equal(S.carregar().plano.sugestoesRevisao, true);
+  assert(source.includes('id="pf-sugestoes-revisao"'));
+  change(); assert.equal(D.sugestoesRevisaoAtivas(S.carregar()), false);
+  assert.equal(S.carregar().config.sugestoesRevisao, false);
+  assert.equal(s.revisoes.length, 1); assert.equal(regenerated, 1);
+  input.checked = true;
+  change(); assert.equal(D.sugestoesRevisaoAtivas(S.carregar()), true);
+  assert.equal(S.carregar().config.sugestoesRevisao, true);
   assert.equal(s.revisoes.length, 1); assert.equal(regenerated, 2);
 });
 
@@ -56,4 +56,13 @@ test('teoria concluída não agenda automaticamente quando sugestões estão sus
   vm.runInNewContext(source.slice(start, end), context);
   assert.equal(context.agendarRevisoesSeNecessario('novo-topico'), false);
   assert.equal(s.revisoes.length, 1);
+});
+
+test('preferências específicas sobrevivem à mudança de padrão no Perfil',()=>{
+  const s=state();
+  s.plano.sugestoesRevisao=false;
+  s.config.sugestoesRevisao=true;
+  assert.equal(D.sugestoesRevisaoAtivas(s),false);
+  delete s.plano.sugestoesRevisao;
+  assert.equal(D.sugestoesRevisaoAtivas(s),true);
 });

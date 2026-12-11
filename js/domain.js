@@ -287,7 +287,11 @@
   // ---------- RN01 — Teoria concluída agenda revisões (curva 1-3-7-14-30) ----------
   // Ausência do campo mantém o comportamento dos planos já existentes.
   function sugestoesRevisaoAtivas(state) {
-    return !(state && state.plano && state.plano.sugestoesRevisao === false);
+    if (state && state.plano && typeof state.plano.sugestoesRevisao === 'boolean') {
+      return state.plano.sugestoesRevisao;
+    }
+    if (state && state.config && state.config.sugestoesRevisao === false) return false;
+    return true;
   }
 
   // Suspender sugestões não apaga o histórico nem revisões manuais explícitas.

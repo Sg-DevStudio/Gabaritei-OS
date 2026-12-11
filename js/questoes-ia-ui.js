@@ -1,7 +1,6 @@
 (function(){
   'use strict';
   const Q=window.QuestoesIA;
-  const ID_EXTENSAO_NOTEBOOKLM = 'kefgbdbgkfklhpdcoppafggaghfkjldn';
   const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   let atual=null,pdfLibPromise=null;
   const confirmar=(texto,acao,titulo)=>window.EstudoDialogo.confirmar({texto,acao:acao||'Continuar',titulo:titulo||'Seu caderno',perigo:acao==='Excluir definitivamente'});
@@ -10,67 +9,60 @@
     return atual;
   }
   function render(){return `<section class="questoes-ia qia-hub" id="questoes-ia">
-    <header class="qia-cabecalho"><div class="qia-titulo"><p class="qia-eyebrow">PRÁTICA ORGANIZADA</p><h1>Caderno de questões</h1><p class="sub">Pratique por assunto nas suas plataformas ou crie questões com o seu material.</p></div><div class="qia-cabecalho-acoes"><div class="qia-provedor-atalhos"><button type="button" class="qia-ia-atalho" data-qia-chave aria-label="Ajustar minha IA" aria-haspopup="dialog" title="Ajustar minha IA"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5Z"/></svg><span>IA</span></button><button type="button" class="qia-ia-atalho qia-notebooklm-atalho" data-qia-notebooklm aria-label="NotebookLM" aria-haspopup="dialog" title="Importar do NotebookLM" hidden><img src="assets/ferramentas/logo-notebooklm.svg" width="20" height="20" alt=""></button></div><button type="button" class="botao" data-qia-aba="criar">Criar caderno</button></div></header>
+    <header class="qia-cabecalho"><div class="qia-titulo"><p class="qia-eyebrow">BIBLIOTECA E PRÁTICA</p><h1>Materiais e questões</h1><p class="sub">Organize seus PDFs no Google Drive, marque o edital e pratique questões por assunto.</p></div><div class="qia-cabecalho-acoes"><div class="qia-provedor-atalhos"><button type="button" class="qia-ia-atalho" data-qia-chave aria-label="Ajustar minha IA" aria-haspopup="dialog" title="Ajustar minha IA"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5Z"/></svg><span>IA</span></button><button type="button" class="qia-ia-atalho qia-notebooklm-atalho" data-qia-notebook-pdf aria-label="Enviar PDF ao NotebookLM" aria-haspopup="dialog" aria-controls="qia-notebook-pdf" title="Enviar PDF ao NotebookLM"><img src="assets/ferramentas/logo-notebooklm.svg" width="20" height="20" alt="NotebookLM"></button></div><button type="button" class="botao" data-qia-aba="criar">Criar caderno</button></div></header>
     <div class="qia-caderno-toolbar">
-      <nav class="estudo-segmentos" aria-label="Áreas do caderno"><button type="button" data-qia-aba="edital" aria-pressed="true">Por edital</button><button type="button" data-qia-aba="meus" aria-pressed="false">Meus cadernos</button><button type="button" data-qia-aba="criar" aria-pressed="false">Criar com IA</button></nav>
-      <button type="button" class="botao botao-secundario" data-qia-notebook-pdf aria-haspopup="dialog" aria-controls="qia-notebook-pdf" hidden>Enviar PDF ao NotebookLM</button>
+      <nav class="estudo-segmentos" aria-label="Áreas de materiais e questões"><button type="button" data-qia-aba="edital" aria-pressed="true">Assuntos e PDFs</button><button type="button" data-qia-aba="meus" aria-pressed="false">Meus cadernos</button><button type="button" data-qia-aba="criar" aria-pressed="false">Criar com IA</button></nav>
+      <button type="button" class="mat-drive-pill" data-mat-drive-btn title="Conectar ou verificar Google Drive"><span class="mat-drive-dot" aria-hidden="true"></span><span data-mat-drive-label>Google Drive · Conectar</span></button>
     </div>
     <dialog class="estudo-dialogo" id="qia-notebook-pdf" aria-labelledby="notebook-pdf-titulo">
       ${window.GabariteiNotebook.render({ emDialogo: true })}
       <div class="estudo-dialogo-acoes"><form method="dialog"><button class="botao-quieto">Fechar</button></form></div>
     </dialog>
-    <dialog class="estudo-dialogo" id="qia-notebooklm" aria-labelledby="qia-notebooklm-titulo">
-      <h2 id="qia-notebooklm-titulo">Cadernos do NotebookLM</h2>
-      <p class="sub qia-notebooklm-intro">Traga seus quizzes para o Gabaritei e acompanhe seus acertos em Meus cadernos.</p>
-      <section class="qia-notebooklm-guia" aria-label="Extensão do Gabaritei">
-        <div class="qia-notebooklm-extensao">
-          <img src="extensions/notebooklm/icons/icon-48.png?v=0.1.2" width="40" height="40" alt="">
-          <div>
-            <h3>Extensão do Gabaritei para Chrome</h3>
-            <p class="sub">Importa as questões, o gabarito e as explicações disponíveis do quiz escolhido.</p>
-          </div>
-        </div>
-        <div class="qia-notebooklm-acoes">
-          <a class="botao botao-quieto" href="extensions/notebooklm/gabaritei-notebooklm.zip?v=0.1.2" download="gabaritei-notebooklm.zip">Baixar extensão</a>
-          <small data-notebooklm-conectada hidden>✓ Extensão conectada</small>
-        </div>
-        <details class="qia-notebooklm-instalacao">
-          <summary>Como instalar no Chrome</summary>
-          <ol>
-            <li>Baixe e extraia o arquivo ZIP no computador.</li>
-            <li>Abra <code>chrome://extensions</code> no Chrome, ative <strong>Modo do desenvolvedor</strong>, clique em <strong>Carregar sem compactação</strong> e selecione a pasta extraída.</li>
-            <li>Recarregue o Gabaritei e o NotebookLM. Deixe o Estúdio aberto, volte aqui e escolha o quiz.</li>
-          </ol>
-        </details>
-      </section>
-      <form class="qia-notebooklm-importar" data-notebooklm-direto>
-        <label>Quiz do NotebookLM <select name="quizDireto" disabled></select></label>
-        <label>Nome do caderno <input type="text" name="nomeDireto" maxlength="120" placeholder="Usar o título do quiz"></label>
-        <p class="sub" role="status" data-notebooklm-direto-status></p>
-        <div class="qia-notebooklm-acoes">
-          <button type="submit" class="botao" disabled>Importar do NotebookLM</button>
-          <button type="button" class="botao-quieto" data-notebooklm-recarregar>Atualizar lista</button>
+    <dialog class="estudo-dialogo mat-pdf-dialogo" id="qia-modal-pdf" aria-labelledby="mat-pdf-titulo">
+      <h2 id="mat-pdf-titulo">Adicionar PDF ao assunto</h2>
+      <p class="sub" data-mat-modal-sub></p>
+      <div class="estudo-segmentos mat-modal-tabs" role="tablist">
+        <button type="button" data-mat-modal-tab="novo" aria-pressed="true">Enviar novo ao Drive</button>
+        <button type="button" data-mat-modal-tab="reusar" aria-pressed="false">Reaproveitar da biblioteca</button>
+      </div>
+      <form data-mat-form-novo novalidate>
+        <label class="mat-dropzone">
+          <input type="file" name="arquivo" multiple accept="application/pdf,.pdf" required>
+          <strong>Escolher um ou mais PDFs</strong>
+          <small data-mat-file-hint>Salvo no cache offline e enviado à pasta Gabaritei OS / Materiais no Drive.</small>
+        </label>
+        <label>Nome do material<input type="text" name="nome" maxlength="160" placeholder="Ex.: Aula 04 — Atos Administrativos.pdf" required></label>
+        <p class="sub" data-mat-form-status role="status" aria-live="polite"></p>
+        <div class="estudo-dialogo-acoes">
+          <button type="button" class="botao-quieto" data-mat-modal-fechar>Cancelar</button>
+          <button type="submit" class="botao" data-mat-submit>Salvar PDF</button>
         </div>
       </form>
-      <div class="estudo-dialogo-acoes">
-        <form method="dialog"><button class="botao-quieto">Fechar</button></form>
+      <div data-mat-panel-reusar hidden>
+        <label class="qia-busca">Buscar PDF já salvo<input type="search" data-mat-reusar-busca placeholder="Filtrar por nome do PDF"></label>
+        <div class="mat-reusar-lista" data-mat-reusar-lista></div>
+        <div class="estudo-dialogo-acoes">
+          <button type="button" class="botao-quieto" data-mat-modal-fechar2>Fechar</button>
+        </div>
       </div>
     </dialog>
-    <dialog class="estudo-dialogo qia-config-caderno" aria-labelledby="qia-config-titulo" data-qia-config-dialogo>
-      <h2 id="qia-config-titulo">Configurações do caderno</h2>
-      <form>
-        <label>Nome do caderno <input name="nome" maxlength="120" required></label>
-        <label>Disciplina <input name="disciplina" maxlength="120" list="qia-disciplinas"></label>
-        <label>Assunto <input name="assunto" maxlength="160"></label>
-        <p role="status" hidden></p>
-        <div class="estudo-dialogo-acoes">
-          <button type="button" class="botao-quieto" data-qia-config-fechar>Cancelar</button>
-          <button type="submit" class="botao">Salvar alterações</button>
+    <dialog class="estudo-dialogo qia-config-dialogo" data-qia-config-dialogo aria-labelledby="qia-config-titulo">
+      <h2 id="qia-config-titulo">Configurar caderno</h2>
+      <form novalidate>
+        <label>Nome do caderno<input name="nome" maxlength="120" required></label>
+        <div class="qia-campos">
+          <label>Disciplina<input name="disciplina" maxlength="120" list="qia-disciplinas" placeholder="Ex.: Direito Administrativo"></label>
+          <label>Assunto<input name="assunto" maxlength="160" placeholder="Ex.: poderes administrativos"></label>
         </div>
+        <p class="qia-chave-resultado" role="status" hidden></p>
+        <div class="estudo-dialogo-acoes"><button type="button" class="botao-quieto" data-qia-config-fechar>Cancelar</button><button type="submit" class="botao">Salvar</button></div>
       </form>
     </dialog>
     <div class="qia-status" role="status" aria-live="polite" hidden></div>
-    <section id="qia-edital" class="qia-painel"><h2>Questões do seu plano</h2><p class="sub">TEC, Gran e Qconcursos, com os links por disciplina e assunto. A prática abre na plataforma escolhida.</p><div id="qia-planos" class="qia-planos"></div><a class="botao-quieto" href="#planos">Explorar planos e editais</a></section>
+    <section id="qia-edital" class="qia-painel">
+      <div id="mat-topicos-raiz" class="mat-topicos-raiz"></div>
+      <div id="qia-planos" class="qia-planos"></div>
+    </section>
     <dialog class="estudo-dialogo qia-chave-dialogo" aria-labelledby="qia-chave-titulo" aria-describedby="qia-chave-intro"><h2 id="qia-chave-titulo">Configurar minha IA</h2><p id="qia-chave-intro">Uma chave Gemini ou Groq, privada na sua conta.</p><p class="qia-chave-status" role="status">Verificando modelo de IA…</p>
     <div class="qia-chave-links"><span>Obter chave:</span><a href="https://aistudio.google.com/api-keys" target="_blank" rel="noopener noreferrer">Google AI Studio ↗</a><a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer">Groq Console ↗</a></div>
     <form class="qia-chave-form" novalidate><label>Chave de API (Gemini ou Groq)<input name="apiKey" type="password" placeholder="AIza… ou gsk_…" autocomplete="off" spellcheck="false" required></label><p class="qia-provedor-aviso" role="status">Identificamos o provedor ao colar a chave.</p>
@@ -82,7 +74,7 @@
       <div class="qia-teste-config"><section aria-label="Número de questões"><h3>Número de questões</h3><div class="estudo-segmentos"><button type="button" data-qia-quantidade="5" aria-pressed="false">5</button><button type="button" data-qia-quantidade="10" aria-pressed="true">10</button><button type="button" data-qia-quantidade="20" aria-pressed="false">20</button></div><label>Ou personalize até 100<input type="number" name="quantidade" min="1" max="100" step="1" inputmode="numeric" value="10" aria-describedby="qia-quantidade-ajuda"></label></section><section aria-label="Dificuldade"><h3>Dificuldade</h3><div class="estudo-segmentos"><button type="button" data-qia-dificuldade="basica" aria-pressed="false">Fácil</button><button type="button" data-qia-dificuldade="intermediaria" aria-pressed="true">Média</button><button type="button" data-qia-dificuldade="avancada" aria-pressed="false">Difícil</button></div><select name="dificuldade" hidden><option value="basica">Fácil</option><option value="intermediaria">Média</option><option value="avancada">Difícil</option></select><p class="sub">Questões em português (Brasil).</p></section><section><label>Formato<select name="formato"><option value="multipla5">5 alternativas</option><option value="multipla4">4 alternativas</option><option value="certoerrado">Certo ou errado</option></select></label></section></div><label>Qual deve ser o tema?<textarea name="assunto" maxlength="160" rows="2" placeholder="Ex.: diferenças entre excesso e desvio de poder"></textarea></label>
       <label>Nome do caderno<input name="nome" maxlength="120" placeholder="Ex.: Licitações · contratação direta"></label>
       <div class="qia-campos"><label>Plano de estudo<select name="planoId"><option value="">Sem vínculo com plano</option></select></label><label>Disciplina<input name="disciplina" maxlength="120" list="qia-disciplinas" placeholder="Ex.: Direito Administrativo"></label></div><datalist id="qia-disciplinas"></datalist>
-      <label>Arquivo PDF ou TXT<input type="file" name="arquivo" accept=".pdf,.txt,application/pdf,text/plain"></label><p id="qia-arquivo-info" class="sub">PDF de até 10 MB; selecione até 20 páginas por vez.</p><label id="qia-paginas-label" hidden>Páginas do PDF<input name="paginas" placeholder="Ex.: 1-10 ou 2,4,7-12"></label>
+      <label>Arquivo PDF ou TXT<input type="file" name="arquivo" multiple accept=".pdf,.txt,application/pdf,text/plain"></label><p id="qia-arquivo-info" class="sub">PDF de até 10 MB; selecione até 20 páginas por vez.</p><label id="qia-paginas-label" hidden>Páginas do PDF<input name="paginas" placeholder="Ex.: 1-10 ou 2,4,7-12"></label>
       <label>Ou cole o material<textarea name="texto" rows="6" maxlength="30000" placeholder="Cole suas anotações ou um trecho de até 30 mil caracteres."></textarea></label>
       <p class="sub" id="qia-quantidade-ajuda">Escolha de 1 a 100 questões. Lotes maiores são gerados em etapas e precisam de material suficiente.</p><p class="sub">Ao gerar, o material será enviado ao provedor configurado: Groq para texto quando conectado; Gemini para PDF e foto. Na cota gratuita, o Google pode usar o conteúdo para melhorar seus produtos. O arquivo original não fica salvo. Geração disponível nos perfis pessoais configurados.</p><button type="submit" class="botao" id="qia-gerar">Gerar questões</button>
     </form></section>
@@ -98,110 +90,360 @@
     const form=root.querySelector('#qia-form'),status=root.querySelector('.qia-status');
     const ativo=()=>atual===s&&s.root===root&&root.isConnected&&((ctx.usuario()&&ctx.usuario().uid)||'')===uid;
     const api=()=>{const p=window.FirebaseSync;if(!p||!p.gerarQuestoesIA)throw Error('A conexão com sua conta ainda está carregando. Tente novamente.');return p;};
+    const M = window.GabariteiMateriais;
     const notebookPdf = root.querySelector('#qia-notebook-pdf');
     const notebookPdfBtn = root.querySelector('[data-qia-notebook-pdf]');
-    if (notebookPdfBtn) {
-      notebookPdfBtn.hidden = !uid;
-      if (uid) {
-        notebookPdfBtn.onclick = () => notebookPdf.showModal();
-        window.GabariteiNotebook.ligar(notebookPdf, ctx.autorizarNotebook);
+    let notebookCtrl = null;
+    const destinoPorArquivo = new WeakMap();
+    if (notebookPdf && window.GabariteiNotebook) {
+      notebookCtrl = window.GabariteiNotebook.ligar(notebookPdf, ctx.autorizarNotebook, {
+        onRecebido: (pdf, url, status) => {
+          const mat = destinoPorArquivo.get(pdf);
+          if (!mat || ctx.usuario()?.uid !== uid) return;
+          mat.notebook = {url, status, enviadoEm: new Date().toISOString()};
+          window.Biblioteca?.associar(mat,url);
+          mat.atualizadoEm = mat.notebook.enviadoEm;
+          ctx.salvarEstado();
+          renderAssuntosPdfs();
+        },
+        onStatus: (msg, erro) => {
+          if (typeof ctx.notificar === 'function' && /enviado|pronto|falhou|ativada/i.test(msg)) {
+            ctx.notificar(msg, erro ? 'erro' : 'sucesso');
+          }
+        }
+      });
+    }
+    root.addEventListener('biblioteca-notebook', e => {
+      e.detail.arquivos.forEach((file,i) => destinoPorArquivo.set(file, e.detail.materiais[i]));
+      abrirNotebookComArquivo(e.detail.arquivos[0]);
+      if (uid) notebookCtrl?.definirLote(e.detail.arquivos, e.detail.destino);
+    });
+    function abrirNotebookComArquivo(file) {
+      if (!uid) {
+        if (typeof ctx.notificar === 'function') ctx.notificar('Entre com sua conta Google para enviar PDFs ao NotebookLM.', 'erro');
+        else aviso('Entre com sua conta Google para enviar PDFs ao NotebookLM.', true);
+        return;
       }
+      if (notebookCtrl && typeof notebookCtrl.definirArquivo === 'function') notebookCtrl.definirArquivo(file || null);
+      if (notebookPdf) notebookPdf.showModal();
+    }
+    if (notebookPdfBtn) {
+      notebookPdfBtn.onclick = () => abrirNotebookComArquivo(null);
     }
 
-    const piloto = root.querySelector('[data-qia-notebooklm]');
-    if (uid && window.FirebaseSync?.notebookLMPiloto?.()) {
-      piloto.hidden = false;
-      const dialogo = root.querySelector('#qia-notebooklm');
-      const direto = dialogo.querySelector('[data-notebooklm-direto]');
-      const seletor = direto.elements.quizDireto;
-      const nomeDireto = direto.elements.nomeDireto;
-      const importarDireto = direto.querySelector('button[type="submit"]');
-      const recarregar = direto.querySelector('[data-notebooklm-recarregar]');
-      const extensaoConectada = dialogo.querySelector('[data-notebooklm-conectada]');
-      const feedbackDireto = direto.querySelector('[data-notebooklm-direto-status]');
-      let quizzes = [];
-
-      function chamarExtensao(message, timeout = 12000) {
-        return new Promise((resolve, reject) => {
-          if (!window.chrome?.runtime?.sendMessage) return reject(Error('EXTENSAO'));
-          const timer = setTimeout(() => reject(Error('O Chrome não respondeu. Confira a aba do NotebookLM e tente novamente.')), timeout);
+    // Status e conexão do Google Drive
+    const driveBtn = root.querySelector('[data-mat-drive-btn]');
+    const driveLabel = root.querySelector('[data-mat-drive-label]');
+    if (s.retomarPdfs) window.removeEventListener('online', s.retomarPdfs);
+    s.retomarPdfs = async () => {
+      if (!uid || !M?.driveConectado() || !navigator.onLine || s.enviandoPdfs) return;
+      s.enviandoPdfs = true;
+      try {
+        for (const mat of ctx.materiais?.() || []) {
+          if (ctx.usuario()?.uid !== uid || !M.driveConectado()) break;
+          if (!mat || mat.excluidoEm) continue;
           try {
-            window.chrome.runtime.sendMessage(ID_EXTENSAO_NOTEBOOKLM, message, response => {
-              clearTimeout(timer);
-              if (window.chrome.runtime.lastError || !response) return reject(Error('EXTENSAO'));
-              if (response.ok) resolve(response.data);
-              else reject(Error(response.error || 'Não foi possível abrir o quiz.'));
-            });
-          } catch (_) {
-            clearTimeout(timer);
-            reject(Error('EXTENSAO'));
-          }
-        });
-      }
-
-      async function carregarQuizzes() {
-        if (recarregar.disabled || s.importandoQuiz) return;
-        recarregar.disabled = seletor.disabled = importarDireto.disabled = true;
-        feedbackDireto.textContent = 'Procurando quizzes nas abas do NotebookLM…';
-        try {
-          quizzes = await chamarExtensao({type: 'notebooklm:list'});
-          if (!ativo()) return;
-          extensaoConectada.hidden = false;
-          seletor.replaceChildren(...quizzes.map((item, index) => new Option(item.title + (quizzes.some((other, i) => i !== index && other.title === item.title) ? ' · ' + item.notebook : ''), String(index))));
-          seletor.disabled = importarDireto.disabled = quizzes.length === 0;
-          feedbackDireto.textContent = quizzes.length ? 'Escolha o quiz e importe direto para Meus cadernos.' : 'Abra um caderno do NotebookLM neste Chrome, deixe o Estúdio à mostra e atualize a lista.';
-        } catch (error) {
-          seletor.replaceChildren();
-          if (error.message === 'EXTENSAO') extensaoConectada.hidden = true;
-          feedbackDireto.textContent = error.message === 'EXTENSAO' ? 'Instale ou ative a extensão no Chrome para computador para carregar seus quizzes.' : error.message;
-        } finally {
-          recarregar.disabled = false;
+            if (await M.sincronizarMaterial(mat, () => ctx.salvarEstado?.()))
+              ctx.notificar?.('Sincronizado com o Drive: ' + mat.nome, 'sucesso');
+          } catch (err) { ctx.notificar?.(err.message || 'Envio pendente.', 'erro'); }
         }
-      }
-
-      function mostrarImportado(salvo) {
-        if (atual !== s) return;
-        s.filtro = 'ativos';
-        s.busca = '';
-        substituir(salvo);
-        mudarAba('meus');
-        if (ativo()) {
-          root.querySelector('#qia-filtro').value = 'ativos';
-          root.querySelector('#qia-busca').value = '';
-          dialogo.close();
+      } finally { s.enviandoPdfs = false; }
+    };
+    window.addEventListener('online', s.retomarPdfs);
+    function atualizarPillDrive() {
+      if (!driveBtn || !driveLabel || !M) return;
+      const conectado = M.driveConectado();
+      driveBtn.classList.toggle('is-connected', conectado);
+      driveLabel.textContent = conectado
+        ? 'Google Drive conectado · Pasta Gabaritei OS / Materiais'
+        : (uid ? 'Conectar Google Drive' : 'PDFs salvos localmente · Entre para usar o Drive');
+    }
+    if (driveBtn) {
+      driveBtn.onclick = async () => {
+        if (!M || !uid) {
+          if (typeof ctx.notificar === 'function') ctx.notificar('Entre com sua conta Google para conectar o Google Drive.', 'erro');
+          return;
         }
-        aviso('Quiz importado. Ele está em Meus cadernos.');
-      }
-
-      recarregar.onclick = carregarQuizzes;
-      direto.onsubmit = async event => {
-        event.preventDefault();
-        const selecionado = quizzes[Number(seletor.value)];
-        if (!selecionado || importarDireto.disabled || s.importandoQuiz || !ativo()) return;
-        s.importandoQuiz = true;
-        nomeDireto.disabled = seletor.disabled = importarDireto.disabled = recarregar.disabled = true;
-        feedbackDireto.textContent = 'Lendo as questões e o gabarito no NotebookLM…';
+        if (M.driveConectado()) {
+          if (typeof ctx.notificar === 'function') ctx.notificar('Google Drive conectado na pasta Gabaritei OS / Materiais.', 'sucesso');
+          return;
+        }
+        driveBtn.disabled = true;
+        driveLabel.textContent = 'Conectando ao Google Drive…';
         try {
-          const dados = await chamarExtensao({type: 'notebooklm:import', item: selecionado}, 180000);
-          if (atual !== s) return;
-          const banco = Q.importarQuizNotebookLM(JSON.stringify(dados));
-          banco.config.nome = nomeDireto.value.trim() || banco.nome;
-          feedbackDireto.textContent = 'Salvando em Meus cadernos…';
-          mostrarImportado(await api().salvarCadernoIA(banco));
-          nomeDireto.value = '';
-          feedbackDireto.textContent = 'Quiz importado.';
-        } catch (error) {
-          feedbackDireto.textContent = error.message === 'EXTENSAO' ? 'A extensão deixou de responder. Recarregue as duas abas e tente novamente.' : Q.mensagemErro(error);
+          const token = await ctx.autorizarDrive();
+          const cliente = M.criarClienteDrive(token);
+          const pastaId = await cliente.garantirPasta();
+          M.definirSessaoDrive(token, pastaId);
+          await s.retomarPdfs();
+          if (typeof ctx.notificar === 'function') ctx.notificar('Google Drive conectado na pasta Gabaritei OS / Materiais.', 'sucesso');
+        } catch (err) {
+          if (typeof ctx.notificar === 'function') ctx.notificar(err.message || 'Não foi possível conectar o Google Drive.', 'erro');
         } finally {
-          s.importandoQuiz = false;
-          nomeDireto.disabled = seletor.disabled = importarDireto.disabled = recarregar.disabled = false;
+          driveBtn.disabled = false;
+          atualizarPillDrive();
         }
       };
-
-      piloto.onclick = () => { dialogo.showModal(); carregarQuizzes(); };
     }
-    const planos=ctx.planos?ctx.planos():[];
-    root.querySelector('#qia-planos').innerHTML=planos.length?planos.map(p=>'<a class="card qia-plano" href="#caderno-'+encodeURIComponent(p.id)+'">'+(p.foto?'<img src="'+esc(p.foto)+'" alt="" width="48" height="48">':'')+'<span><strong>'+esc(p.nome)+'</strong><small>'+esc((p.disciplinas||[]).length)+' disciplinas · abrir assuntos</small></span><span aria-hidden="true">›</span></a>').join(''):'<div class="estudo-vazio"><strong>Comece pelo seu plano</strong><p>Escolha um edital para acessar as disciplinas e os atalhos de questões.</p><a href="#planos" class="botao">Escolher plano</a></div>';
+    atualizarPillDrive();
+
+    const planos = ctx.planos ? ctx.planos() : [];
+    const planoAtivoId = ctx.planoAtivoId ? ctx.planoAtivoId() : (planos[0] && planos[0].id || '');
+    let planoSelecionadoId = planoAtivoId || (planos[0] && planos[0].id || '');
+
+    // Modal + PDF (Enviar novo ou Reaproveitar da biblioteca)
+    const modalPdf = root.querySelector('#qia-modal-pdf');
+    const modalPdfSub = modalPdf.querySelector('[data-mat-modal-sub]');
+    const formNovoPdf = modalPdf.querySelector('[data-mat-form-novo]');
+    const fileHint = modalPdf.querySelector('[data-mat-file-hint]');
+    const formPdfStatus = modalPdf.querySelector('[data-mat-form-status]');
+    const panelReusar = modalPdf.querySelector('[data-mat-panel-reusar]');
+    const reusarBusca = modalPdf.querySelector('[data-mat-reusar-busca]');
+    const reusarLista = modalPdf.querySelector('[data-mat-reusar-lista]');
+    let alvoModalPdf = null;
+    let modalPdfAba = 'novo';
+
+    function atualizarAbasModalPdf(aba) {
+      modalPdfAba = aba;
+      modalPdf.querySelectorAll('[data-mat-modal-tab]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.matModalTab === aba)));
+      formNovoPdf.hidden = aba !== 'novo';
+      panelReusar.hidden = aba !== 'reusar';
+      if (aba === 'reusar') renderListaReusar();
+    }
+    modalPdf.querySelectorAll('[data-mat-modal-tab]').forEach(b => { b.onclick = () => atualizarAbasModalPdf(b.dataset.matModalTab); });
+    modalPdf.querySelector('[data-mat-modal-fechar]').onclick = () => modalPdf.close();
+    modalPdf.querySelector('[data-mat-modal-fechar2]').onclick = () => modalPdf.close();
+
+    function abrirModalPdf(alvo) {
+      alvoModalPdf = alvo;
+      modalPdfSub.textContent = alvo.disciplinaNome + ' · ' + alvo.topicoNome;
+      formNovoPdf.reset();
+      formNovoPdf.elements.nome.disabled = false;
+      fileHint.textContent = M && M.driveConectado()
+        ? 'Salvo localmente e enviado à pasta Gabaritei OS / Materiais no Google Drive.'
+        : 'Salvo no cache local deste aparelho. Conecte o Google Drive para sincronizar na nuvem.';
+      formPdfStatus.textContent = '';
+      reusarBusca.value = '';
+      atualizarAbasModalPdf('novo');
+      modalPdf.showModal();
+    }
+
+    formNovoPdf.elements.arquivo.addEventListener('change', () => {
+      const arquivos = [...formNovoPdf.elements.arquivo.files];
+      formNovoPdf.elements.nome.disabled = arquivos.length > 1;
+      formNovoPdf.elements.nome.value = arquivos.length === 1 ? arquivos[0].name : '';
+      fileHint.textContent = arquivos.length + ' arquivo(s) · ' +
+        (arquivos.reduce((n, f) => n + f.size, 0) / 1048576).toFixed(1) + ' MB';
+    });
+
+    formNovoPdf.onsubmit = async ev => {
+      ev.preventDefault();
+      const arquivos = [...formNovoPdf.elements.arquivo.files];
+      const alvo = alvoModalPdf;
+      const submitBtn = modalPdf.querySelector('[data-mat-submit]');
+      if (!alvo || !M || submitBtn.disabled) return;
+      if (!arquivos.length) { formPdfStatus.textContent = 'Selecione um ou mais PDFs.'; return; }
+      submitBtn.disabled = true;
+      const falhas = [];
+      let repetidos = 0, nuvem = 0, locais = 0;
+      const nome = arquivos.length === 1 ? formNovoPdf.elements.nome.value.trim() : '';
+      try {
+        for (const [i, f] of arquivos.entries()) {
+          formPdfStatus.textContent = 'Processando ' + (i + 1) + '/' + arquivos.length + ' · ' + f.name;
+          try {
+            if (!/\.pdf$/i.test(f.name) || !f.size) throw new Error('Arquivo inválido.');
+            const bytes = new Uint8Array(await f.arrayBuffer());
+            const hash = await M.assinaturaPdf(bytes);
+            if ((ctx.usuario()?.uid || '') !== uid) throw new Error('A conta mudou.');
+            const lista = ctx.materiais();
+            const existente = lista.find(m => !m.excluidoEm && m.hash === hash);
+            if (existente) {
+              if (!await M.lerPdfLocal(existente.id, {base:true}))
+                await M.salvarPdfLocal(existente.id, bytes, {comoBase:true});
+              M.vincularMaterial(existente, alvo);
+              ctx.salvarEstado();
+              repetidos++;
+              continue;
+            }
+            const lib = await pdfLib();
+            const doc = await lib.PDFDocument.load(bytes);
+            const mat = M.criarMaterial({...alvo, nome: nome || f.name, totalPaginas: doc.getPageCount(), tamanhoBytes: bytes.length});
+            mat.hash = hash;
+            await M.salvarPdfLocal(mat.id, bytes, {comoBase:true});
+            if ((ctx.usuario()?.uid || '') !== uid) throw new Error('A conta mudou.');
+            lista.unshift(mat);
+            ctx.salvarEstado();
+            locais++;
+            if (M.driveConectado()) {
+              await M.marcarPendente(mat, 'original');
+              if (navigator.onLine && await M.sincronizarMaterial(mat, () => ctx.salvarEstado())) nuvem++;
+            }
+          } catch (err) { falhas.push(f.name + ' · ' + err.message); }
+        }
+        renderAssuntosPdfs();
+        const resumo = locais + ' novo(s) · ' + repetidos + ' reaproveitados · ' + nuvem + ' enviados ao Drive.';
+        if (falhas.length) formPdfStatus.textContent = resumo + ' Verifique: ' + falhas.join(' | ');
+        else { modalPdf.close(); ctx.notificar?.(resumo, 'sucesso'); }
+      } finally { submitBtn.disabled = false; }
+    };
+
+    function renderListaReusar() {
+      if (!M || !alvoModalPdf) return;
+      const termo = reusarBusca.value.trim().toLocaleLowerCase('pt-BR');
+      const todos = (ctx.materiais ? ctx.materiais() : []).filter(m => m && !m.excluidoEm);
+      const filtrados = todos.filter(m => !termo || String(m.nome || '').toLocaleLowerCase('pt-BR').includes(termo));
+      const notas = new Map(filtrados.map(m => [m.id, M.relevancia(m, alvoModalPdf.topicoNome, planos)]));
+      filtrados.sort((a,b) => notas.get(b.id) - notas.get(a.id));
+      if (!filtrados.length) {
+        reusarLista.innerHTML = '<p class="sub">Nenhum PDF na biblioteca ainda. Envie o primeiro na aba ao lado.</p>';
+        return;
+      }
+      reusarLista.innerHTML = '<label><input type="checkbox" data-usar-progresso checked> Aproveitar o progresso de leitura</label>' + filtrados.map(m => {
+        const prog = M.progressoLeitura(m);
+        const planosN = M.contarPlanosVinculados(m);
+        const jaVinculado = (m.vinculos || []).some(v => v.planoId === alvoModalPdf.planoId && v.topicoId === alvoModalPdf.topicoId);
+        const anots = (m.marcacoes || []).length;
+        return '<div class="mat-reusar-item"><div><strong>' + esc(m.nome) + '</strong><small>' +
+          (notas.get(m.id) >= 0.6 ? 'Assunto semelhante · ' : '') +
+          (prog.totalPaginas ? 'Pág. ' + prog.paginaAtual + '/' + prog.totalPaginas + ' · ' + prog.pct + '%' : 'PDF salvo') +
+          (anots ? ' · ' + anots + (anots === 1 ? ' marcação' : ' marcações') : '') +
+          (planosN > 0 ? ' · Usado em ' + planosN + (planosN === 1 ? ' plano' : ' planos') : '') +
+          '</small></div><button type="button" class="botao-mini ' + (jaVinculado ? 'botao-quieto' : '') + '" data-mat-vincular="' + esc(m.id) + '"' + (jaVinculado ? ' disabled' : '') + '>' + (jaVinculado ? 'Vinculado' : 'Vincular') + '</button></div>';
+      }).join('');
+      reusarLista.querySelectorAll('[data-mat-vincular]').forEach(btn => {
+        btn.onclick = () => {
+          const mat = (ctx.materiais ? ctx.materiais() : []).find(x => x && x.id === btn.dataset.matVincular);
+          if (!mat) return;
+          M.vincularMaterial(mat, alvoModalPdf);
+          const vinculo = mat.vinculos.find(v => v.planoId === alvoModalPdf.planoId && v.topicoId === alvoModalPdf.topicoId);
+          if (vinculo && !reusarLista.querySelector('[data-usar-progresso]').checked)
+            vinculo.leitura = {paginaAtual:1, paginasLidas:[], totalPaginas:mat.totalPaginas};
+          if (typeof ctx.salvarEstado === 'function') ctx.salvarEstado();
+          modalPdf.close();
+          renderAssuntosPdfs();
+          if (typeof ctx.notificar === 'function') ctx.notificar('PDF reutilizado neste assunto sem duplicar arquivo.', 'sucesso');
+        };
+      });
+    }
+    reusarBusca.oninput = renderListaReusar;
+
+    function renderAssuntosPdfs() {
+      const host = root.querySelector('#mat-topicos-raiz');
+      const planosHost = root.querySelector('#qia-planos');
+      if (!host) return;
+      if (!planos.length) {
+        host.innerHTML = '<div class="estudo-vazio"><strong>Comece pelo seu plano</strong><p>Escolha um edital na aba Planos para organizar seus PDFs e praticar questões por assunto.</p></div>';
+        planosHost.innerHTML = '';
+        return;
+      }
+      const planoAtual = planos.find(p => p.id === planoSelecionadoId) || planos[0];
+      planoSelecionadoId = planoAtual.id;
+      const listaMat = ctx.materiais ? ctx.materiais() : [];
+      const coresPadrao = ['#2454D6', '#2E7D68', '#9333EA', '#D97706', '#0891B2', '#DC2626'];
+
+      const seletorPlano = planos.length > 1
+        ? '<div class="mat-plano-bar"><label>Plano em foco<select data-mat-plano-select>' +
+          planos.map(p => '<option value="' + esc(p.id) + '"' + (p.id === planoAtual.id ? ' selected' : '') + '>' + esc(p.nome) + '</option>').join('') +
+          '</select></label><a class="botao-mini botao-secundario" href="#caderno-' + encodeURIComponent(planoAtual.id) + '">Abrir caderno de questões</a></div>'
+        : '<div class="mat-plano-bar"><span class="mat-plano-nome"><strong>' + esc(planoAtual.nome) + '</strong></span><a class="botao-mini botao-secundario" href="#caderno-' + encodeURIComponent(planoAtual.id) + '">Abrir caderno de questões</a></div>';
+
+      const discs = (planoAtual.disciplinas || []).filter(d => d && d.id !== 'ORF');
+      const htmlDiscs = discs.map((disc, idx) => {
+        const cor = disc.cor || coresPadrao[idx % coresPadrao.length];
+        const topicos = (disc.topicos || []).filter(t => t && !t.orfao);
+        const concluidos = topicos.filter(t => t.status === 'teoria_concluida' || t.status === 'dominado').length;
+        let totalPdfsDisc = 0;
+        const rows = topicos.map(top => {
+          const done = top.status === 'teoria_concluida' || top.status === 'dominado';
+          const pdfs = M ? M.materiaisDoTopico(listaMat, planoAtual.id, disc.id, top.id) : [];
+          totalPdfsDisc += pdfs.length;
+          const chips = pdfs.map(mat => {
+            const vinculo = mat.vinculos.find(v => v.planoId === planoAtual.id && v.topicoId === top.id);
+            const prog = M.progressoLeitura(vinculo?.leitura || mat);
+            const nPlanos = M.contarPlanosVinculados(mat);
+            const anots = (mat.marcacoes || []).length;
+            return '<div class="mat-pdf-chip-wrap"><button type="button" class="mat-pdf-chip" data-topico-id="' + esc(top.id) + '" data-plano-id="' + esc(planoAtual.id) + '" data-mat-abrir="' + esc(mat.id) + '" data-mat-sub="' + esc(disc.nome + ' · ' + top.nome) + '">' +
+              '<span class="mat-pdf-badge">PDF</span><span class="mat-pdf-chip-info"><strong>' + esc(mat.nome) + '</strong><small class="mono">' +
+              (prog.totalPaginas ? 'Pág. ' + prog.paginaAtual + '/' + prog.totalPaginas + ' · ' + prog.pct + '%' : 'Abrir no leitor') +
+              (anots ? ' · ' + anots + (anots === 1 ? ' marcação' : ' marcações') : '') +
+              (nPlanos > 1 ? ' · <span class="mat-reuse-badge">Usado em ' + nPlanos + ' planos</span>' : '') +
+              '</small></span></button>' +
+              (/^https:\/\/notebook\.google\.com\/notebook\/[\w-]+$/.test(mat.notebook?.url || '') ?
+                '<a target="_blank" rel="noopener noreferrer" href="' + esc(mat.notebook.url) + '">Enviado · Abrir caderno</a>' : '') +
+              '<button type="button" class="mat-pdf-unlink" data-mat-desvincular="' + esc(mat.id) + '" data-plano-id="' + esc(planoAtual.id) + '" data-disc-id="' + esc(disc.id) + '" data-topico-id="' + esc(top.id) + '" title="Remover vínculo deste assunto" aria-label="Desvincular PDF">×</button></div>';
+          }).join('');
+          const statusTxt = done ? 'Concluído' : (top.status === 'em_curso' ? 'Em estudo' : 'Pendente');
+          return '<div class="mat-topic-row' + (done ? ' is-done' : '') + '">' +
+            '<label class="mat-check-wrap"><input type="checkbox" class="mat-check" data-mat-check data-plano-id="' + esc(planoAtual.id) + '" data-disc-id="' + esc(disc.id) + '" data-topico-id="' + esc(top.id) + '"' + (done ? ' checked' : '') + '></label>' +
+            '<div class="mat-topic-main"><div class="mat-topic-title">' + esc(top.nome) + '</div><div class="mat-topic-sub">' + statusTxt + '</div>' + (chips ? '<div class="mat-pdf-chips">' + chips + '</div>' : '') + '</div>' +
+            '<div class="mat-topic-actions">' +
+              '<button type="button" class="botao-mini botao-secundario" data-mat-add-pdf data-plano-id="' + esc(planoAtual.id) + '" data-disc-id="' + esc(disc.id) + '" data-disc-nome="' + esc(disc.nome) + '" data-topico-id="' + esc(top.id) + '" data-topico-nome="' + esc(top.nome) + '">+ PDF</button>' +
+              '<a class="botao-mini botao-quieto" href="#caderno-' + encodeURIComponent(planoAtual.id) + '">Questões</a>' +
+            '</div></div>';
+        }).join('');
+        return '<details class="card mat-disc-card" open>' +
+          '<summary class="mat-disc-head" style="--disc-cor:' + esc(cor) + '"><span class="mat-disc-bar" aria-hidden="true"></span><div><strong>' + esc(disc.nome) + '</strong><small>' + concluidos + '/' + topicos.length + ' tópicos concluídos · ' + totalPdfsDisc + (totalPdfsDisc === 1 ? ' PDF vinculado' : ' PDFs vinculados') + '</small></div></summary>' +
+          '<div class="mat-disc-body">' + (rows || '<p class="sub">Sem tópicos cadastrados nesta disciplina.</p>') + '</div></details>';
+      }).join('');
+
+      host.innerHTML = seletorPlano + htmlDiscs;
+      planosHost.innerHTML = '';
+
+      const selPlano = host.querySelector('[data-mat-plano-select]');
+      if (selPlano) selPlano.onchange = () => { planoSelecionadoId = selPlano.value; renderAssuntosPdfs(); };
+
+      host.querySelectorAll('[data-mat-check]').forEach(chk => {
+        chk.onchange = () => {
+          if (typeof ctx.alternarTopicoConcluido === 'function') {
+            ctx.alternarTopicoConcluido(chk.dataset.planoId, chk.dataset.discId, chk.dataset.topicoId, chk.checked);
+          }
+          renderAssuntosPdfs();
+        };
+      });
+
+      host.querySelectorAll('[data-mat-add-pdf]').forEach(btn => {
+        btn.onclick = () => abrirModalPdf({
+          planoId: btn.dataset.planoId,
+          disciplinaId: btn.dataset.discId,
+          disciplinaNome: btn.dataset.discNome,
+          topicoId: btn.dataset.topicoId,
+          topicoNome: btn.dataset.topicoNome
+        });
+      });
+
+      host.querySelectorAll('[data-mat-abrir]').forEach(btn => {
+        btn.onclick = () => {
+          const mat = (ctx.materiais ? ctx.materiais() : []).find(x => x && x.id === btn.dataset.matAbrir);
+          if (!mat || !window.GabariteiPdfReader) return;
+          window.GabariteiPdfReader.abrir({
+            material: mat,
+            vinculo: mat.vinculos.find(v => v.planoId === btn.dataset.planoId && v.topicoId === btn.dataset.topicoId),
+            subtitulo: btn.dataset.matSub || '',
+            autorizarDrive: ctx.autorizarDrive,
+            onNotificar: ctx.notificar,
+            onSalvarEstado: () => {
+              if (typeof ctx.salvarEstado === 'function') ctx.salvarEstado();
+              renderAssuntosPdfs();
+              atualizarPillDrive();
+            },
+            onEnviarNotebook: file => { destinoPorArquivo.set(file, mat); abrirNotebookComArquivo(file); }
+          }).catch(err => ctx.notificar?.(err.message || 'Não foi possível abrir o PDF.', 'erro'));
+        };
+      });
+
+      host.querySelectorAll('[data-mat-desvincular]').forEach(btn => {
+        btn.onclick = () => {
+          const mat = (ctx.materiais ? ctx.materiais() : []).find(x => x && x.id === btn.dataset.matDesvincular);
+          if (!mat || !M) return;
+          M.desvincularMaterial(mat, { planoId: btn.dataset.planoId, disciplinaId: btn.dataset.discId, topicoId: btn.dataset.topicoId });
+          if (typeof ctx.salvarEstado === 'function') ctx.salvarEstado();
+          renderAssuntosPdfs();
+          if (typeof ctx.notificar === 'function') ctx.notificar('Vínculo removido deste assunto. O PDF segue disponível na biblioteca.', 'sucesso');
+        };
+      });
+    }
+
+    renderAssuntosPdfs();
     form.elements.planoId.innerHTML='<option value="">Sem vínculo com plano</option>'+planos.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.nome)+'</option>').join('');
     root.querySelector('#qia-disciplinas').innerHTML=[...new Set(planos.flatMap(p=>(p.disciplinas||[]).map(d=>d.nome)))].map(n=>'<option value="'+esc(n)+'"></option>').join('');
     function aviso(text,erro){s.mensagem=text||'';s.erro=!!erro;if(!ativo()){if(s.refresh)s.refresh();return;}status.hidden=!text;status.textContent=text||'';status.dataset.erro=erro?'true':'false';if(erro&&/cota|quota|429|configurad/i.test(text)){const setup=document.createElement('button');setup.type='button';setup.textContent='Configurar minha IA';setup.onclick=()=>root.querySelector('.qia-chave-dialogo').showModal();status.append(' ',setup);}if(erro&&s.bancoSujo){const retry=document.createElement('button');retry.type='button';retry.textContent='Tentar novamente';retry.onclick=()=>salvar();status.append(' ',retry);}if(erro&&s.foco)resolver();}
@@ -344,6 +586,7 @@
       root.classList.toggle('qia-em-treino',!!(s.foco&&b&&!b.excluidoEm));el.hidden=!b||!!b.excluidoEm||s.aba!=='meus'||!s.foco;el.classList.toggle('qia-tela-cheia',!!s.telaCheia);if(!b)return;el.tabIndex=-1;
       const q=b.questoes[s.indice],mostrou=s.cartoes?s.revelados.has(q.id):s.mostradas.has(q.id);
       el.innerHTML=window.PraticarQuestoes.html(b,s.indice,{cartoes:s.cartoes,mostrou,riscadas:s.riscadas.get(q.id),selecionada:s.selecionadas.get(q.id),salvando:s.ocupado&&!s.explicando,explicando:s.explicando,erro:s.erro,mensagem:s.mensagem,naoSalvo:s.bancoSujo,feedback:s.feedbackCartao,telaCheia:s.telaCheia||document.fullscreenElement===el});
+      if(!s.cartoes)window.Biblioteca?.pratica(el,b,q);
       el.querySelector('#qia-voltar').onclick=()=>deixarTreino('meus');el.querySelector('#qia-novas').onclick=()=>deixarTreino('criar');el.querySelector('#qia-excluir').onclick=()=>mutar(s.banco,'excluir');el.querySelector('#qia-tela-cheia').onclick=telaCheia;
       el.querySelectorAll('[data-qia-modo]').forEach(btn=>btn.onclick=()=>{if(s.ocupado||s.feedbackCartao)return;s.cartoes=btn.dataset.qiaModo==='cartoes';s.revelados.delete(q.id);resolver();el.focus({preventScroll:true});});
       el.querySelectorAll('[data-qia-riscar]').forEach(btn=>btn.onclick=()=>{
@@ -352,7 +595,9 @@
         const control=el.querySelector('[data-qia-riscar="'+i+'"]');if(control){control.focus({preventScroll:true});window.PraticarQuestoes.animar(control.closest('.qia-opcao-item').querySelector('.qia-opcao-texto'),'riscar');}
       });
       el.querySelectorAll('input[name="qia-resposta"]').forEach(input=>input.onchange=()=>{if(s.ocupado||mostrou)return;const i=Number(input.value);if(s.riscadas.get(q.id)?.has(i))return;s.selecionadas.set(q.id,i);el.querySelector('#qia-verificar').disabled=false;});
-      const verificar=el.querySelector('#qia-verificar');if(verificar)verificar.onclick=async()=>{const checked=el.querySelector('input[name="qia-resposta"]:checked');if(!checked||s.riscadas.get(q.id)?.has(Number(checked.value))){aviso('Escolha uma alternativa disponível para conferir.',true);return;}b.respostas[q.id]=Number(checked.value);s.riscadas.delete(q.id);s.selecionadas.delete(q.id);s.mostradas.add(q.id);s.sujo=true;s.bancoSujo=true;aviso('');resolver();await salvar();};
+      const verificar=el.querySelector('#qia-verificar');if(verificar)verificar.onclick=async()=>{const checked=el.querySelector('input[name="qia-resposta"]:checked');if(!checked||s.riscadas.get(q.id)?.has(Number(checked.value))){aviso('Escolha uma alternativa disponível para conferir.',true);return;}b.respostas[q.id]=Number(checked.value);
+        window.Biblioteca?.registrarQuestao(b,q,{erro:b.respostas[q.id]!==q.correta});
+        s.riscadas.delete(q.id);s.selecionadas.delete(q.id);s.mostradas.add(q.id);s.sujo=true;s.bancoSujo=true;aviso('');resolver();await salvar();};
       const tentarSalvar=el.querySelector('#qia-tentar-salvar');if(tentarSalvar)tentarSalvar.onclick=()=>salvar();
       const detalhar=el.querySelector('[data-qia-explicar]');if(detalhar)detalhar.onclick=explicar;
       const revelar=el.querySelector('#qia-revelar');if(revelar)revelar.onclick=virar;
@@ -408,6 +653,6 @@
     if(!uid){aviso('Os links por edital estão disponíveis. Entre com Google para acessar seus cadernos pessoais.');root.querySelector('#qia-lista').textContent='Entre na sua conta para abrir seus cadernos.';return;}
     if(!s.listaCarregada){s.listaCarregada=true;try{api().listarCadernosIA().then(items=>{if(atual===s){s.lista=items;lista();}}).catch(e=>{s.listaCarregada=false;aviso(Q.mensagemErro(e),true);lista();});}catch(e){s.listaCarregada=false;aviso(e.message,true);lista();}}
   }
-  window.QuestoesIAUI={render,mount,setUsuario:uid=>{if(atual&&atual.uid!==uid){if(atual.fullscreenListener)document.removeEventListener('fullscreenchange',atual.fullscreenListener);if(atual.retryOnline)window.removeEventListener('online',atual.retryOnline);atual=null;}},ocupado:()=>!!(atual&&(atual.ocupado||atual.sujo))};
+  window.QuestoesIAUI={render,mount,setUsuario:uid=>{if(atual&&atual.uid!==uid){if(atual.retomarPdfs)window.removeEventListener("online",atual.retomarPdfs);if(atual.fullscreenListener)document.removeEventListener('fullscreenchange',atual.fullscreenListener);if(atual.retryOnline)window.removeEventListener('online',atual.retryOnline);atual=null;}},ocupado:()=>!!(atual&&(atual.ocupado||atual.sujo))};
   window.addEventListener('beforeunload',e=>{if(atual&&(atual.ocupado||atual.sujo)){e.preventDefault();e.returnValue='';}});
 })();

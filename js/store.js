@@ -266,6 +266,7 @@
       agenda: [],    // {id, planoId, data, disciplinaId, topicoId|null, duracaoMin, obs, feito, gerado}
       editais: [],   // editais esquematizados {id, titulo, banca, notaCorte, criadoEm, disciplinas}
       flashcards: [], // {id, planoId, disciplinaId, nome, criadoEm, cards:[{id, frente, verso, criadoEm, sr}]}
+      materiais: [], // {id, nome, totalPaginas, paginaAtual, paginasLidas, tamanhoBytes, driveFileId, driveModifiedTime, vinculos, marcacoes, criadoEm, atualizadoEm}
       config: {
         ultimoBackup: null,
         metaQuestoesSemana: 100,
@@ -430,6 +431,7 @@
     });
     if (!Array.isArray(state.editais)) state.editais = [];
     if (!Array.isArray(state.flashcards)) state.flashcards = [];
+    if (!Array.isArray(state.materiais)) state.materiais = [];
 
     // v1 → v2: embrulha o plano único em planos[] e carimba o histórico
     if (!state.planos) {
@@ -559,7 +561,7 @@
         carimbarCampos(b, blocosAntigos[b.id], agora);
       });
     });
-    ['sessoes', 'revisoes', 'simulados', 'flashcards'].forEach(function (nome) {
+    ['sessoes', 'revisoes', 'simulados', 'flashcards', 'materiais'].forEach(function (nome) {
       const antigos = mapaPorId(anterior && anterior[nome]);
       (state[nome] || []).forEach(function (item) {
         if (!item || !item.id) return;
@@ -991,7 +993,7 @@
   }
 
   function temDados(state) {
-    return ['planos', 'sessoes', 'simulados', 'revisoes', 'flashcards', 'agenda', 'editais'].some(function (nome) {
+    return ['planos', 'sessoes', 'simulados', 'revisoes', 'flashcards', 'agenda', 'editais', 'materiais'].some(function (nome) {
       return Array.isArray(state && state[nome]) && state[nome].length > 0;
     });
   }
@@ -1002,7 +1004,7 @@
   // para registros; config.planosExcluidos para planos). A `agenda` fica de fora
   // de propósito: é regenerável (ganha ids novos a cada recálculo) e uni-la
   // duplicaria blocos no calendário — as horas vivem nas `sessoes`, não nos blocos.
-  const LISTAS_ESTUDO = ['sessoes', 'revisoes', 'simulados', 'flashcards'];
+  const LISTAS_ESTUDO = ['sessoes', 'revisoes', 'simulados', 'flashcards', 'materiais'];
 
   function geracaoSync(state) {
     return state && state.config && typeof state.config.syncGeneration === 'string'
@@ -1064,6 +1066,28 @@
     if (!complementar) return preferido;
     const dataP = preferido.atualizadoEm || '';
     const dataC = complementar.atualizadoEm || '';
+    if (tipo === 'materiais') {
+      const vencedor = dataC > dataP ? complementar : preferido;
+      const outro = vencedor === preferido ? complementar : preferido;
+      const m = clonarJson(vencedor);
+      if (m.hash && outro.hash && m.hash !== outro.hash) return m;
+      function unirPaginas(a, b) {
+        a.paginasLidas = [...new Set([...(a.paginasLidas || []), ...(b.paginasLidas || [])])]
+          .filter(n => Number.isInteger(n) && n > 0 && n <= a.totalPaginas).sort((x,y) => x-y);
+      }
+      unirPaginas(m, outro);
+      for (const v of m.vinculos || []) {
+        const anterior = (outro.vinculos || []).find(x => x.planoId === v.planoId && x.topicoId === v.topicoId);
+        if (v.leitura && anterior?.leitura) unirPaginas(v.leitura, anterior.leitura);
+      }
+      m.marcacoesRemovidas = [...new Set([...(m.marcacoesRemovidas || []), ...(outro.marcacoesRemovidas || [])])];
+      if ((m.restauradoEm || '') === (outro.restauradoEm || '')) {
+        const notas = new Map([...(outro.marcacoes || []), ...(m.marcacoes || [])].map(n => [n.id,n]));
+        for (const id of m.marcacoesRemovidas) notas.delete(id);
+        m.marcacoes = clonarJson([...notas.values()]);
+      }
+      return m;
+    }
     if (dataC > dataP) return clonarJson(complementar);
     if (dataP > dataC) return preferido;
     // Backups antigos não tinham carimbo por registro. Neles, uma conclusão não

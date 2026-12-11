@@ -18,8 +18,9 @@
       '<label for="notebook-pdf-caderno">Caderno de destino</label><select id="notebook-pdf-caderno"></select>' +
       '<div data-notebook-novo hidden><label for="notebook-pdf-nome">Nome do novo caderno</label>' +
       '<input id="notebook-pdf-nome" maxlength="120" placeholder="Ex.: Colégio Pedro II"></div>' +
-      '<label for="notebook-pdf-arquivo">Arquivo PDF (até 200 MiB)</label>' +
-      '<input id="notebook-pdf-arquivo" type="file" accept="application/pdf,.pdf" required>' +
+      '<div data-notebook-preselecionado class="notebook-preselecionado" hidden></div>' +
+      '<label for="notebook-pdf-arquivo">Arquivos PDF (até 200 MiB cada)</label>' +
+      '<input id="notebook-pdf-arquivo" type="file" multiple accept="application/pdf,.pdf">' +
       '<button type="submit" class="botao">Enviar PDF</button></form>' +
       '<p role="status" aria-live="polite" data-notebook-status></p>' +
       '<a hidden target="_blank" rel="noopener noreferrer" data-notebook-abrir>Abrir caderno</a></section>';
@@ -71,18 +72,48 @@
     };
   }
 
-  function ligar(raiz, autorizar) {
+  function ligar(raiz, autorizar, opcoes) {
     const painel = raiz.querySelector('.notebook-pdf');
-    if (!painel) return;
+    if (!painel) return null;
+    const cfg = opcoes || {};
     const conectar = painel.querySelector('[data-notebook-conectar]');
     const form = painel.querySelector('[data-notebook-form]');
     const novo = painel.querySelector('[data-notebook-novo]');
     const status = painel.querySelector('[data-notebook-status]');
     const abrir = painel.querySelector('[data-notebook-abrir]');
+    const preEl = painel.querySelector('[data-notebook-preselecionado]');
     const caderno = form.querySelector('select');
     const nome = novo.querySelector('input');
     const arquivo = form.querySelector('input[type=file]');
     let cliente;
+    let arquivoPreSelecionado = null, lote = [], preferido = '';
+    function definirLote(arquivos, destino) {
+      lote = arquivos;
+      preferido = destino || '';
+      if (preEl) preEl.textContent = arquivos.map(a => a.name).join(' · ');
+      if (preferido && [...caderno.options].some(o=>o.value === preferido)) {
+        caderno.value = preferido;
+        atualizarDestino();
+      }
+    }
+    function avisar(msg, erro) {
+      status.textContent = msg;
+      if (typeof cfg.onStatus === 'function' && msg) cfg.onStatus(msg, !!erro);
+    }
+    function definirArquivo(file) {
+      lote = []; preferido = '';
+      arquivo.value = '';
+      arquivoPreSelecionado = file || null;
+      if (preEl) {
+        if (arquivoPreSelecionado) {
+          preEl.hidden = false;
+          preEl.textContent = 'PDF pronto para envio: ' + arquivoPreSelecionado.name;
+        } else {
+          preEl.hidden = true;
+          preEl.textContent = '';
+        }
+      }
+    }
     function atualizarDestino() {
       novo.hidden = !!caderno.value;
       nome.required = !caderno.value;
@@ -104,6 +135,7 @@
         cliente = criarCliente(await autorizar());
         const cadernos = await cliente.listar();
         caderno.replaceChildren(...cadernos.map(item => opcao(item.name, item.displayName || 'Caderno sem título')), opcao('', 'Criar novo caderno'));
+        if(preferido && [...caderno.options].some(o=>o.value===preferido))caderno.value=preferido;
         atualizarDestino();
         form.hidden = false;
         status.textContent = '';
@@ -118,16 +150,16 @@
     form.addEventListener('submit', async evento => {
       evento.preventDefault();
       abrir.hidden = true;
-      const pdf = arquivo.files[0];
-      if (!pdf || !/\.pdf$/i.test(pdf.name) || !pdf.size || pdf.size > LIMITE_PDF) {
-        status.textContent = 'Selecione um PDF válido de até 200 MiB.';
+      const pdfs = arquivo.files.length ? Array.from(arquivo.files) : lote.length ? lote : [arquivoPreSelecionado];
+      if (pdfs.some(pdf => !pdf || !/\.pdf$/i.test(pdf.name) || !pdf.size || pdf.size > LIMITE_PDF)) {
+        avisar('Selecione um PDF válido de até 200 MiB.', true);
         return;
       }
       const titulo = nome.value.trim();
       if (!caderno.value && !titulo) { nome.focus(); return; }
       const campos = [...form.elements, conectar];
       campos.forEach(campo => { campo.disabled = true; });
-      let enviado = false;
+      let recebidos = 0, prontos = 0, falhas = 0;
       try {
         let destino = caderno.value;
         if (!destino) {
@@ -141,26 +173,34 @@
         }
         abrir.href = SITE + '/notebook/' + notebookId.exec(destino)[1];
         abrir.hidden = false;
-        status.textContent = 'Enviando PDF…';
-        const resposta = await cliente.enviar(destino, pdf);
-        enviado = true;
-        arquivo.value = '';
-        status.textContent = 'PDF recebido pelo Google. Processando…';
-        let fonte = resposta.source;
-        for (let tentativa = 0; painel.isConnected && fonte?.state === 'PROCESSING' && tentativa < 5; tentativa++) {
-          await new Promise(resolve => global.setTimeout(resolve, 1500));
-          if (!painel.isConnected) return;
-          fonte = await cliente.fonte(fonte.name);
+        for (const pdf of pdfs) {
+          if (!painel.isConnected) break;
+          status.textContent = 'Enviando ' + (recebidos + 1) + '/' + pdfs.length + ' · ' + pdf.name;
+          const resposta = await cliente.enviar(destino, pdf);
+          recebidos++;
+          let fonte = resposta.source;
+          for (let tentativa = 0; painel.isConnected && fonte?.state === 'PROCESSING' && tentativa < 5; tentativa++) {
+            await new Promise(resolve => global.setTimeout(resolve, 1500));
+            if (!painel.isConnected) return;
+            fonte = await cliente.fonte(fonte.name);
+          }
+          if (fonte?.state === 'FAILED') falhas++;
+          else {
+            if (fonte?.state === 'ACTIVE') prontos++;
+            cfg.onRecebido?.(pdf, abrir.href, fonte?.state || 'PROCESSING');
+          }
         }
-        if (fonte?.state === 'FAILED') status.textContent = 'O Google recebeu o PDF, mas não conseguiu processá-lo.';
-        else if (fonte?.state === 'ACTIVE') status.textContent = 'PDF pronto no caderno.';
-        else status.textContent = 'PDF enviado. Confira o processamento no caderno.';
+        definirArquivo(null);
+        avisar(recebidos + ' enviado(s) · ' + prontos + ' pronto(s) · ' + falhas + ' falha(s) · ' +
+          (recebidos - prontos - falhas) + ' a conferir no caderno.', falhas > 0);
       } catch (erro) {
-        status.textContent = enviado ? 'PDF enviado. Confira o processamento no caderno.' : erro.message || 'O envio falhou.';
+        if (recebidos) definirArquivo(null);
+        avisar(recebidos + '/' + pdfs.length + ' recebido(s). Confira o caderno antes de reenviar. ' + erro.message, true);
       } finally {
         campos.forEach(campo => { campo.disabled = false; });
       }
     });
+    return { definirArquivo, definirLote };
   }
 
   global.GabariteiNotebook = { render, ligar, criarCliente };

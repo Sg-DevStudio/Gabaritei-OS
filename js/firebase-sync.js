@@ -577,6 +577,7 @@ function iniciar(novasOpcoes) {
     if (envioPendente) { clearTimeout(envioPendente); envioPendente = null; }
     estadoPendenteGravacao = null;
     snapshotPendenteDuranteEnvio = false;
+    if (usuario?.uid !== user?.uid) window.GabariteiMateriais?.definirSessaoDrive('', '');
     usuario = user;
     configuracaoIAPessoal = null;
     reconciliadoOk = false; // nova sessão/usuário: exige nova leitura da nuvem
@@ -1012,6 +1013,25 @@ async function autorizarNotebookGoogle() {
   }
 }
 
+async function autorizarDriveGoogle() {
+  const conta = auth.currentUser;
+  if (!conta) throw new Error('Entre no Gabaritei com sua conta Google pessoal primeiro.');
+  const permissao = new GoogleAuthProvider();
+  permissao.addScope('https://www.googleapis.com/auth/drive.file');
+  permissao.setCustomParameters({ login_hint: conta.email || '' });
+  try {
+    const resultado = await reauthenticateWithPopup(conta, permissao);
+    const token = GoogleAuthProvider.credentialFromResult(resultado)?.accessToken;
+    if (!token || auth.currentUser?.uid !== conta.uid) throw new Error();
+    return token;
+  } catch (erro) {
+    if (erro.code === 'auth/popup-closed-by-user') throw new Error('A conexão com o Google Drive foi cancelada.');
+    if (erro.code === 'auth/popup-blocked') throw new Error('Autorize a janela de login do Google no navegador e tente novamente.');
+    if (erro.code === 'auth/user-mismatch') throw new Error('Selecione a mesma conta Google que está no Gabaritei.');
+    throw new Error('O Google não autorizou o acesso ao Google Drive. Tente novamente.');
+  }
+}
+
 const PERFIS_NOTEBOOKLM = new Set([
   'RAsqVsn3LKfinbm2OJzJzYdvny23',
   '8xdrkUV7W8WOy3NeRXM79mjnBnZ2'
@@ -1273,6 +1293,7 @@ async function salvarRedacao(input){
 window.FirebaseSync = {
   iniciar, agendarEnvio, sincronizarAgora, login, logout, status, ativo, temEnvioPendente,
   autorizarNotebookGoogle,
+  autorizarDriveGoogle,
   notebookLMPiloto: () => podeTestarNotebookLM(auth.currentUser),
   carregarCatalogoGlobal, observarCatalogoGlobal, publicarCatalogoGlobal, enviarPedidoEdital,
   carregarPedidosEdital, marcarPedidoAtendido, gerarFlashcardsIA, gerarQuestoesIA, explicarAlternativas, listarCadernosIA, salvarCadernoIA, excluirCadernoIA, statusIAPessoal, configurarIAPessoal, configurarGroq, desativarGroq, corrigirRedacao, transcreverRedacao, listarRedacoes, salvarRedacao, registrarPush,
