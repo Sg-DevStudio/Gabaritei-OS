@@ -21,7 +21,7 @@ object GranLinks {
     fun internalStudyUrl(value:String):Boolean {
         if(!StudyRules.safeLink(value))return false
         val own=URI(value)
-        return own.host.equals("sg-devstudio.github.io",true)&&own.port in listOf(-1,443)&&own.path=="/Gabaritei-OS/"&&own.fragment in setOf("questoes-ia","cadernos","redacoes")
+        return own.host.equals("sg-devstudio.github.io",true)&&own.port in listOf(-1,443)&&own.path=="/Gabaritei-OS/"&&(own.fragment in setOf("questoes-ia","cadernos","redacoes") || own.rawFragment?.startsWith("cadernos?pdf=")==true)
     }
     fun open(context:Context,url:String,preferApp:Boolean){
         require(StudyRules.safeLink(url))

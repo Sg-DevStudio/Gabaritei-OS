@@ -77,7 +77,7 @@ object StateCompat {
                             if(p.optBoolean("completed")&&topic.optString("status")!="dominado"){
                                 field(topic,"status","teoria_concluida",now)
                                 val revisions=s.array("revisoes")
-                                if(plan.obj("plano").optBoolean("sugestoesRevisao",true)&&revisions.objects().none{it.optString("planoId")==planId&&it.optString("topicoId")==topicId}){
+                                if(revisionEnabled(s,plan.obj("plano"))&&revisions.objects().none{it.optString("planoId")==planId&&it.optString("topicoId")==topicId}){
                                     val base=LocalDate.parse(session.getString("data"))
                                     val scheme=s.obj("config").optJSONObject("revisaoEsquema");val custom=scheme?.optString("modo")=="custom"
                                     val days=if(custom)scheme?.optJSONArray("dias")?.let{a->(0 until a.length()).map{a.optInt(it)}.filter{it in 1..1095}.sorted()}.orEmpty().ifEmpty{listOf(1,3,7,14,30)} else listOf(1,3,7,14,30)

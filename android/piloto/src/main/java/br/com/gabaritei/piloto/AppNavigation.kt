@@ -34,7 +34,7 @@ internal fun PrimaryNavigation(
             containerColor = MaterialTheme.colorScheme.surface,
             tonalElevation = 0.dp
         ) {
-            listOf(0 to "Hoje", 8 to "Edital", -1 to "Estudar", 2 to "Cadernos", -2 to "Mais").forEach { (id, label) ->
+            listOf(0 to "Hoje", 8 to "Edital", -1 to "Estudar", 2 to "Materiais", -2 to "Mais").forEach { (id, label) ->
                 val isSelected = if (id == -2) more || tab !in listOf(0, 2, 8) else id == tab
                 NavigationBarItem(
                     selected = isSelected && id != -1,

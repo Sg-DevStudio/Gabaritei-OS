@@ -166,7 +166,7 @@ class AccountSync(private val context:Context, firebaseApp:FirebaseApp?=null) {
         val uid=auth.currentUser?.uid?:error("Entre com Google para usar a IA.")
         if(!files){val groq=cloud.document("users/$uid/privateSettings/groq").get(Source.SERVER).await();check(auth.currentUser?.uid==uid){"A conta mudou."};if(groq.exists())return JSONObject(groq.data!!).put("provider","groq")}
         val personal=cloud.document("users/$uid/privateSettings/aiPersonal").get(Source.SERVER).await()
-        val data=(if(personal.exists())personal else cloud.document("users/$uid/privateSettings/ai").get(Source.SERVER).await()).data?:error("Conecte sua chave em Cadernos → Ajustar minha IA. Para PDF e foto, conecte Gemini.")
+        val data=(if(personal.exists())personal else cloud.document("users/$uid/privateSettings/ai").get(Source.SERVER).await()).data?:error("Conecte sua chave em Materiais → Ajustar minha IA. Para PDF e foto, conecte Gemini.")
         check(auth.currentUser?.uid==uid){"A conta mudou."};require(data["freeOnly"]==true){"Este perfil não está configurado para a cota gratuita."}
         return JSONObject(data)
     }

@@ -207,6 +207,12 @@ private fun duration(seconds:Long):String = "%02d:%02d:%02d".format(seconds/3600
     var historyFree by rememberSaveable{mutableStateOf(false)}
     var howTo by remember{mutableStateOf(false)}
     val scheduled=remember(raw,plan,today){plan?.let{DailyStudyPlan.pending(raw,it,today)}.orEmpty()}
+    val pdfs=remember(raw,plan?.id){plan?.let{libraryPdfs(raw,it.id)}.orEmpty()}
+    val allowReviews=remember(raw,plan?.id){runCatching{
+        val state=JSONObject(raw)
+        val entry=state.array("planos").objects().firstOrNull{it.optString("id")==plan?.id}
+        revisionEnabled(state,entry?.optJSONObject("plano") ?: JSONObject())
+    }.getOrDefault(true)}
     val nextStudy=scheduled.firstOrNull()
     val activeTopics=plan?.disciplines?.filter{!it.paused&&!it.archived}?.flatMap{it.topics}.orEmpty()
     val selected=nextStudy?.topic ?: activeTopics.find { it.id==settings?.topicId } ?: activeTopics.firstOrNull { t -> progress.none { it.planId==plan?.id && it.topicId==t.id && it.completed } } ?: plan?.topics?.firstOrNull() ?: plan?.let{Topic("","Nenhum tópico ativo",null,"")}
@@ -223,7 +229,7 @@ private fun duration(seconds:Long):String = "%02d:%02d:%02d".format(seconds/3600
     val completed=remember(outline,progress){outline?.let{EditalOutline.completed(it,progress)}.orEmpty()}
     val snackbar=remember { SnackbarHostState() }
     LaunchedEffect(error){error?.let { snackbar.showSnackbar(it);vm.error.value=null }}
-    val destinations=listOf("Hoje","Planos","Caderno de questões","Estatísticas","Histórico","Planejamento","Disciplinas","Revisões","Edital e provas","Redações")
+    val destinations=listOf("Hoje","Planos","Materiais e questões","Estatísticas","Histórico","Planejamento","Disciplinas","Revisões","Edital e provas","Redações")
     BackHandler(moreMenu||studyActions||tab!=0){when{moreMenu->moreMenu=false;studyActions->studyActions=false;tab==5&&organizeDisciplines->organizeDisciplines=false;else->tab=0}}
     fun finishTimer(t:Timer){
         val p=plans.firstOrNull{it.id==t.planId};val topic=p?.topics?.firstOrNull{it.id==t.topicId}
@@ -426,11 +432,14 @@ private fun duration(seconds:Long):String = "%02d:%02d:%02d".format(seconds/3600
                                     }
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                         TextButton(onClick = { tab = 2 }, contentPadding = PaddingValues(horizontal = 4.dp)) {
-                                            Text("Abrir caderno de questões →", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                            Text("Materiais e questões →", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                         }
                                         TextButton(onClick = { tab = 5 }, contentPadding = PaddingValues(horizontal = 4.dp)) {
                                             Text("Ver ciclo", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                         }
+                                    }
+                                    pdfs.firstOrNull{it.cloud&&it.last.isNotBlank()}?.let{pdf->
+                                        TextButton(onClick={onOpen(pdf.url)}){Text("Retomar "+pdf.name+" · pág. "+pdf.page,maxLines=2)}
                                     }
                                     if (nextSuggested != null) {
                                         val nextAccent = GabariteiTokens.disciplineAccent(nextSuggested.discipline.id.ifBlank { nextSuggested.discipline.name })
@@ -481,7 +490,7 @@ private fun duration(seconds:Long):String = "%02d:%02d:%02d".format(seconds/3600
                         item(key="home-goals") { WeeklyGoals(activities) }
                             }
                             "reviews" -> {
-                        val due=runCatching{JSONObject(raw).array("revisoes").objects().count{it.optString("planoId")==plan.id&&it.isNull("dataConcluida")&&it.optString("dataAgendada")<=LocalDate.now().toString()}}.getOrDefault(0)
+                        val due=runCatching{JSONObject(raw).array("revisoes").objects().count{it.optString("planoId")==plan.id&&(allowReviews||it.optString("origem")=="manual")&&it.isNull("dataConcluida")&&it.optString("dataAgendada")<=LocalDate.now().toString()}}.getOrDefault(0)
                         if (due > 0) item {
                             GabariteiCard(
                                 containerColor = GabariteiTokens.warningBg(),
@@ -505,7 +514,8 @@ private fun duration(seconds:Long):String = "%02d:%02d:%02d".format(seconds/3600
                     1 -> item{PlanCatalogCards(plans,plan.id,catalogStatus,catalogBusy,onRefresh={vm.refreshCatalog()},onChoose={p->if(!p.enrolled)creatingPlan=p else {vm.select(p);tab=0}},onNotebook={p->personalNotebook=false;vm.preview(p);tab=2},onManage={p->vm.preview(p);organizeDisciplines=true;tab=5},onOpen=onOpen)}
                     2 -> {
                         item{NotebookSections(0){notebookSection=it}}
-                        item{Row(verticalAlignment=Alignment.CenterVertically){Text("Caderno de questões",Modifier.weight(1f),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold);TextButton(onClick={howTo=true}){Text("Como usar?")}}}
+                        item{LibraryCard(plan,pdfs,onOpen)}
+                        item{Row(verticalAlignment=Alignment.CenterVertically){Text("Materiais e questões",Modifier.weight(1f),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold);TextButton(onClick={howTo=true}){Text("Como usar?")}}}
                         val hasLinks=notebookLinks.values.any{it.isNotEmpty()}
                         if(!hasLinks&&!personalNotebook)item{Block{
                             Text("Caderno ainda não disponível",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)
@@ -552,7 +562,7 @@ private fun duration(seconds:Long):String = "%02d:%02d:%02d".format(seconds/3600
                     6 -> {item{DisciplineManager(plan,raw,vm)}}
                     7 -> {
                         val removed=runCatching{JSONObject(raw).obj("config").array("removidos").let{a->(0 until a.length()).map{a.optString(it)}}}.getOrDefault(emptyList())
-                        val due=runCatching{JSONObject(raw).array("revisoes").objects().filter{it.optString("planoId")==plan.id&&it.isNull("dataConcluida")&&it.optString("id") !in removed}.sortedBy{it.optString("dataAgendada")}}.getOrDefault(emptyList())
+                        val due=runCatching{JSONObject(raw).array("revisoes").objects().filter{it.optString("planoId")==plan.id&&(allowReviews||it.optString("origem")=="manual")&&it.isNull("dataConcluida")&&it.optString("id") !in removed}.sortedBy{it.optString("dataAgendada")}}.getOrDefault(emptyList())
                         val todayIso = LocalDate.now().toString()
                         item {
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
