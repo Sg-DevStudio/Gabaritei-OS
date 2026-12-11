@@ -1,10 +1,10 @@
 {
-  "versionCode": 33,
-  "versionName": "0.23.0",
+  "versionCode": 34,
+  "versionName": "0.24.0",
   "packageName": "br.com.gabaritei.os.piloto",
   "minSdk": 26,
-  "sizeBytes": 13329825,
-  "sha256": "8c9c433e7f48f867acb4d1362f7ee19715c45435fadb6d918ec084a76437e590",
+  "sizeBytes": 13330053,
+  "sha256": "0db479298d5af88f22650ba887c21ee8fc825288529a6f4ecaaeef520500cffb",
   "certificateSha256": "02b7a6d78db229e9106d5e4618f2a9bff088619ce4d92203ab2f67df49ce855c",
-  "apkUrl": "https://github.com/Sg-DevStudio/Gabaritei-OS/releases/download/android-native-v0.23.0/Gabaritei.apk"
+  "apkUrl": "https://github.com/Sg-DevStudio/Gabaritei-OS/releases/download/android-native-v0.24.0/Gabaritei.apk"
 }
