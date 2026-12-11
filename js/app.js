@@ -13758,7 +13758,7 @@
   }
   function rotaAtual() {
     const r = location.hash.replace('#', '') || 'hoje';
-    if(r==='questoes-ia')return 'cadernos';
+    if(r==='questoes-ia'||r.startsWith('cadernos?'))return 'cadernos';
     if(r==='revisoes')return 'planejamento';
     if (r.indexOf('caderno-') === 0) {
       cadernoPlanoId = decodeURIComponent(r.slice('caderno-'.length));

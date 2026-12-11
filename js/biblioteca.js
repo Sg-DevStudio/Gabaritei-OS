@@ -58,7 +58,7 @@
   function vinculo(m) {
     return m.vinculos?.find((v) => v.planoId === ctx.state.planoAtivoId);
   }
-  function abrir(m, pagina) {
+  function abrir(m, pagina, vinculoExato) {
     if (!m) throw Error('Material indisponível. Confira a lixeira.');
     if (m.url) {
       if (/^https:\/\//i.test(m.url)) g.open(m.url, '_blank', 'noopener,noreferrer');
@@ -66,7 +66,7 @@
     }
     return g.GabariteiPdfReader.abrir({
       material: m,
-      vinculo: vinculo(m),
+      vinculo: vinculoExato || vinculo(m),
       pagina,
       autorizarDrive: ctx.autorizarDrive,
       onSalvarEstado: persistir,
@@ -1139,6 +1139,21 @@
     ctx = c;
     const { conteudo, rota, state } = c;
     if (rota === 'cadernos') {
+      if (location.hash.startsWith('#cadernos?')) {
+        const params = new URLSearchParams(location.hash.slice(location.hash.indexOf('?') + 1));
+        const material = ativos().find(m => !m.url && m.id === params.get('pdf'));
+        const link = material?.vinculos?.find(v => v.topicoId === params.get('topico'));
+        history.replaceState(history.state, '', '#cadernos');
+        if (material && link) {
+          const botao = document.createElement('button');
+          botao.className = 'botao';
+          botao.type = 'button';
+          botao.textContent = 'Retomar ' + material.nome + ' · pág. ' + (link.leitura || material).paginaAtual;
+          botao.onclick = () => abrir(material, undefined, link).catch(e => c.toast(e.message,'erro'));
+          conteudo.querySelector('.qia-cabecalho')?.after(botao);
+          if (M.driveConectado() || !material.driveFileId) botao.click();
+        } else c.toast('PDF não encontrado. Confira se entrou com a mesma conta e sincronizou o plano.', 'erro');
+      }
       const barra = document.createElement('div');
       barra.className = 'bib-bar bib-painel';
       barra.innerHTML =
