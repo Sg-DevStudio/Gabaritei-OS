@@ -11871,20 +11871,25 @@
       const ehAtual = atual && atual.id === b.id;
       const pct = meta > 0 ? Math.round((feito / meta) * 100) : 0;
       const cor = d ? d.cor : '#9A9DA3';
+      const nomeDisc = d ? d.nome : b.disciplinaId;
       return '<div class="ciclo-seq-item' + (completo ? ' completo' : '') + (ehAtual ? ' atual' : '') + '"' +
         ' draggable="true" data-ciclo-bloco="' + esc(b.id) + '" style="--disc-cor:' + esc(cor) + '">' +
         '<span class="ciclo-bloco-arrasto" aria-hidden="true">⠿</span>' +
         '<div class="ciclo-seq-corpo">' +
         '<div class="ciclo-seq-topo">' +
-        '<span class="ciclo-seq-nome">' + esc(d ? d.nome : b.disciplinaId) +
-        (ehAtual ? ' <span class="ciclo-badge-agora">agora</span>' : '') +
-        (completo ? ' <span class="ciclo-badge-ok">✓</span>' : '') + '</span>' +
-        '<span class="ciclo-seq-tempo">🕒 ' + D.formatarMin(feito) + ' / ' + D.formatarMin(meta) + '</span>' +
+        '<div class="ciclo-seq-nome-wrap">' +
+        '<span class="ciclo-seq-nome" title="' + esc(nomeDisc) + '">' + esc(nomeDisc) + '</span>' +
+        (ehAtual ? '<span class="ciclo-badge-agora">agora</span>' : '') +
+        (completo ? '<span class="ciclo-badge-ok">✓</span>' : '') + '</div>' +
         '</div>' +
-        (t ? '<span class="ciclo-bloco-topico">🎯 ' + esc(t.nome) + '</span>' : '') +
+        '<div class="ciclo-seq-sub">' +
+        '<span class="ciclo-seq-tempo">🕒 ' + D.formatarMin(feito) + ' / ' + D.formatarMin(meta) + '</span>' +
+        (t ? '<span class="ciclo-seq-sep" aria-hidden="true">·</span><span class="ciclo-bloco-topico" title="' + esc(t.nome) + '">🎯 ' + esc(t.nome) + '</span>' : '') +
+        '</div>' +
         '<div class="ciclo-barra"><span style="width:' + pct + '%;background:' + esc(cor) + '"></span></div>' +
         '</div>' +
         '<div class="ciclo-bloco-acoes">' +
+        '<button type="button" class="ciclo-btn-timer' + (ehAtual ? ' destaque' : '') + '" data-ciclo-timer="' + esc(b.id) + '" aria-label="Iniciar cronômetro de ' + esc(nomeDisc) + '" title="Iniciar cronômetro nesta disciplina"><svg class="ciclo-timer-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 2h6M12 14l3-3M12 6a8 8 0 1 0 8 8 8 8 0 0 0-8-8Zm6.5-1.5 1.5 1.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="ciclo-btn-timer-txt">Estudar</span></button>' +
         '<button class="ciclo-seta botao-mini botao-quieto" data-ciclo-mover="cima" data-id="' + esc(b.id) + '"' + (idxGlobal === 0 ? ' disabled' : '') + ' aria-label="Subir">▲</button>' +
         '<button class="ciclo-seta botao-mini botao-quieto" data-ciclo-mover="baixo" data-id="' + esc(b.id) + '"' + (idxGlobal === blocos.length - 1 ? ' disabled' : '') + ' aria-label="Descer">▼</button>' +
         '<button class="botao-mini botao-quieto" data-ciclo-editar="' + esc(b.id) + '" aria-label="Editar">✏️</button>' +
@@ -12434,6 +12439,9 @@
     raiz.querySelectorAll('[data-ciclo-editar]').forEach(function (b) {
       b.addEventListener('click', function () { abrirEditarCiclo(b.getAttribute('data-ciclo-editar')); });
     });
+    raiz.querySelectorAll('[data-ciclo-timer]').forEach(function (b) {
+      b.addEventListener('click', function () { iniciarTimerDoCiclo(b.getAttribute('data-ciclo-timer')); });
+    });
     raiz.querySelectorAll('[data-ciclo-remover]').forEach(function (b) {
       b.addEventListener('click', function () { removerBlocoCiclo(b.getAttribute('data-ciclo-remover')); });
     });
@@ -12670,6 +12678,31 @@
     const alvo = blocos.findIndex(function (b) { return b.id === idAlvo; });
     blocos.splice(alvo < 0 ? blocos.length : alvo, 0, item);
     salvar(); render();
+  }
+
+  function iniciarTimerDoCiclo(blocoId) {
+    const ciclo = state.plano && state.plano.ciclo;
+    if (!ciclo || !Array.isArray(ciclo.blocos)) return;
+    const b = ciclo.blocos.find(function (x) { return x.id === blocoId; });
+    if (!b) return;
+    const disc = D.disciplinaPorId(state, b.disciplinaId);
+    let topId = b.topicoId && D.topicoPorId(state, b.topicoId) ? b.topicoId : null;
+    if (!topId && disc && Array.isArray(disc.topicos)) {
+      const pendente = disc.topicos.find(function (t) { return t && !t.orfao && t.status !== 'dominado'; });
+      const primeiro = disc.topicos.find(function (t) { return t && !t.orfao; });
+      topId = (pendente && pendente.id) || (primeiro && primeiro.id) || null;
+    }
+    if (!topId) {
+      toast('Crie um tópico para esta disciplina antes de usar o timer.', 'erro');
+      return;
+    }
+    const restante = Math.max(0, (b.metaMin || 0) - (b.feitoMin || 0));
+    timerPreselecao = topId;
+    timerBlocoPendente = null;
+    timerRevisaoPendente = null;
+    timerLimitePendente = restante > 0 ? restante : (b.metaMin || null);
+    timerAutoIniciar = true;
+    location.hash = '#timer';
   }
 
   function removerBlocoCiclo(id) {
