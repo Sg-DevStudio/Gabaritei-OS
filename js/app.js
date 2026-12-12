@@ -1478,6 +1478,51 @@
     toast('Estudo de ' + D.formatarDataBR(sessao.data) + ' vinculado ao plano', 'sucesso');
   }
 
+  function abrirContagemProva(modo) {
+    if (!window.ContagemProva) return false;
+    return window.ContagemProva.abrir({
+      state: state,
+      D: D,
+      modo: modo || 'sob-demanda',
+      aoEditarData: abrirEditarProva,
+      aoComecarEstudar: function () {
+        if ((location.hash || '#hoje') !== '#hoje') {
+          location.hash = '#hoje';
+          return;
+        }
+        const alvoEstudo = document.querySelector('.hoje-dia .fila-item, .hoje-dia');
+        if (alvoEstudo && typeof alvoEstudo.scrollIntoView === 'function') {
+          alvoEstudo.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+      }
+    });
+  }
+
+  function marcarDisciplinasLargadaSilencioso() {
+    if (!state.plano || (state.plano.modoPlanejamento || 'cronograma') === 'ciclo') return;
+    const cron = D.cronogramaAtivo(state);
+    if (!cron.length) return;
+    const estreias = estreiasDisciplinas(cron);
+    if (!estreias.length) return;
+    const semanaAbertura = estreias[0].semana;
+    state.plano.disciplinasApresentadas = estreias
+      .filter(function (e) { return e.semana === semanaAbertura; })
+      .map(function (e) { return e.disciplinaId; });
+  }
+
+  function talvezAbrirContagemBoasVindas() {
+    if (modoDemo || !window.ContagemProva) return false;
+    const android = /Android/i.test(navigator.userAgent) || (window.GabariteiAndroid && window.GabariteiAndroid.ativo());
+    if (android) return false;
+    if (!window.ContagemProva.deveAbrirBoasVindas(state, D)) return false;
+    state.plano.contagemBoasVindasExibida = true;
+    const entradaAtiva = entradaPlanoAtivo();
+    if (entradaAtiva && entradaAtiva.plano) entradaAtiva.plano.contagemBoasVindasExibida = true;
+    marcarDisciplinasLargadaSilencioso();
+    salvar({ sincronizar: false });
+    return abrirContagemProva('boas-vindas');
+  }
+
   function abrirEditarProva() {
     if (!state.plano) {
       toast('Crie ou importe um plano antes de definir a prova.', 'erro');
@@ -10780,10 +10825,12 @@
       agendaRef = modoPlano === 'ciclo' ? D.segundaDaSemana(D.hojeISO()) : (cron.length ? cron[0].inicio : D.segundaDaSemana(D.hojeISO()));
       agendaModo = 'semana';
       render();
-      if (modoPlano === 'ciclo') { toast('Ciclo de estudos gerado com topicos sugeridos', 'sucesso'); if (!jaViuGuiaCiclo()) setTimeout(abrirGuiaCiclo, 220); }
-      else {
+      if (modoPlano === 'ciclo') {
+        toast('Ciclo de estudos gerado com topicos sugeridos', 'sucesso');
+        if (!talvezAbrirContagemBoasVindas() && !jaViuGuiaCiclo()) setTimeout(abrirGuiaCiclo, 220);
+      } else {
         toast('Plano gerado — o calendário foi preenchido com todas as semanas', 'sucesso');
-        abrirExplicacaoLargada();
+        if (!talvezAbrirContagemBoasVindas()) abrirExplicacaoLargada();
       }
     });
   }
@@ -11266,9 +11313,10 @@
         ? ' · ' + resumoTroca.sessoes + ' sessões e ' + resumoTroca.questoes + ' questões reaproveitadas'
         : '';
       toast('Plano ' + nomeRitmo + (ehAtualizacao ? ' atualizado — histórico preservado' : ' gerado — calendário preenchido') + complementoTroca, 'sucesso');
-      // Explica a largada logo depois de montar o plano — é aqui que o aluno olha o
-      // calendário pela primeira vez e se pergunta por que faltam matérias.
-      if (modoPlano !== 'ciclo') abrirExplicacaoLargada();
+      // Ao iniciar um plano novo com prova definida, abre a contagem regressiva
+      // animada 1 vez como boas-vindas; nos demais casos mantém a explicação da largada.
+      const abriuContagem = !ehAtualizacao && talvezAbrirContagemBoasVindas();
+      if (!abriuContagem && modoPlano !== 'ciclo') abrirExplicacaoLargada();
     });
 
     mostrarPasso(1);
@@ -14034,6 +14082,7 @@
     if (window.InicioLayout) window.InicioLayout.aplicar(raiz, state, D, {
       metas: abrirMetasHoje,
       prova: abrirEditarProva,
+      contagemProva: function () { abrirContagemProva('sob-demanda'); },
       estudarTopico: function (topicoId, disciplinaId) {
         if (topicoId) { timerPreselecao = topicoId; location.hash = '#timer'; return; }
         const d = disciplinaId && D.disciplinaPorId(state, disciplinaId);
@@ -14455,6 +14504,7 @@
 
   // ---------------- inicialização ----------------
   window.addEventListener('hashchange', function () {
+    if (window.ContagemProva) window.ContagemProva.fechar();
     fecharModal();
     window.scrollTo(0, 0);
     render();

@@ -399,8 +399,14 @@
     const dias = iso ? D.diffDias(D.hojeISO(), iso) : null;
     const android = /Android/i.test(navigator.userAgent) || (window.GabariteiAndroid && window.GabariteiAndroid.ativo());
     if (!android) {
-      const prova = card('hoje-prova', '<div><h2>' + esc(alvo ? state.plano.concurso.replace(/\s*\((?:base|edital)\s+\d{4}\)/gi,'') : 'Qual é o seu próximo desafio?') + '</h2><p class="sub">' + esc(alvo ? (mensal ? D.formatarMesBR(alvo) + ' · previsão' : D.formatarDataBR(alvo)) : 'Defina a data ou a previsão da sua prova.') + '</p></div><div class="hoje-prova-dias">' + (dias === null ? '' : '<strong>' + Math.max(0,dias) + '</strong><small>' + (dias < 0 ? 'data ultrapassada' : mensal ? 'dias até a previsão' : 'dias para a prova') + '</small>') + '<button type="button" class="botao-quieto" aria-label="Editar data da prova">' + (alvo ? 'Editar' : 'Adicionar prova') + '</button></div>');
-      prova.querySelector('button').onclick = api.prova;
+      const diasHtml = dias === null
+        ? ''
+        : '<button type="button" class="hoje-prova-trigger" aria-label="Abrir contagem regressiva completa até a prova"><strong>' + Math.max(0, dias) + '</strong><small>' + (dias < 0 ? 'data ultrapassada' : mensal ? 'dias até a previsão' : 'dias para a prova') + '</small><span class="hoje-prova-ver">Ver contagem ↗</span></button>';
+      const prova = card('hoje-prova', '<div><h2>' + esc(alvo ? state.plano.concurso.replace(/\s*\((?:base|edital)\s+\d{4}\)/gi,'') : 'Qual é o seu próximo desafio?') + '</h2><p class="sub">' + esc(alvo ? (mensal ? D.formatarMesBR(alvo) + ' · previsão' : D.formatarDataBR(alvo)) : 'Defina a data ou a previsão da sua prova.') + '</p></div><div class="hoje-prova-dias">' + diasHtml + '<button type="button" class="botao-quieto hoje-prova-editar" aria-label="Editar data da prova">' + (alvo ? 'Editar' : 'Adicionar prova') + '</button></div>');
+      const triggerContagem = prova.querySelector('.hoje-prova-trigger');
+      if (triggerContagem) triggerContagem.onclick = api.contagemProva || api.prova;
+      const btnEditarProva = prova.querySelector('.hoje-prova-editar');
+      if (btnEditarProva) btnEditarProva.onclick = api.prova;
       lateral.append(prova);
     }
     lateral.append(metas);
