@@ -8,6 +8,7 @@ import android.provider.OpenableColumns
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.InputStream
 import java.time.Instant
 import java.util.UUID
 
@@ -76,7 +77,7 @@ internal data class PdfReadingSummary(
 internal object LocalPdfStore {
     private const val DIR_NAME = "local_pdfs"
     private const val INDEX_FILE = "index.json"
-    private const val MAX_PDF_BYTES = 120L * 1024L * 1024L
+    internal const val MAX_PDF_BYTES = 120L * 1024L * 1024L
 
     fun storageDir(context: Context): File = File(context.filesDir, DIR_NAME).apply { mkdirs() }
 
@@ -140,6 +141,84 @@ internal object LocalPdfStore {
         return PdfReadingSummary(entry = entry, minutes = minutes, pages = sortedPages, materialDraft = draft)
     }
 
+    internal fun countPdfPages(file: File): Int {
+        val count = runCatching {
+            ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
+                PdfRenderer(pfd).use { it.pageCount }
+            }
+        }.getOrElse {
+            error("Este arquivo não é um PDF válido ou está protegido por senha.")
+        }
+        if (count <= 0) error("O PDF não possui páginas legíveis.")
+        return count
+    }
+
+    fun importFromInputStream(
+        dir: File,
+        input: InputStream,
+        resolvedName: String,
+        planId: String = "",
+        topicId: String = "",
+        linkedId: String? = null,
+        initialPage: Int = 1,
+        pageCounter: (File) -> Int = ::countPdfPages
+    ): LocalPdfEntry {
+        dir.mkdirs()
+        val id = linkedId?.takeIf { it.isNotBlank() } ?: ("pdf_" + UUID.randomUUID().toString().replace("-", "").take(12))
+        val safeFileName = id.replace(Regex("[^a-zA-Z0-9_.-]"), "_") + ".pdf"
+        val dest = File(dir, safeFileName)
+        val temp = File(dir, "$safeFileName.part")
+        val cleanName = resolvedName.ifBlank { "Material.pdf" }.take(160)
+
+        var totalBytes = 0L
+        try {
+            input.use { stream ->
+                temp.outputStream().use { output ->
+                    val buf = ByteArray(16 * 1024)
+                    while (true) {
+                        val read = stream.read(buf)
+                        if (read <= 0) break
+                        totalBytes += read
+                        if (totalBytes > MAX_PDF_BYTES) {
+                            error("PDF muito grande (limite de 120 MB).")
+                        }
+                        output.write(buf, 0, read)
+                    }
+                }
+            }
+            if (totalBytes <= 0L) error("O arquivo PDF está vazio.")
+            val pageCount = pageCounter(temp)
+            if (pageCount <= 0) error("O PDF não possui páginas legíveis.")
+            if (dest.exists() && !dest.delete()) {
+                temp.copyTo(dest, overwrite = true)
+                temp.delete()
+            } else if (!temp.renameTo(dest)) {
+                temp.copyTo(dest, overwrite = true)
+                temp.delete()
+            }
+
+            val page = initialPage.coerceIn(1, pageCount)
+            val existing = list(dir).firstOrNull { it.id == id }
+            val entry = LocalPdfEntry(
+                id = id,
+                name = cleanName,
+                filePath = dest.absolutePath,
+                totalPages = pageCount,
+                currentPage = existing?.currentPage?.coerceIn(1, pageCount) ?: page,
+                visitedPages = (existing?.visitedPages.orEmpty() + page).filter { it in 1..pageCount }.toSet(),
+                favoritePages = existing?.favoritePages.orEmpty().filter { it in 1..pageCount }.toSet(),
+                planId = planId.ifBlank { existing?.planId.orEmpty() },
+                topicId = topicId.ifBlank { existing?.topicId.orEmpty() },
+                updatedAt = Instant.now().toString()
+            )
+            save(dir, entry)
+            return entry
+        } catch (t: Throwable) {
+            runCatching { temp.delete() }
+            throw t
+        }
+    }
+
     fun importFromUri(
         context: Context,
         uri: Uri,
@@ -150,58 +229,18 @@ internal object LocalPdfStore {
         initialPage: Int = 1
     ): LocalPdfEntry {
         val dir = storageDir(context)
-        val id = linkedId?.takeIf { it.isNotBlank() } ?: ("pdf_" + UUID.randomUUID().toString().replace("-", "").take(12))
-        val safeFileName = id.replace(Regex("[^a-zA-Z0-9_.-]"), "_") + ".pdf"
-        val dest = File(dir, safeFileName)
         val resolvedName = (linkedName?.takeIf { it.isNotBlank() } ?: queryDisplayName(context, uri) ?: "Material.pdf").take(160)
-
-        var totalBytes = 0L
-        context.contentResolver.openInputStream(uri)?.use { input ->
-            dest.outputStream().use { output ->
-                val buf = ByteArray(16 * 1024)
-                while (true) {
-                    val read = input.read(buf)
-                    if (read <= 0) break
-                    totalBytes += read
-                    if (totalBytes > MAX_PDF_BYTES) {
-                        dest.delete()
-                        error("PDF muito grande (limite de 120 MB).")
-                    }
-                    output.write(buf, 0, read)
-                }
-            }
-        } ?: error("Não foi possível abrir o arquivo selecionado.")
-
-        val pageCount = runCatching {
-            ParcelFileDescriptor.open(dest, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
-                PdfRenderer(pfd).use { it.pageCount }
-            }
-        }.getOrElse {
-            dest.delete()
-            error("Este arquivo não é um PDF válido ou está protegido por senha.")
-        }
-
-        if (pageCount <= 0) {
-            dest.delete()
-            error("O PDF não possui páginas legíveis.")
-        }
-
-        val page = initialPage.coerceIn(1, pageCount)
-        val existing = list(dir).firstOrNull { it.id == id }
-        val entry = LocalPdfEntry(
-            id = id,
-            name = resolvedName,
-            filePath = dest.absolutePath,
-            totalPages = pageCount,
-            currentPage = existing?.currentPage?.coerceIn(1, pageCount) ?: page,
-            visitedPages = (existing?.visitedPages.orEmpty() + page).filter { it in 1..pageCount }.toSet(),
-            favoritePages = existing?.favoritePages.orEmpty().filter { it in 1..pageCount }.toSet(),
-            planId = planId.ifBlank { existing?.planId.orEmpty() },
-            topicId = topicId.ifBlank { existing?.topicId.orEmpty() },
-            updatedAt = Instant.now().toString()
+        val stream = context.contentResolver.openInputStream(uri)
+            ?: error("Não foi possível abrir o arquivo selecionado.")
+        return importFromInputStream(
+            dir = dir,
+            input = stream,
+            resolvedName = resolvedName,
+            planId = planId,
+            topicId = topicId,
+            linkedId = linkedId,
+            initialPage = initialPage
         )
-        save(dir, entry)
-        return entry
     }
 
     private fun queryDisplayName(context: Context, uri: Uri): String? = runCatching {

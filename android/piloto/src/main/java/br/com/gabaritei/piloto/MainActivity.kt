@@ -18,6 +18,7 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -148,7 +149,12 @@ private fun duration(seconds:Long):String = "%02d:%02d:%02d".format(seconds/3600
     val pdfDir = remember { LocalPdfStore.storageDir(context) }
     var localPdfs by remember { mutableStateOf(LocalPdfStore.list(pdfDir)) }
     var activePdf by remember { mutableStateOf<LocalPdfEntry?>(null) }
+    var accountDialog by rememberSaveable{mutableStateOf(false)}
     var pendingCloudLink by remember { mutableStateOf<LibraryPdf?>(null) }
+    var downloadingPdfId by remember { mutableStateOf<String?>(null) }
+    var pendingDrivePdf by remember { mutableStateOf<LibraryPdf?>(null) }
+    var pendingDriveToken by remember { mutableStateOf<Pair<LibraryPdf, String>?>(null) }
+    var driveFailure by remember { mutableStateOf<Pair<LibraryPdf, String>?>(null) }
     var geminiNotebook by remember(account?.uid){mutableStateOf(false)}
     var preferGranApp by rememberSaveable{mutableStateOf(preferences.getBoolean("prefer_gran_app",true))}
     var reminderSettings by remember{mutableStateOf(false)}
@@ -180,6 +186,120 @@ private fun duration(seconds:Long):String = "%02d:%02d:%02d".format(seconds/3600
     val scope=rememberCoroutineScope()
     val profilePhoto=remember(raw){ProfilePhoto.value(raw)}
     var photoOwner by rememberSaveable{mutableStateOf("")};var photoBusy by remember{mutableStateOf(false)};var photoError by remember{mutableStateOf<String?>(null)}
+    val driveAuthLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        val target = pendingDrivePdf
+        pendingDrivePdf = null
+        if (target == null) {
+            downloadingPdfId = null
+            return@rememberLauncherForActivityResult
+        }
+        val act = context as? Activity
+        if (result.resultCode == Activity.RESULT_OK && act != null) {
+            val token = runCatching { GoogleDrivePdfClient.tokenFromIntent(act, result.data) }.getOrNull()
+            if (!token.isNullOrBlank()) {
+                pendingDriveToken = target to token
+            } else {
+                downloadingPdfId = null
+                driveFailure = target to "Não foi possível concluir a autorização do Google Drive."
+            }
+        } else {
+            downloadingPdfId = null
+            vm.error.value = "Autorização do Google Drive cancelada."
+        }
+    }
+    fun downloadDrivePdfWithToken(pdf: LibraryPdf, token: String, allowReauth: Boolean) {
+        val email = account?.email.orEmpty()
+        GoogleDrivePdfClient.rememberToken(token, email)
+        downloadingPdfId = pdf.id
+        scope.launch {
+            val res = runCatching {
+                GoogleDrivePdfClient.downloadToLocalStore(
+                    dir = pdfDir,
+                    pdf = pdf,
+                    accessToken = token,
+                    planId = plans.find { it.id == settings?.planId }?.id.orEmpty()
+                )
+            }
+            res.onSuccess { entry ->
+                downloadingPdfId = null
+                localPdfs = LocalPdfStore.list(pdfDir)
+                activePdf = entry
+            }.onFailure { err ->
+                if (err is DriveUnauthorizedException && allowReauth) {
+                    val act = context as? Activity
+                    if (act != null) {
+                        val authRes = runCatching { GoogleDrivePdfClient.authorize(act) }
+                        authRes.onSuccess { authorization ->
+                            val resolution = authorization.pendingIntent
+                            val freshToken = authorization.accessToken
+                            when {
+                                authorization.hasResolution() && resolution != null -> {
+                                    pendingDrivePdf = pdf
+                                    driveAuthLauncher.launch(IntentSenderRequest.Builder(resolution.intentSender).build())
+                                }
+                                !freshToken.isNullOrBlank() -> pendingDriveToken = pdf to freshToken
+                                else -> {
+                                    downloadingPdfId = null
+                                    driveFailure = pdf to (err.message ?: "Não foi possível autorizar o Google Drive.")
+                                }
+                            }
+                        }.onFailure { authErr ->
+                            downloadingPdfId = null
+                            driveFailure = pdf to (authErr.message ?: "Não foi possível autorizar o Google Drive.")
+                        }
+                        return@launch
+                    }
+                }
+                downloadingPdfId = null
+                driveFailure = pdf to (err.message ?: "Não foi possível baixar o PDF do Google Drive.")
+            }
+        }
+    }
+    LaunchedEffect(pendingDriveToken) {
+        val readyToken = pendingDriveToken ?: return@LaunchedEffect
+        pendingDriveToken = null
+        downloadDrivePdfWithToken(readyToken.first, readyToken.second, allowReauth = false)
+    }
+    fun startDrivePdfDownload(pdf: LibraryPdf) {
+        if (downloadingPdfId != null) return
+        if (account == null) {
+            vm.error.value = "Entre com sua conta Google para baixar PDFs do Google Drive."
+            accountDialog = true
+            return
+        }
+        if (!online) {
+            driveFailure = pdf to "Sem conexão com a internet para baixar este PDF do Google Drive."
+            return
+        }
+        val cached = GoogleDrivePdfClient.cachedAccessToken(account!!.email)
+        if (!cached.isNullOrBlank()) {
+            downloadDrivePdfWithToken(pdf, cached, allowReauth = true)
+            return
+        }
+        val act = context as? Activity ?: return
+        downloadingPdfId = pdf.id
+        scope.launch {
+            val authRes = runCatching { GoogleDrivePdfClient.authorize(act) }
+            authRes.onSuccess { authorization ->
+                val resolution = authorization.pendingIntent
+                val token = authorization.accessToken
+                when {
+                    authorization.hasResolution() && resolution != null -> {
+                        pendingDrivePdf = pdf
+                        driveAuthLauncher.launch(IntentSenderRequest.Builder(resolution.intentSender).build())
+                    }
+                    !token.isNullOrBlank() -> downloadDrivePdfWithToken(pdf, token, allowReauth = false)
+                    else -> {
+                        downloadingPdfId = null
+                        driveFailure = pdf to "Não foi possível obter permissão do Google Drive."
+                    }
+                }
+            }.onFailure { err ->
+                downloadingPdfId = null
+                driveFailure = pdf to (err.message ?: "Não foi possível conectar ao Google Drive.")
+            }
+        }
+    }
     val pdfPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val linkTarget = pendingCloudLink
         pendingCloudLink = null
@@ -212,7 +332,6 @@ private fun duration(seconds:Long):String = "%02d:%02d:%02d".format(seconds/3600
     val export=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")){uri->
         if(uri!=null)scope.launch{try{val text=vm.backupJson(exportOwner);withContext(Dispatchers.IO){context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use{it.write(text)}?:error("Arquivo indisponível")};vm.error.value="Cópia de segurança salva."}catch(_:Exception){vm.error.value="Não foi possível exportar. Confira a conta e tente novamente."}}
     }
-    var accountDialog by rememberSaveable{mutableStateOf(false)}
     var confirmRemote by remember{mutableStateOf(false)}
     var confirmLocal by remember{mutableStateOf(false)}
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -261,7 +380,7 @@ private fun duration(seconds:Long):String = "%02d:%02d:%02d".format(seconds/3600
     val completed=remember(outline,progress){outline?.let{EditalOutline.completed(it,progress)}.orEmpty()}
     val snackbar=remember { SnackbarHostState() }
     LaunchedEffect(error){error?.let { snackbar.showSnackbar(it);vm.error.value=null }}
-    val destinations=listOf("Hoje","Planos","Materiais e questões","Estatísticas","Histórico","Planejamento","Disciplinas","Revisões","Edital e provas","Redações")
+    val destinations=listOf("Hoje","Planos","Materiais","Estatísticas","Histórico","Planejamento","Disciplinas","Revisões","Edital","Redações")
     BackHandler(moreMenu||studyActions||tab!=0){when{moreMenu->moreMenu=false;studyActions->studyActions=false;tab==5&&organizeDisciplines->organizeDisciplines=false;else->tab=0}}
     fun finishTimer(t:Timer){
         val p=plans.firstOrNull{it.id==t.planId};val topic=p?.topics?.firstOrNull{it.id==t.topicId}
@@ -581,8 +700,10 @@ private fun duration(seconds:Long):String = "%02d:%02d:%02d".format(seconds/3600
                             plan = plan,
                             pdfs = pdfs,
                             localPdfs = localPdfs,
+                            downloadingPdfId = downloadingPdfId,
                             onOpenLocalPdf = { activePdf = it },
                             onPickNewPdf = { pendingCloudLink = null; pdfPicker.launch(arrayOf("application/pdf")) },
+                            onDownloadDrivePdf = { cloudPdf -> startDrivePdfDownload(cloudPdf) },
                             onLinkLocalPdf = { cloudPdf -> pendingCloudLink = cloudPdf; pdfPicker.launch(arrayOf("application/pdf")) },
                             onRemoveLocalPdf = { entry -> localPdfs = LocalPdfStore.remove(pdfDir, entry.id) },
                             open = onOpen
@@ -865,7 +986,7 @@ private fun duration(seconds:Long):String = "%02d:%02d:%02d".format(seconds/3600
             }
             if(guestCount>0)OutlinedButton(onClick={confirmImport=true}){Text("Trazer $guestCount registros deste aparelho")}
             TextButton(onClick={exportOwner=account!!.uid;export.launch("gabaritei-backup-${LocalDate.now()}.json")}){Text("Exportar cópia de segurança")}
-            TextButton(onClick={vm.signOut();accountDialog=false}){Text("Sair desta conta")}
+            TextButton(onClick={GoogleDrivePdfClient.clearToken();vm.signOut();accountDialog=false}){Text("Sair desta conta")}
         }
     })
     AppUpdateHost(updates,updateDialog,allowPrompt=account!=null&&ready&&!studyIntro&&tab==0&&!accountDialog&&!newsDialog&&!moreMenu&&!achievementDialog&&timer?.startedElapsed==null&&!practiceBusy&&record==null&&!freeStudy&&creatingPlan==null&&!timerScreen&&activePdf==null,installationBlock=when{timer?.startedElapsed!=null->"Pause o cronômetro antes de instalar a atualização.";activePdf!=null->"Feche o leitor de PDF antes de instalar a atualização.";practiceBusy->"Aguarde a operação de estudo terminar antes de instalar.";practiceUnsaved->"Salve o progresso do caderno antes de instalar.";record!=null||freeStudy||creatingPlan!=null->"Salve o registro antes de instalar.";else->null}){updateDialog=false}
@@ -876,6 +997,31 @@ private fun duration(seconds:Long):String = "%02d:%02d:%02d".format(seconds/3600
     if(confirmImport)AlertDialog(onDismissRequest={confirmImport=false},title={Text("Trazer os estudos locais?")},text={Text("Os $guestCount registros locais serão incluídos na conta ${account?.email.orEmpty()}. A cópia local será mantida e repetir a importação não duplicará os mesmos registros.")},confirmButton={TextButton(onClick={confirmImport=false;vm.importGuest()}){Text("Trazer estudos")}},dismissButton={TextButton(onClick={confirmImport=false}){Text("Cancelar")}})
     if(confirmLocal)AlertDialog(onDismissRequest={confirmLocal=false},title={Text("Reaplicar alterações locais?")},text={Text("Os registros e links pendentes serão aplicados sobre o histórico atual. Exclusões de planos e tópicos feitas no site continuam protegidas.")},confirmButton={TextButton(onClick={confirmLocal=false;vm.synchronize(true)}){Text("Reaplicar")}},dismissButton={TextButton(onClick={confirmLocal=false}){Text("Cancelar")}})
     if(confirmRemote)AlertDialog(onDismissRequest={confirmRemote=false},title={Text("Manter os dados do site?")},text={Text("As alterações pendentes serão guardadas em uma cópia local de recuperação e deixarão de ser enviadas. O app baixará o histórico do site.")},confirmButton={TextButton(onClick={confirmRemote=false;vm.keepRemote()}){Text("Manter versão do site")}},dismissButton={TextButton(onClick={confirmRemote=false}){Text("Cancelar")}})
+    driveFailure?.let { (failedPdf, reason) ->
+        AlertDialog(
+            onDismissRequest = { driveFailure = null },
+            title = { Text("Não foi possível baixar do Drive") },
+            text = { Text("$reason\n\nVocê pode tentar novamente, vincular uma cópia salva no celular ou abrir na versão web.") },
+            confirmButton = {
+                TextButton(onClick = { val target = failedPdf; driveFailure = null; startDrivePdfDownload(target) }) {
+                    Text("Tentar novamente")
+                }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = { val target = failedPdf; driveFailure = null; pendingCloudLink = target; pdfPicker.launch(arrayOf("application/pdf")) }) {
+                        Text("Escolher no celular")
+                    }
+                    TextButton(onClick = { val target = failedPdf; driveFailure = null; onOpen(target.url) }) {
+                        Text("Web")
+                    }
+                    TextButton(onClick = { driveFailure = null }) {
+                        Text("Fechar")
+                    }
+                }
+            }
+        )
+    }
     if(howTo)AlertDialog(onDismissRequest={howTo=false},title={Text("Como usar?")},text={Text("Toque no subtópico para resolver. Se houver mais de um link, escolha a plataforma. Pressione o subtópico para editar ou adicionar links.")},confirmButton={TextButton(onClick={howTo=false}){Text("Fechar")}})
     if(picker&&plan!=null) TopicPicker(plan,progress.filter{it.planId==plan.id},selected?.id,onClose={picker=false},onSelect={vm.select(plan,it);picker=false})
     record?.let { (p,t) -> StudyRecordBottomSheet(p,t,recordingTimer,vm,recordCategory,recordingBlock,startingMaterial,recentMaterials,initialMinutes=recordInitialMinutes,onClose={record=null;recordingTimer=null;recordInitialMinutes=null;recordCategory="";recordingBlock="";startingMaterial=MaterialDraft()}) }

@@ -1,6 +1,22 @@
 {
   "versoes": [
     {
+      "versao": "0.27.0",
+      "data": "2026-12-12",
+      "mudancas": [
+        {
+          "plataforma": "android",
+          "titulo": "Download direto de PDFs do Google Drive",
+          "texto": "Baixe PDFs salvos no seu Google Drive diretamente para o leitor nativo com cronômetro e visualize com clareza quais arquivos já estão no aparelho, no Drive ou apenas no navegador de origem."
+        },
+        {
+          "plataforma": "android",
+          "titulo": "Ajustes visuais na aba Materiais",
+          "texto": "Corrigido o corte no botão de abrir PDF do celular, título limpo na barra superior (Materiais e Edital) e selos de origem em cada PDF da biblioteca."
+        }
+      ]
+    },
+    {
       "versao": "0.26.0",
       "data": "2026-12-12",
       "mudancas": [
