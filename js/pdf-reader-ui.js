@@ -172,6 +172,7 @@
         </div>
       </div>
       <div class="pdf-rd-body">
+        <div class="pdf-rd-fs-edge" data-rd-fs-edge aria-hidden="true"></div>
         <aside class="pdf-rd-side" data-rd-side aria-label="Navega\u00e7\u00e3o e anota\u00e7\u00f5es do PDF">
           <div class="pdf-rd-side-tabs" role="tablist">
             <button type="button" class="pdf-rd-side-tab" role="tab" data-rd-side-tab="sumario" aria-selected="true">Sum\u00e1rio</button>
@@ -977,6 +978,8 @@
       }
       overlay.classList.remove('pdf-rd-fullscreen');
       global.removeEventListener('beforeunload', protegerSaida);
+      document.removeEventListener('fullscreenchange', sincronizarPainelTelaCheia);
+      clearTimeout(fsHideTimer);
       fecharEditorNota();
       observer.disconnect();
       if (thumbObserver) thumbObserver.disconnect();
@@ -1124,13 +1127,64 @@
       renderizarPagina();
     };
     const btnTogglePanel = overlay.querySelector('[data-rd-toggle-panel]');
+    const fsEdge = overlay.querySelector('[data-rd-fs-edge]');
+    let fsHideTimer = 0;
+    const emTelaCheiaAgora = () => document.fullscreenElement === overlay || overlay.classList.contains('pdf-rd-fullscreen') || overlay.classList.contains('is-fullscreen');
+    function definirPainelPeek(visivel) {
+      clearTimeout(fsHideTimer);
+      overlay.classList.toggle('is-fs-side-peek', !!visivel);
+      if (emTelaCheiaAgora() && btnTogglePanel) {
+        btnTogglePanel.setAttribute('aria-pressed', String(!!visivel));
+      }
+    }
+    function agendarEsconderPeek() {
+      clearTimeout(fsHideTimer);
+      fsHideTimer = setTimeout(() => {
+        if (emTelaCheiaAgora()) definirPainelPeek(false);
+      }, 220);
+    }
+    if (fsEdge) {
+      fsEdge.addEventListener('mouseenter', () => {
+        if (emTelaCheiaAgora()) definirPainelPeek(true);
+      });
+    }
+    side.addEventListener('mouseenter', () => {
+      if (emTelaCheiaAgora()) clearTimeout(fsHideTimer);
+    });
+    side.addEventListener('mouseleave', () => {
+      if (emTelaCheiaAgora()) agendarEsconderPeek();
+    });
+    const sincronizarPainelTelaCheia = () => {
+      clearTimeout(fsHideTimer);
+      if (emTelaCheiaAgora()) {
+        overlay.classList.remove('is-fs-side-peek');
+        side.hidden = false;
+        if (btnTogglePanel) btnTogglePanel.setAttribute('aria-pressed', 'false');
+      } else {
+        overlay.classList.remove('is-fs-side-peek');
+        side.hidden = !st.painelAberto;
+        if (btnTogglePanel) btnTogglePanel.setAttribute('aria-pressed', String(st.painelAberto));
+      }
+    };
+    document.addEventListener('fullscreenchange', sincronizarPainelTelaCheia);
+    overlay.addEventListener('pdf-rd-fullscreen-change', sincronizarPainelTelaCheia);
+
     function definirPainelAberto(aberto) {
+      if (emTelaCheiaAgora()) {
+        definirPainelPeek(!!aberto);
+        return;
+      }
       st.painelAberto = !!aberto;
       side.hidden = !st.painelAberto;
       if (btnTogglePanel) btnTogglePanel.setAttribute('aria-pressed', String(st.painelAberto));
       renderizarPagina();
     }
-    if (btnTogglePanel) btnTogglePanel.onclick = () => definirPainelAberto(!st.painelAberto);
+    if (btnTogglePanel) {
+      btnTogglePanel.onclick = () => {
+        if (emTelaCheiaAgora()) definirPainelPeek(!overlay.classList.contains('is-fs-side-peek'));
+        else definirPainelAberto(!st.painelAberto);
+      };
+    }
     const btnHidePanel = overlay.querySelector('[data-rd-hide-panel]');
     if (btnHidePanel) btnHidePanel.onclick = () => definirPainelAberto(false);
 

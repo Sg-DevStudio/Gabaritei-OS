@@ -9060,3 +9060,53 @@ html[data-tema="escuro"] .mat-q-status-pend {
   color: var(--vermelho, #dc2626);
   font-weight: 600;
 }
+
+
+/* Painel lateral auto-oculto apenas no modo tela cheia (aparece ao encostar na borda esquerda) */
+.pdf-reader-overlay .pdf-rd-body {
+  position: relative;
+}
+.pdf-rd-fs-edge {
+  display: none;
+}
+.pdf-reader-overlay.is-fullscreen .pdf-rd-fs-edge {
+  display: block;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 18px;
+  z-index: 11;
+}
+.pdf-reader-overlay.is-fullscreen .pdf-rd-fs-edge::after {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 54px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.35);
+  transition: background 0.18s ease, height 0.18s ease;
+}
+.pdf-reader-overlay.is-fullscreen .pdf-rd-fs-edge:hover::after {
+  background: rgba(96, 165, 250, 0.85);
+  height: 76px;
+}
+.pdf-reader-overlay.is-fullscreen .pdf-rd-side {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 12;
+  width: 272px;
+  max-width: min(82vw, 300px);
+  transform: translateX(-102%);
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease;
+  box-shadow: none;
+}
+.pdf-reader-overlay.is-fullscreen.is-fs-side-peek .pdf-rd-side {
+  transform: translateX(0);
+  box-shadow: 14px 0 36px rgba(0, 0, 0, 0.52);
+}
