@@ -5,7 +5,7 @@
   const labels = {
     achievements: 'Conquistas', study: 'Planejamento do dia', exam: 'Próxima prova', goals: 'Metas semanais',
     performance: 'Desempenho', syllabus: 'Progresso no edital', quote: 'Frase do dia',
-    week: 'Sua semana', subjects: 'Disciplinas do plano', reviews: 'Revisões'
+    week: 'Sua semana', subjects: 'Disciplinas do plano', reviews: 'Últimos estudos e revisões'
   };
   const ids = Object.keys(labels);
   const ordemPadrao = ['quote', ...ids.filter(id => id !== 'quote')];
@@ -85,6 +85,270 @@
     tools.innerHTML = '<button type="button" class="botao-quieto" data-settings-home>Personalizar tela inicial</button>';
     corpo.append(tools);
   }
+  const PALETA_CORES = ['#2563EB', '#D97706', '#059669', '#7C3AED', '#0891B2', '#DB2777'];
+  function corDisciplina(disc, fallbackKey) {
+    if (disc && /^#[0-9a-f]{3,8}$/i.test(disc.cor || '')) return disc.cor;
+    const chave = String((disc && (disc.id || disc.nome)) || fallbackKey || 'disc');
+    let h = 0;
+    for (let i = 0; i < chave.length; i++) h = (h * 31 + chave.charCodeAt(i)) >>> 0;
+    return PALETA_CORES[h % PALETA_CORES.length];
+  }
+  function dataRelativaBR(iso, hoje, D) {
+    if (!iso) return '';
+    const d = String(iso).slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return '';
+    const diff = D.diffDias(d, hoje);
+    if (diff === 0) return 'Hoje';
+    if (diff === 1) return 'Ontem';
+    return D.formatarDataBR(d).slice(0, 5);
+  }
+  function normTexto(s) {
+    return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+  }
+  function coletarUltimosEstudos(state, D) {
+    const hoje = D.hojeISO();
+    const planoId = state.planoAtivoId;
+    const pdfs = (state.materiais || [])
+      .filter(m => m && !m.excluidoEm && !m.url)
+      .map(m => {
+        const vinc = (m.vinculos || []).find(v => v.planoId === planoId) || null;
+        const leitura = (vinc && vinc.leitura) || m;
+        return {
+          material: m,
+          vinculo: vinc,
+          pagina: Math.max(1, Number(leitura.paginaAtual) || 1),
+          totalPaginas: Math.max(0, Number(m.totalPaginas || leitura.totalPaginas) || 0),
+          ultimaLeitura: m.ultimaLeitura || (leitura && leitura.atualizadoEm) || ''
+        };
+      });
+    const acharPdf = (sessao) => {
+      if (sessao.leituraPdf && sessao.leituraPdf.materialId) {
+        const exato = pdfs.find(p => p.material.id === sessao.leituraPdf.materialId);
+        if (exato) return exato;
+      }
+      const mat = sessao.materialEstudo || sessao.material;
+      const nomeMat = mat && mat.nome ? normTexto(mat.nome) : '';
+      if (nomeMat) {
+        const porNome = pdfs.find(p => normTexto(p.material.nome) === nomeMat);
+        if (porNome) return porNome;
+      }
+      if (sessao.topicoId) {
+        const porTopico = pdfs
+          .filter(p => p.vinculo && p.vinculo.topicoId === sessao.topicoId)
+          .sort((a, b) => String(b.ultimaLeitura).localeCompare(String(a.ultimaLeitura)))[0];
+        if (porTopico) return porTopico;
+      }
+      return null;
+    };
+    const itens = [];
+    const chavesVistas = new Set();
+    const pdfsUsados = new Set();
+    const sessoes = (typeof D.sessoesDoPlano === 'function' ? D.sessoesDoPlano(state) : (state.sessoes || []))
+      .slice()
+      .sort((a, b) => String(b.registradoEm || b.criadoEm || (b.data ? b.data + 'T12:00:00Z' : '')).localeCompare(String(a.registradoEm || a.criadoEm || (a.data ? a.data + 'T12:00:00Z' : ''))));
+    for (const s of sessoes) {
+      const topico = s.topicoId && typeof D.topicoPorId === 'function' ? D.topicoPorId(state, s.topicoId) : null;
+      const disc = (s.topicoId && typeof D.disciplinaDoTopico === 'function' ? D.disciplinaDoTopico(state, s.topicoId) : null) ||
+        (s.disciplinaId && typeof D.disciplinaPorId === 'function' ? D.disciplinaPorId(state, s.disciplinaId) : null);
+      const mat = s.materialEstudo || s.material || null;
+      const pdf = acharPdf(s);
+      const chave = pdf ? 'pdf:' + pdf.material.id : (s.topicoId ? 'top:' + s.topicoId : 'ses:' + (s.id || itens.length));
+      if (chavesVistas.has(chave)) continue;
+      chavesVistas.add(chave);
+      if (pdf) pdfsUsados.add(pdf.material.id);
+      const partesMeta = [];
+      const quando = dataRelativaBR(s.data || s.registradoEm || s.criadoEm, hoje, D);
+      if (quando) partesMeta.push(quando);
+      const min = Number(s.duracaoMin || s.minutos) || 0;
+      if (min > 0) partesMeta.push(D.formatarMin(min));
+      const q = Number(s.qFeitas || s.questoes) || 0;
+      const ac = Number(s.qCertas || s.acertos) || 0;
+      if (q > 0) {
+        partesMeta.push(ac + '/' + q + ' (' + Math.round((ac / q) * 100) + '%)');
+      } else if (mat && (mat.trecho || mat.nome) && !pdf) {
+        partesMeta.push(String(mat.trecho || mat.nome).slice(0, 34));
+      } else if (!pdf) {
+        partesMeta.push(s.tipo === 'revisao' ? 'Revisão' : s.tipo === 'questoes' ? 'Questões' : 'Teoria');
+      }
+      itens.push({
+        ts: String(s.registradoEm || s.criadoEm || (s.data ? s.data + 'T12:00:00Z' : '')),
+        disciplinaId: (disc && disc.id) || s.disciplinaId || '',
+        disciplinaNome: (disc && disc.nome) || (mat && mat.nome) || 'Estudo registrado',
+        cor: corDisciplina(disc, (disc && disc.id) || s.disciplinaId || s.id),
+        topicoId: (topico && topico.id) || s.topicoId || '',
+        topicoNome: (topico && topico.nome) || (pdf && pdf.material.nome) || (mat && (mat.trecho || mat.nome)) || 'Sessão registrada',
+        meta: partesMeta.join(' · '),
+        pdf: pdf ? { id: pdf.material.id, nome: pdf.material.nome, pagina: pdf.pagina } : null
+      });
+      if (itens.length >= 10) break;
+    }
+    const pdfsRecentes = pdfs
+      .filter(p => p.vinculo && p.ultimaLeitura && !pdfsUsados.has(p.material.id))
+      .sort((a, b) => String(b.ultimaLeitura).localeCompare(String(a.ultimaLeitura)));
+    for (const p of pdfsRecentes) {
+      const topico = p.vinculo.topicoId && typeof D.topicoPorId === 'function' ? D.topicoPorId(state, p.vinculo.topicoId) : null;
+      const disc = (p.vinculo.topicoId && typeof D.disciplinaDoTopico === 'function' ? D.disciplinaDoTopico(state, p.vinculo.topicoId) : null) ||
+        (p.vinculo.disciplinaId && typeof D.disciplinaPorId === 'function' ? D.disciplinaPorId(state, p.vinculo.disciplinaId) : null);
+      const quando = dataRelativaBR(p.ultimaLeitura, hoje, D);
+      const partesMeta = [];
+      if (quando) partesMeta.push(quando);
+      partesMeta.push(p.totalPaginas > 0 ? 'PDF · pág. ' + p.pagina + '/' + p.totalPaginas : 'PDF · pág. ' + p.pagina);
+      itens.push({
+        ts: String(p.ultimaLeitura),
+        disciplinaId: (disc && disc.id) || p.vinculo.disciplinaId || '',
+        disciplinaNome: (disc && disc.nome) || 'Material em PDF',
+        cor: corDisciplina(disc, (disc && disc.id) || p.material.id),
+        topicoId: (topico && topico.id) || p.vinculo.topicoId || '',
+        topicoNome: (topico && topico.nome) || p.material.nome,
+        meta: partesMeta.join(' · '),
+        pdf: { id: p.material.id, nome: p.material.nome, pagina: p.pagina }
+      });
+    }
+    return itens
+      .sort((a, b) => String(b.ts).localeCompare(String(a.ts)))
+      .slice(0, 12);
+  }
+  function montarBlocoEstudosRevisoes(state, D, api, revisoesOrig) {
+    const sugestoesAtivas = typeof D.sugestoesRevisaoAtivas === 'function' ? D.sugestoesRevisaoAtivas(state) : true;
+    const itensRevisao = revisoesOrig && revisoesOrig.classList.contains('revisoes-hoje-card')
+      ? Array.from(revisoesOrig.querySelectorAll('.fila-item'))
+      : [];
+    const subRevisao = revisoesOrig && revisoesOrig.classList.contains('revisoes-hoje-card')
+      ? revisoesOrig.querySelector('p.sub')
+      : null;
+    const ultimos = coletarUltimosEstudos(state, D);
+    const bloco = document.createElement('section');
+    bloco.className = 'card inicio-revisoes inicio-estudos-revisoes';
+    const abaInicial = (sugestoesAtivas && itensRevisao.length > 0) ? 'revisoes' : 'estudos';
+    const cab = document.createElement('div');
+    cab.className = 'ultimos-estudos-cab';
+    const esq = document.createElement('div');
+    esq.className = 'ultimos-estudos-cab-esq';
+    if (sugestoesAtivas) {
+      const abas = document.createElement('div');
+      abas.className = 'ultimos-estudos-abas';
+      abas.setAttribute('role', 'tablist');
+      abas.setAttribute('aria-label', 'Últimos estudos e revisões');
+      abas.innerHTML =
+        '<button type="button" role="tab" class="ultimos-aba" data-aba="estudos" aria-selected="' + (abaInicial === 'estudos') + '">Últimos estudos</button>' +
+        '<button type="button" role="tab" class="ultimos-aba" data-aba="revisoes" aria-selected="' + (abaInicial === 'revisoes') + '">Revisões (' + itensRevisao.length + ')</button>';
+      esq.append(abas);
+    } else {
+      const h = document.createElement('h3');
+      h.textContent = 'Últimos estudos';
+      esq.append(h);
+    }
+    const sub = document.createElement('span');
+    sub.className = 'ultimos-estudos-sub';
+    sub.textContent = 'Retome seus estudos recentes com 1 clique';
+    esq.append(sub);
+    const dir = document.createElement('div');
+    dir.className = 'ultimos-estudos-cab-dir';
+    const nav = document.createElement('div');
+    nav.className = 'ultimos-estudos-nav';
+    nav.innerHTML =
+      '<button type="button" class="ultimos-nav-btn" data-dir="-1" aria-label="Estudos anteriores">‹</button>' +
+      '<button type="button" class="ultimos-nav-btn" data-dir="1" aria-label="Próximos estudos">›</button>';
+    const linkRev = document.createElement('a');
+    linkRev.className = 'ultimos-link-rev';
+    linkRev.href = '#revisoes';
+    linkRev.textContent = 'Ver revisões →';
+    dir.append(nav, linkRev);
+    cab.append(esq, dir);
+    bloco.append(cab);
+
+    const painelEstudos = document.createElement('div');
+    painelEstudos.className = 'ultimos-estudos-painel';
+    painelEstudos.dataset.painel = 'estudos';
+    if (ultimos.length) {
+      const trilha = document.createElement('div');
+      trilha.className = 'ultimos-estudos-trilha';
+      ultimos.forEach((item) => {
+        const cardEl = document.createElement('article');
+        cardEl.className = 'ultimo-estudo-card';
+        cardEl.style.setProperty('--disc-cor', item.cor);
+        cardEl.innerHTML =
+          '<div class="ultimo-estudo-corpo">' +
+          '<strong class="ultimo-estudo-disc">' + esc(item.disciplinaNome) + '</strong>' +
+          '<p class="ultimo-estudo-topico" title="' + esc(item.topicoNome) + '">' + esc(item.topicoNome) + '</p>' +
+          '<div class="ultimo-estudo-meta">' + esc(item.meta) + '</div>' +
+          '</div>' +
+          '<button type="button" class="ultimo-estudo-cta' + (item.pdf ? ' ultimo-estudo-cta-pdf' : '') + '">' +
+          (item.pdf ? 'Retomar PDF · pág. ' + item.pdf.pagina : 'Estudar novamente') +
+          '</button>';
+        cardEl.querySelector('.ultimo-estudo-cta').onclick = () => {
+          if (item.pdf && window.Biblioteca && typeof window.Biblioteca.abrirMaterial === 'function') {
+            window.Biblioteca.abrirMaterial(item.pdf.id, item.pdf.pagina);
+          } else if (api && typeof api.estudarTopico === 'function') {
+            api.estudarTopico(item.topicoId, item.disciplinaId);
+          } else {
+            location.hash = '#timer';
+          }
+        };
+        trilha.append(cardEl);
+      });
+      painelEstudos.append(trilha);
+      const btnPrev = nav.querySelector('[data-dir="-1"]');
+      const btnNext = nav.querySelector('[data-dir="1"]');
+      const atualizarSetas = () => {
+        const max = Math.max(0, trilha.scrollWidth - trilha.clientWidth - 2);
+        btnPrev.disabled = trilha.scrollLeft <= 2;
+        btnNext.disabled = trilha.scrollLeft >= max;
+      };
+      btnPrev.onclick = () => { trilha.scrollBy({ left: -300, behavior: 'smooth' }); };
+      btnNext.onclick = () => { trilha.scrollBy({ left: 300, behavior: 'smooth' }); };
+      trilha.addEventListener('scroll', atualizarSetas, { passive: true });
+      requestAnimationFrame(atualizarSetas);
+    } else {
+      painelEstudos.innerHTML =
+        '<div class="inicio-vazio inicio-vazio-compacto">' +
+        '<strong>Nenhum estudo registrado ainda</strong>' +
+        '<p>Assim que você estudar um tópico ou abrir um PDF, seus estudos recentes aparecerão aqui para retomar com 1 clique.</p>' +
+        '</div>';
+    }
+    bloco.append(painelEstudos);
+
+    let painelRevisoes = null;
+    if (sugestoesAtivas) {
+      painelRevisoes = document.createElement('div');
+      painelRevisoes.className = 'ultimos-revisoes-painel';
+      painelRevisoes.dataset.painel = 'revisoes';
+      if (itensRevisao.length) {
+        if (subRevisao) painelRevisoes.append(subRevisao);
+        itensRevisao.slice(0, 3).forEach(el => painelRevisoes.append(el));
+      } else {
+        painelRevisoes.innerHTML =
+          '<div class="inicio-vazio inicio-vazio-compacto">' +
+          '<svg class="nav-ic" aria-hidden="true"><use href="#ic-revisoes"/></svg>' +
+          '<strong>Nenhuma revisão pendente</strong>' +
+          '<p>As próximas revisões aparecerão aqui conforme seu planejamento.</p>' +
+          '</div>';
+      }
+      bloco.append(painelRevisoes);
+    }
+
+    const ativarAba = (aba) => {
+      const emEstudos = aba === 'estudos' || !painelRevisoes;
+      painelEstudos.hidden = !emEstudos;
+      if (painelRevisoes) painelRevisoes.hidden = emEstudos;
+      nav.hidden = !emEstudos || !ultimos.length;
+      linkRev.hidden = emEstudos;
+      sub.textContent = emEstudos
+        ? 'Retome seus estudos recentes com 1 clique'
+        : (itensRevisao.length ? 'Revisões agendadas para manter a memória em dia' : 'Tudo em dia por aqui');
+      cab.querySelectorAll('.ultimos-aba').forEach(b => {
+        const ativo = b.dataset.aba === (emEstudos ? 'estudos' : 'revisoes');
+        b.classList.toggle('ativa', ativo);
+        b.setAttribute('aria-selected', String(ativo));
+      });
+    };
+    cab.querySelectorAll('.ultimos-aba').forEach(b => {
+      b.onclick = () => ativarAba(b.dataset.aba);
+    });
+    ativarAba(abaInicial);
+    if (revisoesOrig) revisoesOrig.remove();
+    return bloco;
+  }
   function aplicar(raiz, state, D, api) {
     if (!state.plano) return;
     const card = (classe, html) => { const e = document.createElement('section'); e.className = 'card ' + classe; e.innerHTML = html; return e; };
@@ -152,7 +416,11 @@
     const semana = raiz.querySelector('.inicio-semana');
     const secundarios = document.createElement('div'); secundarios.className = 'hoje-secundarios';
     if (semana) secundarios.append(semana);
-    ['.painel-disciplinas-card','.revisoes-hoje-card','.inicio-revisoes'].forEach(sel => { const e = raiz.querySelector(sel); if(e) secundarios.append(e); });
+    const disciplinasOrig = raiz.querySelector('.painel-disciplinas-card');
+    if (disciplinasOrig) secundarios.append(disciplinasOrig);
+    const revisoesOrig = raiz.querySelector('.revisoes-hoje-card, .inicio-revisoes');
+    const estudosRevisoes = montarBlocoEstudosRevisoes(state, D, api, revisoesOrig);
+    if (estudosRevisoes) secundarios.append(estudosRevisoes);
     const conquistas = raiz.querySelector('.conquistas-card');
     if (conquistas) {
       conquistas.classList.remove('conquistas-compactas');
@@ -165,7 +433,6 @@
         const status=document.createElement('small'); status.textContent=b.classList.contains('ganha')?'Concluído':'Em progresso'; b.append(status);
       });
     }
-    secundarios.querySelectorAll('.revisoes-hoje-card .fila-item').forEach((e,i)=>{if(i>1)e.remove();});
     const antigo = raiz.querySelector('.inicio-grade'), cab = raiz.querySelector('.home-cab');
     const fragmento=document.createDocumentFragment();
     if(conquistas) fragmento.append(conquistas);
@@ -188,7 +455,7 @@
     compor(raiz, state.config, {
       achievements: conquistas, study: dia, exam: lateral.querySelector('.hoje-prova'), goals: metas,
       performance: resumo.children[0], syllabus: resumo.children[1], quote: fraseCard,
-      week: semana, subjects: disciplinas, reviews: secundarios.querySelector('.revisoes-hoje-card, .inicio-revisoes')
+      week: semana, subjects: disciplinas, reviews: estudosRevisoes
     }, [painel, resumo, secundarios]);
 
   }

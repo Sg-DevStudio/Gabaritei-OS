@@ -66,8 +66,12 @@
   function vinculo(m) {
     return m.vinculos?.find((v) => v.planoId === ctx.state.planoAtivoId);
   }
+  function fecharToastRetomar() {
+    document.querySelectorAll('.pdf-retomar-toast').forEach((el) => el.remove());
+  }
   function abrir(m, pagina, vinculoExato) {
     if (!m) throw Error('Material indisponível. Confira a lixeira.');
+    fecharToastRetomar();
     if (m.url) {
       if (/^https:\/\//i.test(m.url)) g.open(m.url, '_blank', 'noopener,noreferrer');
       return;
@@ -1128,6 +1132,7 @@
   function montar(c) {
     ctx = c;
     const { conteudo, rota, state } = c;
+    fecharToastRetomar();
     if (rota === 'cadernos') {
       if (location.hash.startsWith('#cadernos?')) {
         const params = new URLSearchParams(location.hash.slice(location.hash.indexOf('?') + 1));
@@ -1161,17 +1166,52 @@
           alvo.prepend(sugestao);
         }
       }
-      if (ultimo) {
-        const retomar = document.createElement('button');
-        retomar.type = 'button';
-        retomar.className = 'botao-quieto';
-        retomar.textContent =
-          'Retomar ' + ultimo.nome + ' · pág. ' + (vinculo(ultimo)?.leitura || ultimo).paginaAtual;
-        retomar.onclick = (e) => {
-          e.stopPropagation();
-          abrir(ultimo).catch((err) => ctx.toast(err.message, 'erro'));
-        };
-        alvo.insertBefore(retomar, alvo.querySelector(':scope > .hoje-ainda'));
+      if (ultimo && !document.body.classList.contains('login-gate') && !document.querySelector('.pdf-reader-overlay')) {
+        const leitura = vinculo(ultimo)?.leitura || ultimo;
+        const pagAtual = Math.max(1, Number(leitura.paginaAtual) || 1);
+        const totalPags = Math.max(0, Number(ultimo.totalPaginas || leitura.totalPaginas) || 0);
+        const pct = totalPags > 0 ? Math.min(100, Math.round((pagAtual / totalPags) * 100)) : 0;
+        const chave = ultimo.id + ':' + pagAtual;
+        let dispensado = false;
+        try {
+          dispensado = sessionStorage.getItem('gabaritei-pdf-retomar-dispensado') === chave;
+        } catch (_) {}
+        if (!dispensado) {
+          const toastEl = document.createElement('aside');
+          toastEl.className = 'pdf-retomar-toast';
+          toastEl.setAttribute('aria-label', 'Continuar leitura de PDF');
+          const subTexto = totalPags > 0 ? 'Pág. ' + pagAtual + ' de ' + totalPags + ' · ' + pct + '%' : 'Pág. ' + pagAtual;
+          toastEl.innerHTML =
+            '<div class="pdf-retomar-toast-topo">' +
+            '<span class="pdf-retomar-badge" aria-hidden="true">PDF</span>' +
+            '<div class="pdf-retomar-texto">' +
+            '<span class="pdf-retomar-selo">Continuar leitura</span>' +
+            '<strong class="pdf-retomar-nome" title="' + esc(ultimo.nome) + '">' + esc(ultimo.nome) + '</strong>' +
+            '</div>' +
+            '<button type="button" class="pdf-retomar-fechar" aria-label="Dispensar aviso de retomar PDF" title="Dispensar">×</button>' +
+            '</div>' +
+            (totalPags > 0
+              ? '<div class="pdf-retomar-progresso" aria-hidden="true"><span style="width:' + pct + '%"></span></div>'
+              : '') +
+            '<div class="pdf-retomar-rodape">' +
+            '<span class="pdf-retomar-meta">' + esc(subTexto) + '</span>' +
+            '<button type="button" class="pdf-retomar-acao">Retomar</button>' +
+            '</div>';
+          toastEl.querySelector('.pdf-retomar-fechar').onclick = (e) => {
+            e.stopPropagation();
+            try {
+              sessionStorage.setItem('gabaritei-pdf-retomar-dispensado', chave);
+            } catch (_) {}
+            toastEl.classList.add('saindo');
+            setTimeout(() => toastEl.remove(), 170);
+          };
+          toastEl.querySelector('.pdf-retomar-acao').onclick = (e) => {
+            e.stopPropagation();
+            fecharToastRetomar();
+            abrir(ultimo).catch((err) => ctx.toast(err.message, 'erro'));
+          };
+          document.body.append(toastEl);
+        }
       }
     }
   }
@@ -1196,6 +1236,15 @@
     abrirBiblioteca: () => biblioteca(),
     abrirErros: () => simulado(),
     abrirBusca: () => busca(),
+    abrirMaterial: (materialId, pagina) => {
+      if (!ctx) return Promise.resolve();
+      const m = ativos().find((item) => item.id === materialId);
+      if (!m) {
+        ctx.toast('PDF não encontrado na biblioteca.', 'erro');
+        return Promise.resolve();
+      }
+      return Promise.resolve(abrir(m, pagina)).catch((err) => ctx.toast(err.message, 'erro'));
+    },
     contarErros: () => pendentes().length,
     async associar(m, url) {
       const id = vinculo(m)?.disciplinaId;

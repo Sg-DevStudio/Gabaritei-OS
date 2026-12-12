@@ -14031,7 +14031,17 @@
     // Links de apoio e avisos não desaparecem; ficam depois da atividade do dia.
     const apoio = raiz.querySelector('.hoje-links-apoio'); if (apoio) raiz.append(apoio);
     reposicionarTopoInicio(raiz);
-    if (window.InicioLayout) window.InicioLayout.aplicar(raiz, state, D, {metas:abrirMetasHoje, prova:abrirEditarProva});
+    if (window.InicioLayout) window.InicioLayout.aplicar(raiz, state, D, {
+      metas: abrirMetasHoje,
+      prova: abrirEditarProva,
+      estudarTopico: function (topicoId, disciplinaId) {
+        if (topicoId) { timerPreselecao = topicoId; location.hash = '#timer'; return; }
+        const d = disciplinaId && D.disciplinaPorId(state, disciplinaId);
+        const primeiro = d && d.topicos && d.topicos.find(function (t) { return !t.orfao; });
+        if (primeiro) { timerPreselecao = primeiro.id; location.hash = '#timer'; }
+        else abrirRegistro({ disciplinaId: disciplinaId || null });
+      }
+    });
   }
 
   function reposicionarTopoInicio(raiz) {
