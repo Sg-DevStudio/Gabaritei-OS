@@ -406,14 +406,29 @@
     barra.className = 'bib-bar bib-tools';
     barra.innerHTML =
       btn('buscar', 'Buscar') +
-      btn('indice', 'Índice e miniaturas') +
       btn('marcador', '☆ Página') +
       btn('foco', 'Foco') +
+      btn('telacheia', 'Tela cheia') +
       btn('resumo', 'Destaques') +
       btn('original', 'Original') +
       btn('timer', '▶ Iniciar') +
       btn('fim', 'Finalizar estudo');
-    overlay.querySelector('.pdf-rd-toolbar').after(barra);
+    const studySlot = overlay.querySelector('[data-rd-study-slot]');
+    if (studySlot) studySlot.append(barra);
+    else overlay.querySelector('.pdf-rd-toolbar').after(barra);
+    const btnTelaCheia = barra.querySelector('[data-bib=telacheia]');
+    const emTelaCheia = () => document.fullscreenElement === overlay || overlay.classList.contains('pdf-rd-fullscreen');
+    const sincronizarTelaCheia = () => {
+      const ativo = emTelaCheia();
+      overlay.classList.toggle('is-fullscreen', ativo);
+      if (btnTelaCheia) {
+        btnTelaCheia.textContent = ativo ? 'Sair da tela cheia' : 'Tela cheia';
+        btnTelaCheia.setAttribute('aria-pressed', String(ativo));
+      }
+      renderizarPagina();
+    };
+    document.addEventListener('fullscreenchange', sincronizarTelaCheia);
+    overlay.addEventListener('pdf-rd-fullscreen-change', sincronizarTelaCheia);
     const timer = barra.querySelector('[data-bib=timer]');
     const paginas = new Set();
     let inicio = 0,
@@ -566,8 +581,28 @@
         });
       }
       if (a === 'foco') {
-        b.textContent = overlay.classList.toggle('bib-foco') ? 'Sair do foco' : 'Foco';
+        const ativo = overlay.classList.toggle('bib-foco');
+        b.textContent = ativo ? 'Sair do foco' : 'Foco';
+        b.setAttribute('aria-pressed', String(ativo));
         renderizarPagina();
+      }
+      if (a === 'telacheia') {
+        if (emTelaCheia()) {
+          overlay.classList.remove('pdf-rd-fullscreen');
+          if (document.fullscreenElement === overlay && document.exitFullscreen) {
+            document.exitFullscreen().catch(() => sincronizarTelaCheia());
+          } else {
+            sincronizarTelaCheia();
+          }
+        } else if (overlay.requestFullscreen) {
+          overlay.requestFullscreen().catch(() => {
+            overlay.classList.add('pdf-rd-fullscreen');
+            sincronizarTelaCheia();
+          });
+        } else {
+          overlay.classList.add('pdf-rd-fullscreen');
+          sincronizarTelaCheia();
+        }
       }
       if (a === 'resumo') resumo();
       if (a === 'original') {
@@ -607,6 +642,7 @@
         m.marcadores = [...set].sort((a, b) => a - b);
         salvar();
         atualizarPagina();
+        overlay.dispatchEvent(new CustomEvent('pdf-rd-marcadores-change'));
       }
       if (a === 'buscar') {
         const d = dialogo(
@@ -639,33 +675,78 @@
         d.querySelector('input').focus();
       }
       if (a === 'indice') {
+        const marks = (m.marcadores || []).slice().sort((x, y) => x - y);
         const d = dialogo(
           'Índice e páginas',
-          '<div class="bib-bar">' +
-            (m.marcadores || []).map((n) => btn(String(n), '★ ' + n)).join('') +
-            '</div><div data-indice></div><div class="bib-mini"></div>',
+          '<div class="bib-idx-tabs" role="tablist">' +
+            '<button type="button" class="bib-idx-tab" role="tab" data-idx-tab="sumario" aria-selected="true">Sumário <span class="mono" data-idx-cnt-sumario></span></button>' +
+            '<button type="button" class="bib-idx-tab" role="tab" data-idx-tab="miniaturas" aria-selected="false">Miniaturas <span class="mono">(' + doc.numPages + ')</span></button>' +
+            '<button type="button" class="bib-idx-tab" role="tab" data-idx-tab="marcadores" aria-selected="false">Marcadores <span class="mono">(' + marks.length + ')</span></button>' +
+          '</div>' +
+          '<div class="bib-indice-lista" data-indice data-idx-pane="sumario"></div>' +
+          '<div class="bib-mini" data-idx-pane="miniaturas" hidden></div>' +
+          '<div class="bib-marcadores-lista" data-idx-pane="marcadores" hidden>' +
+            (marks.length
+              ? marks.map((n) => '<button type="button" class="bib-idx-row' + (n === st.pagina ? ' is-current' : '') + '" data-bib="' + n + '"><span class="bib-idx-row-titulo">★ Página ' + n + '</span><span class="bib-idx-row-pag mono">Pág. ' + n + '</span></button>').join('')
+              : '<p class="sub">Nenhuma página favoritada ainda. Use <strong>☆ Página</strong> no leitor para marcar.</p>') +
+          '</div>',
         );
-        acoes(d, (n) => ir(d, Number(n)));
-        const listar = async (entries) => {
+        const selecionarAbaIdx = (nome) => {
+          d.querySelectorAll('[data-idx-tab]').forEach((t) => {
+            t.setAttribute('aria-selected', String(t.dataset.idxTab === nome));
+          });
+          d.querySelectorAll('[data-idx-pane]').forEach((p) => {
+            p.hidden = p.dataset.idxPane !== nome;
+          });
+        };
+        d.querySelectorAll('[data-idx-tab]').forEach((t) => {
+          t.onclick = () => selecionarAbaIdx(t.dataset.idxTab);
+        });
+        acoes(d, (n) => {
+          const pag = Number(n);
+          if (Number.isFinite(pag) && pag >= 1) ir(d, pag);
+        });
+        const indiceHost = d.querySelector('[data-indice]');
+        let totalSumario = 0;
+        const listar = async (entries, nivel) => {
           for (const item of entries || []) {
             const dest = typeof item.dest === 'string' ? await doc.getDestination(item.dest) : item.dest;
             if (dest) {
               const n = 1 + (typeof dest[0] === 'number' ? dest[0] : await doc.getPageIndex(dest[0]));
-              d.querySelector('[data-indice]').insertAdjacentHTML('beforeend', btn(String(n), item.title));
+              totalSumario++;
+              const row = document.createElement('button');
+              row.type = 'button';
+              row.className = 'bib-idx-row' + (n === st.pagina ? ' is-current' : '');
+              row.dataset.bib = String(n);
+              row.style.setProperty('--idx-nivel', String(Math.min(3, nivel || 0)));
+              const tit = document.createElement('span');
+              tit.className = 'bib-idx-row-titulo';
+              tit.textContent = item.title || ('Página ' + n);
+              const pg = document.createElement('span');
+              pg.className = 'bib-idx-row-pag mono';
+              pg.textContent = 'Pág. ' + n;
+              row.append(tit, pg);
+              indiceHost.append(row);
             }
-            await listar(item.items);
+            await listar(item.items, (nivel || 0) + 1);
           }
         };
-        await listar(await doc.getOutline());
+        await listar(await doc.getOutline(), 0);
+        const cntSum = d.querySelector('[data-idx-cnt-sumario]');
+        if (cntSum) cntSum.textContent = totalSumario ? '(' + totalSumario + ')' : '';
+        if (!totalSumario) {
+          indiceHost.innerHTML = '<p class="sub">Este PDF não possui sumário embutido. Use a aba <strong>Miniaturas</strong> para navegar pelas páginas.</p>';
+          selecionarAbaIdx('miniaturas');
+        }
         const obs = new IntersectionObserver(
           async (entries) => {
             for (const e of entries) {
               if (!e.isIntersecting || !d.open) continue;
               obs.unobserve(e.target);
               const page = await doc.getPage(+e.target.dataset.bib);
-              const viewport = page.getViewport({ scale: 100 / page.getViewport({ scale: 1 }).width });
+              const viewport = page.getViewport({ scale: 120 / page.getViewport({ scale: 1 }).width });
               const canvas = document.createElement('canvas');
-              canvas.width = 100;
+              canvas.width = 120;
               canvas.height = viewport.height;
               e.target.prepend(canvas);
               await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
@@ -674,11 +755,17 @@
           { root: d },
         );
         d.addEventListener('close', () => obs.disconnect());
+        const miniHost = d.querySelector('.bib-mini');
         for (let i = 1; i <= doc.numPages; i++) {
           const el = document.createElement('button');
+          el.type = 'button';
+          el.className = 'bib-mini-item' + (i === st.pagina ? ' is-current' : '');
           el.dataset.bib = i;
-          el.textContent = i;
-          d.querySelector('.bib-mini').append(el);
+          const lbl = document.createElement('span');
+          lbl.className = 'bib-mini-label mono';
+          lbl.textContent = 'Pág. ' + i;
+          el.append(lbl);
+          miniHost.append(el);
           obs.observe(el);
         }
       }
@@ -689,7 +776,7 @@
         (m.marcadores?.includes(st.pagina) ? '★' : '☆') + ' Página';
       m.ultimaLeitura = agora();
     }
-    return { atualizarPagina, fechar: () => clearInterval(interval), temTempo: () => decorrido() > 0 };
+    return { atualizarPagina, fechar: () => { clearInterval(interval); document.removeEventListener('fullscreenchange', sincronizarTelaCheia); overlay.removeEventListener('pdf-rd-fullscreen-change', sincronizarTelaCheia); }, temTempo: () => decorrido() > 0 };
   }
 
   function registrarQuestao(b, q, campos) {

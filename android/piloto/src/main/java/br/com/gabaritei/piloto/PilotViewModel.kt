@@ -36,6 +36,7 @@ class PilotViewModel(application: Application) : AndroidViewModel(application) {
     val rawSnapshot=MutableStateFlow(StateCompat.empty().toString())
     val ready=MutableStateFlow(false)
     private val enrollmentLock=Mutex()
+    @Volatile private var lastForegroundSyncMs=0L
     private val catalog=MutableStateFlow<List<Plan>>(emptyList())
     val catalogStatus=MutableStateFlow("Catálogo offline")
     val catalogBusy=MutableStateFlow(false)
@@ -81,10 +82,10 @@ class PilotViewModel(application: Application) : AndroidViewModel(application) {
                             if(settings.value==null){val active=JSONObject(raw).optString("planoAtivoId");val p=plans.value.find{it.id==active};if(p!=null)d.settings(Settings(planId=p.id,topicId=p.topics.firstOrNull()?.id.orEmpty()))}
                             ready.value=true
                         }}
-                        cloud.observe(a.uid){synchronize()}
-                        launch{d.pending().debounce(800).collect{pendingCount.value=it.size;if(it.isNotEmpty())cloud.synchronize(a.uid,d)}}
+                        launch{d.pending().debounce(300).collect{pendingCount.value=it.size;if(it.isNotEmpty())cloud.synchronize(a.uid,d)}}
                         launch{
                             try {
+                                lastForegroundSyncMs=SystemClock.elapsedRealtime()
                                 withTimeout(15000){cloud.synchronize(a.uid,d)}
                                 if(!cloud.status.value.failed){
                                     val applied=d.currentSnapshot()?.json
@@ -93,7 +94,10 @@ class PilotViewModel(application: Application) : AndroidViewModel(application) {
                             } catch(_:TimeoutCancellationException){
                                 if(account.value?.uid==a.uid)cloud.status.value=SyncStatus("A nuvem está demorando. Seus dados continuam disponíveis neste aparelho.",failed=true)
                             } finally {
-                                if(account.value?.uid==a.uid)firstSyncPending.value=false
+                                if(account.value?.uid==a.uid){
+                                    firstSyncPending.value=false
+                                    cloud.observe(a.uid){meta->synchronize(hintedMeta=meta)}
+                                }
                             }
                         }
                     }
@@ -122,7 +126,8 @@ class PilotViewModel(application: Application) : AndroidViewModel(application) {
         timer.value?.let{d.timer(it.copy(seconds=elapsed(it),startedElapsed=null))}
         StudyTimerService.stop(getApplication());if(account.value?.uid==uid)cloud.signOut()
     }
-    fun synchronize(force:Boolean=false){val uid=account.value?.uid?:return;viewModelScope.launch{cloud.synchronize(uid,dao(uid),force)}}
+    fun synchronize(force:Boolean=false,hintedMeta:Map<String,Any>?=null){val uid=account.value?.uid?:return;lastForegroundSyncMs=SystemClock.elapsedRealtime();viewModelScope.launch{cloud.synchronize(uid,dao(uid),force,hintedMeta)}}
+    fun synchronizeIfStale(minIntervalMs:Long=8_000L){if(account.value==null||!online.value||cloud.status.value.busy)return;val now=SystemClock.elapsedRealtime();if(now-lastForegroundSyncMs<minIntervalMs)return;synchronize()}
     fun keepRemote(){val uid=account.value?.uid?:return;viewModelScope.launch{val d=dao(uid);d.archivePending();cloud.synchronize(uid,d)}}
     fun importGuest(){val uid=account.value?.uid?:return;viewModelScope.launch{
         try{

@@ -211,7 +211,10 @@
 
     const planos = ctx.planos ? ctx.planos() : [];
     const planoAtivoId = ctx.planoAtivoId ? ctx.planoAtivoId() : (planos[0] && planos[0].id || '');
-    let planoSelecionadoId = planoAtivoId || (planos[0] && planos[0].id || '');
+    let planoSelecionadoId = s.planoSelecionadoId && planos.some(p => p.id === s.planoSelecionadoId)
+      ? s.planoSelecionadoId
+      : (planoAtivoId || (planos[0] && planos[0].id || ''));
+    s.planoSelecionadoId = planoSelecionadoId;
 
     // Modal + PDF (Enviar novo ou Reaproveitar da biblioteca)
     const modalPdf = root.querySelector('#qia-modal-pdf');
@@ -583,9 +586,9 @@
       modalQuestoes.showModal();
     }
 
-    // Estado da visão única (busca rápida + disciplina expandida)
-    let buscaMat = '';
-    let disciplinaAtivaId = '';
+    // Estado persistente da visão única (sobrevive a re-renders de sincronização)
+    let buscaMat = s.buscaMat || '';
+    let disciplinaAtivaId = s.disciplinaAtivaId || '';
     const normTexto = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
     function renderAssuntosPdfs() {
@@ -607,6 +610,9 @@
       if (!disciplinaAtivaId || !discs.some(d => d.id === disciplinaAtivaId)) {
         disciplinaAtivaId = discs[0] ? discs[0].id : '';
       }
+      s.planoSelecionadoId = planoAtual.id;
+      s.disciplinaAtivaId = disciplinaAtivaId;
+      s.buscaMat = buscaMat;
 
       const termo = normTexto(buscaMat.trim());
       const buscando = termo.length > 0;
@@ -629,9 +635,9 @@
             '</div>' +
           '</div>';
         const selPlano = host.querySelector('[data-mat-plano-select]');
-        if (selPlano) selPlano.onchange = () => { planoSelecionadoId = selPlano.value; disciplinaAtivaId = ''; renderAssuntosPdfs(); };
+        if (selPlano) selPlano.onchange = () => { planoSelecionadoId = selPlano.value; s.planoSelecionadoId = planoSelecionadoId; disciplinaAtivaId = ''; s.disciplinaAtivaId = ''; renderAssuntosPdfs(); };
         const inputBusca = host.querySelector('[data-mat-busca]');
-        if (inputBusca) inputBusca.oninput = () => { buscaMat = inputBusca.value; renderAssuntosPdfs(); };
+        if (inputBusca) inputBusca.oninput = () => { buscaMat = inputBusca.value; s.buscaMat = buscaMat; renderAssuntosPdfs(); };
       } else {
         const selPlano = host.querySelector('[data-mat-plano-select]');
         if (selPlano && selPlano.value !== planoAtual.id) selPlano.value = planoAtual.id;
@@ -704,7 +710,7 @@
             const prog = M.progressoLeitura(vinculo?.leitura || mat);
             const nPlanos = M.contarPlanosVinculados(mat);
             const anots = (mat.marcacoes || []).length;
-            return '<div class="mat-pdf-chip-wrap"><button type="button" class="mat-pdf-chip" data-topico-id="' + esc(top.id) + '" data-plano-id="' + esc(planoAtual.id) + '" data-mat-abrir="' + esc(mat.id) + '" data-mat-sub="' + esc(disc.nome + ' · ' + top.nome) + '">' +
+            return '<div class="mat-pdf-chip-wrap"><button type="button" class="mat-pdf-chip" data-disc-id="' + esc(disc.id) + '" data-topico-id="' + esc(top.id) + '" data-plano-id="' + esc(planoAtual.id) + '" data-mat-abrir="' + esc(mat.id) + '" data-mat-sub="' + esc(disc.nome + ' · ' + top.nome) + '">' +
               '<span class="mat-pdf-badge">PDF</span><span class="mat-pdf-chip-info"><strong>' + esc(mat.nome) + '</strong><small class="mono">' +
               (prog.totalPaginas ? 'Pág. ' + prog.paginaAtual + '/' + prog.totalPaginas + ' (' + prog.pct + '%)' : 'Abrir no leitor') +
               (anots ? ' · ' + anots + (anots === 1 ? ' marcação' : ' marcações') : '') +
@@ -734,6 +740,7 @@
         det.addEventListener('toggle', () => {
           if (det.open && !buscando) {
             disciplinaAtivaId = det.dataset.matDiscId;
+            s.disciplinaAtivaId = disciplinaAtivaId;
             if (indexHost) {
               indexHost.querySelectorAll('[data-mat-ir-disc]').forEach(b => b.classList.toggle('is-active', b.dataset.matIrDisc === disciplinaAtivaId));
             }
@@ -771,7 +778,13 @@
       });
 
       listHost.querySelectorAll('[data-mat-abrir]').forEach(btn => {
-        btn.onclick = () => {
+        btn.onclick = (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          if (btn.dataset.discId) {
+            disciplinaAtivaId = btn.dataset.discId;
+            s.disciplinaAtivaId = disciplinaAtivaId;
+          }
           const mat = (ctx.materiais ? ctx.materiais() : []).find(x => x && x.id === btn.dataset.matAbrir);
           if (!mat || !window.GabariteiPdfReader) return;
           window.GabariteiPdfReader.abrir({

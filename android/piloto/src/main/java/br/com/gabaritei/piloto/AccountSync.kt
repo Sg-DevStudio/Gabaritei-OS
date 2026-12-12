@@ -11,7 +11,15 @@ import com.google.firebase.FirebaseOptions
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.firestore.*
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
@@ -23,22 +31,64 @@ import java.util.UUID
 
 data class Account(val uid:String,val email:String,val name:String)
 data class SyncStatus(val text:String="Entrar para sincronizar",val busy:Boolean=false,val conflict:Boolean=false,val failed:Boolean=false)
+
+internal data class SnapshotFingerprint(val rev:Long,val syncGeneration:String,val updatedAt:String)
+
+internal object SyncFastPath {
+    fun fingerprintFromJson(json:String?):SnapshotFingerprint? {
+        if(json.isNullOrBlank())return null
+        val cfg=runCatching{JSONObject(json).optJSONObject("config")}.getOrNull()?:return null
+        val rev=cfg.optLong("rev",0L)
+        val gen=cfg.optString("syncGeneration")
+        val updatedAt=cfg.optString("atualizadoEm")
+        if(rev<=0L||gen.isBlank()||updatedAt.isBlank())return null
+        return SnapshotFingerprint(rev,gen,updatedAt)
+    }
+    fun fingerprintFromMeta(meta:Map<String,Any>?):SnapshotFingerprint? {
+        if(meta==null)return null
+        if((meta["formato"] as? Number)?.toInt()!=2)return null
+        val rev=(meta["rev"] as? Number)?.toLong()?:0L
+        val gen=(meta["syncGeneration"] as? String).orEmpty()
+        val updatedAt=(meta["updatedAt"] as? String).orEmpty()
+        if(rev<=0L||gen.isBlank()||updatedAt.isBlank())return null
+        return SnapshotFingerprint(rev,gen,updatedAt)
+    }
+    fun shouldIgnoreSnapshot(meta:Map<String,Any>?,localClientId:String,known:SnapshotFingerprint?):Boolean {
+        if(meta==null)return true
+        if((meta["clientId"] as? String)==localClientId)return true
+        val fp=fingerprintFromMeta(meta)
+        return fp!=null&&known!=null&&fp==known
+    }
+    fun metaMatchesLocal(meta:Map<String,Any>?,localJson:String?):Boolean {
+        val remoteFp=fingerprintFromMeta(meta)?:return false
+        val localFp=fingerprintFromJson(localJson)?:return false
+        return remoteFp==localFp
+    }
+}
+
 class AccountSync(private val context:Context, firebaseApp:FirebaseApp?=null) {
     val auth:FirebaseAuth
     private val cloud:FirebaseFirestore
     val account=MutableStateFlow<Account?>(null)
     val status=MutableStateFlow(SyncStatus())
     private val lock=Mutex()
+    private val backgroundScope=CoroutineScope(SupervisorJob()+Dispatchers.IO)
     private val clientId="android-"+UUID.randomUUID().toString()
     private var listener:ListenerRegistration?=null
     private var authListener:FirebaseAuth.AuthStateListener
+    @Volatile private var lastConfirmedUid:String?=null
+    @Volatile private var lastConfirmed:SnapshotFingerprint?=null
     init {
         if(firebaseApp==null&&FirebaseApp.getApps(context).none{it.name==FirebaseApp.DEFAULT_APP_NAME})FirebaseApp.initializeApp(context,FirebaseOptions.Builder()
             .setApplicationId(context.getString(R.string.firebase_app_id)).setApiKey(context.getString(R.string.firebase_api_key)).setProjectId(context.getString(R.string.firebase_project_id)).build())
         val app=firebaseApp?:FirebaseApp.getInstance()
         auth=FirebaseAuth.getInstance(app);cloud=FirebaseFirestore.getInstance(app)
         account.value=auth.currentUser?.let{Account(it.uid,it.email.orEmpty(),it.displayName.orEmpty())}
-        authListener=FirebaseAuth.AuthStateListener{a->account.value=a.currentUser?.let{Account(it.uid,it.email.orEmpty(),it.displayName.orEmpty())}}
+        authListener=FirebaseAuth.AuthStateListener{a->
+            val next=a.currentUser?.let{Account(it.uid,it.email.orEmpty(),it.displayName.orEmpty())}
+            if(next?.uid!=lastConfirmedUid){lastConfirmedUid=null;lastConfirmed=null}
+            account.value=next
+        }
         auth.addAuthStateListener(authListener)
     }
     suspend fun publicCatalog():org.json.JSONArray {
@@ -54,14 +104,28 @@ class AccountSync(private val context:Context, firebaseApp:FirebaseApp?=null) {
         require(JSONObject(String(Base64.decode(token.split('.')[1],Base64.URL_SAFE))).optString("nonce")==nonce){"A resposta do login não corresponde a este pedido."}
         auth.signInWithCredential(GoogleAuthProvider.getCredential(token,null)).await()
     }
-    suspend fun signOut(){auth.signOut();runCatching{CredentialManager.create(context).clearCredentialState(ClearCredentialStateRequest())};status.value=SyncStatus()}
-    fun observe(uid:String,onRemote:()->Unit) {
+    suspend fun signOut(){
+        lastConfirmedUid=null;lastConfirmed=null
+        auth.signOut();runCatching{CredentialManager.create(context).clearCredentialState(ClearCredentialStateRequest())};status.value=SyncStatus()
+    }
+    fun observe(uid:String,onRemote:(Map<String,Any>?)->Unit) {
         listener?.remove()
         listener=cloud.document("users/$uid/state/current").addSnapshotListener{snap,error->
             if(account.value?.uid!=uid)return@addSnapshotListener
             if(error!=null){status.value=SyncStatus("Não foi possível atualizar a nuvem. Seus dados continuam no aparelho.",failed=true)}
-            else if(snap!=null&&!snap.metadata.isFromCache)onRemote()
+            else if(snap!=null&&!snap.metadata.isFromCache){
+                val data=snap.data
+                val known=if(lastConfirmedUid==uid)lastConfirmed else null
+                if(SyncFastPath.shouldIgnoreSnapshot(data,clientId,known))return@addSnapshotListener
+                onRemote(data)
+            }
         }
+    }
+    private fun validateParts(parts:List<String>,meta:Map<String,Any>):String {
+        val json=parts.joinToString("");val cfg=JSONObject(json).optJSONObject("config")
+        require((cfg?.optLong("rev")?:0)==(meta["rev"] as? Number)?.toLong()){ "Versões inconsistentes do histórico." }
+        if(meta["syncGeneration"]!=null)require(cfg?.optString("syncGeneration")==meta["syncGeneration"]){"Versão principal inconsistente."}
+        return json
     }
     private fun read(tx:Transaction,ref:DocumentReference,meta:Map<String,Any>?):String? {
         if(meta==null)return null
@@ -73,27 +137,104 @@ class AccountSync(private val context:Context, firebaseApp:FirebaseApp?=null) {
             require((d["index"] as? Number)?.toInt()==i&&d["rev"]==meta["rev"]&&d["payload"] is String){"Uma parte do histórico está corrompida."}
             d["payload"] as String
         }
-        val json=parts.joinToString("");val cfg=JSONObject(json).optJSONObject("config")
-        require((cfg?.optLong("rev")?:0)==(meta["rev"] as? Number)?.toLong()){ "Versões inconsistentes do histórico." }
-        if(meta["syncGeneration"]!=null)require(cfg?.optString("syncGeneration")==meta["syncGeneration"]){"Versão principal inconsistente."}
-        return json
+        return validateParts(parts,meta)
     }
-    suspend fun synchronize(uid:String,dao:PilotDao,force:Boolean=false) = lock.withLock {
+    // Leitura paralela fora de transação: baixa todos os chunks ao mesmo tempo.
+    // Se uma escrita concorrente mudar a revisão no meio, retorna null para cair na leitura transacional.
+    private suspend fun readParallel(ref:DocumentReference,meta:Map<String,Any>):String? {
+        if(meta["formato"]==null){
+            val value=meta["state"] as? Map<*,*> ?: error("Histórico remoto inválido.")
+            return JSONObject(value).toString()
+        }
+        require((meta["formato"] as? Number)?.toInt()==2){"Atualize o aplicativo para ler este formato de histórico."}
+        val n=(meta["chunks"] as? Number)?.toInt()?:0;require(n in 1..24){"Metadados do histórico inválidos."}
+        val expectedRev=(meta["rev"] as? Number)?.toLong()?:return null
+        val docs=coroutineScope {
+            (0 until n).map { i ->
+                async { ref.parent.document("${ref.id}-chunk-${i.toString().padStart(2,'0')}").get(Source.SERVER).await().data }
+            }.awaitAll()
+        }
+        val parts=ArrayList<String>(n)
+        for(i in 0 until n){
+            val d=docs[i]?:return null
+            val idx=(d["index"] as? Number)?.toInt()
+            val partRev=(d["rev"] as? Number)?.toLong()
+            val payload=d["payload"] as? String
+            if(idx!=i||partRev!=expectedRev||payload==null)return null
+            parts+=payload
+        }
+        return runCatching{validateParts(parts,meta)}.getOrNull()
+    }
+    private fun rememberConfirmed(uid:String,json:String?,meta:Map<String,Any>?=null) {
+        val fp=SyncFastPath.fingerprintFromMeta(meta)?:SyncFastPath.fingerprintFromJson(json)
+        if(fp!=null){lastConfirmedUid=uid;lastConfirmed=fp}
+    }
+    private fun scheduleDailyBackup(uid:String,previousJson:String?) {
+        if(previousJson.isNullOrBlank())return
+        val today=LocalDate.now()
+        val prefs=context.getSharedPreferences("sync_backups",Context.MODE_PRIVATE)
+        val prefKey="backup_day_$uid"
+        if(prefs.getString(prefKey,null)==today.toString())return
+        backgroundScope.launch {
+            runCatching {
+                if(account.value?.uid!=uid)return@launch
+                val backupRef=cloud.document("users/$uid/state/backup-${today.dayOfWeek.value%7}")
+                val old=JSONObject(previousJson);val oldRev=old.obj("config").optLong("rev")
+                val now=Instant.now().toString()
+                cloud.runTransaction { tx ->
+                    val backupMeta=tx.get(backupRef).data
+                    if((backupMeta?.get("criadoEm") as? String)?.startsWith(today.toString())==true)return@runTransaction
+                    val parts=StateCompat.chunks(previousJson)
+                    val oldCount=(backupMeta?.get("chunks") as? Number)?.toInt()?:0
+                    parts.forEachIndexed{i,p->tx.set(backupRef.parent.document("${backupRef.id}-chunk-${i.toString().padStart(2,'0')}"),mapOf("payload" to p,"index" to i,"rev" to oldRev,"savedAt" to FieldValue.serverTimestamp()))}
+                    for(i in parts.size until minOf(24,oldCount))tx.delete(backupRef.parent.document("${backupRef.id}-chunk-${i.toString().padStart(2,'0')}"))
+                    tx.set(backupRef,mapOf("formato" to 2,"chunks" to parts.size,"criadoEm" to now,"clientId" to clientId,"rev" to oldRev,"resumo" to StateCompat.summary(old),"savedAt" to FieldValue.serverTimestamp()))
+                }.await()
+                prefs.edit().putString(prefKey,today.toString()).apply()
+            }
+        }
+    }
+    suspend fun synchronize(uid:String,dao:PilotDao,force:Boolean=false,hintedMeta:Map<String,Any>?=null) = lock.withLock {
         if(account.value?.uid!=uid)return@withLock
         val pending=dao.pendingNow()
+        val localJson=dao.currentSnapshot()?.json
         status.value=SyncStatus(if(pending.isEmpty())"Atualizando histórico…" else "Enviando ${pending.size} alterações…",true)
         try {
             val ref=cloud.document("users/$uid/state/current")
+            if(pending.isEmpty()){
+                val meta=hintedMeta?:ref.get(Source.SERVER).await().data
+                check(auth.currentUser?.uid==uid){"A conta mudou durante a sincronização."}
+                if(meta==null){
+                    if(localJson==null)dao.acceptRemote(StateCompat.empty().toString(),emptyList())
+                    status.value=SyncStatus("Sincronizado")
+                    return@withLock
+                }
+                if(SyncFastPath.metaMatchesLocal(meta,localJson)){
+                    rememberConfirmed(uid,localJson,meta)
+                    status.value=SyncStatus("Sincronizado")
+                    return@withLock
+                }
+                val fastJson=readParallel(ref,meta)
+                if(fastJson!=null){
+                    if(account.value?.uid==uid){
+                        dao.acceptRemote(fastJson,emptyList())
+                        rememberConfirmed(uid,fastJson,meta)
+                        status.value=SyncStatus("Sincronizado")
+                    }
+                    return@withLock
+                }
+            }
+            var previousForBackup:String?=null
             val result=cloud.runTransaction { tx ->
                 check(auth.currentUser?.uid==uid){"A conta mudou durante a sincronização."}
                 val meta=tx.get(ref).data
-                val previous=read(tx,ref,meta)
+                // Se o documento principal travado pela transação está na mesma revisão
+                // exata já salva no banco local (Room), evitamos reler todos os chunks em fila.
+                val previous=if(localJson!=null&&SyncFastPath.metaMatchesLocal(meta,localJson)) localJson else read(tx,ref,meta)
                 val before=previous?:StateCompat.empty().toString()
                 if(pending.isEmpty())return@runTransaction before
+                previousForBackup=previous
                 val next=JSONObject(StateCompat.apply(before,pending,force))
-                // Todos os reads, inclusive o slot do backup, precedem os writes.
-                val today=LocalDate.now();val backupRef=ref.parent.document("backup-${today.dayOfWeek.value%7}")
-                val backupMeta=if(previous!=null)tx.get(backupRef).data else null
                 val now=Instant.now().toString();val config=next.obj("config")
                 val rev=maxOf(config.optLong("rev"),(meta?.get("rev") as? Number)?.toLong()?:0)+1
                 config.put("rev",rev).put("atualizadoEm",now)
@@ -104,17 +245,17 @@ class AccountSync(private val context:Context, firebaseApp:FirebaseApp?=null) {
                     for(i in parts.size until minOf(24,oldCount))tx.delete(target.parent.document("${target.id}-chunk-${i.toString().padStart(2,'0')}"))
                     return parts.size
                 }
-                if(previous!=null&&!((backupMeta?.get("criadoEm") as? String)?.startsWith(today.toString())?:false)){
-                    val old=JSONObject(previous);val oldRev=old.obj("config").optLong("rev")
-                    val count=writeParts(backupRef,previous,oldRev,(backupMeta?.get("chunks") as? Number)?.toInt()?:0)
-                    tx.set(backupRef,mapOf("formato" to 2,"chunks" to count,"criadoEm" to now,"clientId" to clientId,"rev" to oldRev,"resumo" to StateCompat.summary(old),"savedAt" to FieldValue.serverTimestamp()))
-                }
                 check(auth.currentUser?.uid==uid){"A conta mudou durante a sincronização."}
                 val json=next.toString();val count=writeParts(ref,json,rev,(meta?.get("chunks") as? Number)?.toInt()?:0)
                 tx.set(ref,mapOf("formato" to 2,"chunks" to count,"updatedAt" to now,"clientId" to clientId,"syncGeneration" to config.getString("syncGeneration"),"rev" to rev,"resumo" to StateCompat.summary(next),"savedAt" to FieldValue.serverTimestamp()))
                 json
             }.await()
-            if(account.value?.uid==uid){dao.acceptRemote(result,pending.map{it.id});status.value=SyncStatus("Sincronizado")}
+            if(account.value?.uid==uid){
+                dao.acceptRemote(result,pending.map{it.id})
+                rememberConfirmed(uid,result)
+                status.value=SyncStatus("Sincronizado")
+                scheduleDailyBackup(uid,previousForBackup)
+            }
         } catch(e:Exception){
             if(account.value?.uid==uid){
                 val conflict=generateSequence<Throwable>(e){it.cause}.filterIsInstance<SyncConflict>().firstOrNull()
@@ -147,10 +288,14 @@ class AccountSync(private val context:Context, firebaseApp:FirebaseApp?=null) {
     internal suspend fun practiceAIStatus():String{
         val uid=auth.currentUser?.uid?:return "Entre com Google para configurar sua IA."
         val entries=listOf("groq" to "Groq", "aiPersonal" to "Gemini", "ai" to "Gemini")
+        val snaps=coroutineScope {
+            entries.map { (document, label) ->
+                async { label to cloud.document("users/$uid/privateSettings/$document").get(Source.SERVER).await() }
+            }.awaitAll()
+        }
+        check(auth.currentUser?.uid==uid){"A conta mudou."}
         val active=mutableListOf<String>()
-        for((document,label) in entries){
-            val snapshot=cloud.document("users/$uid/privateSettings/$document").get(Source.SERVER).await()
-            check(auth.currentUser?.uid==uid){"A conta mudou."}
+        for((label,snapshot) in snaps){
             if(snapshot.exists()&&active.none{it.startsWith(label)})active+="$label · ${snapshot.getString("model").orEmpty()}"
         }
         return active.joinToString("\n").ifBlank{"Conecte sua própria chave Gemini ou Groq para gerar questões."}
@@ -170,5 +315,5 @@ class AccountSync(private val context:Context, firebaseApp:FirebaseApp?=null) {
         check(auth.currentUser?.uid==uid){"A conta mudou."};require(data["freeOnly"]==true){"Este perfil não está configurado para a cota gratuita."}
         return JSONObject(data)
     }
-    fun close(){listener?.remove();auth.removeAuthStateListener(authListener)}
+    fun close(){listener?.remove();auth.removeAuthStateListener(authListener);backgroundScope.cancel()}
 }

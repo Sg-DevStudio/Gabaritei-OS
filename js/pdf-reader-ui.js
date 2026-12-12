@@ -11,6 +11,7 @@
   let pdfJsPromise = null;
   let pdfLibPromise = null;
   let overlayAtual = null;
+  let abrindoPdf = false;
 
   function esc(s) {
     return String(s == null ? '' : s).replace(
@@ -56,7 +57,9 @@
     const M = global.GabariteiMateriais;
     const { material, subtitulo, onSalvarEstado, onEnviarNotebook, onNotificar, autorizarDrive } = opcoes;
     if (!material) return;
-    if (overlayAtual) return;
+    if (overlayAtual || abrindoPdf) return;
+    abrindoPdf = true;
+    try {
 
     let bytes = await M.lerPdfLocal(material.id, { base: true });
     if (!bytes && material.driveFileId && M.driveConectado()) {
@@ -137,17 +140,6 @@
             <small>${esc(subtitulo || 'Biblioteca de Materiais')}</small>
           </div>
         </div>
-        <div class="pdf-rd-top-right">
-          <div class="pdf-rd-pager">
-            <button type="button" class="pdf-rd-icon-btn" data-rd-prev aria-label="P\u00e1gina anterior">\u2039</button>
-            <span class="pdf-rd-page-label mono" data-rd-page-info>${st.pagina} / ${totalPaginas}</span>
-            <button type="button" class="pdf-rd-icon-btn" data-rd-next aria-label="Pr\u00f3xima p\u00e1gina">\u203a</button>
-          </div>
-          <button type="button" class="pdf-rd-btn" data-rd-baixar title="Baixar c\u00f3pia do PDF com marca\u00e7\u00f5es">Baixar PDF</button>
-          <button type="button" class="pdf-rd-btn pdf-rd-btn-save" data-rd-salvar></button>
-        </div>
-      </header>
-      <div class="pdf-rd-toolbar">
         <div class="pdf-rd-tools">
           <button type="button" class="pdf-rd-tool" data-rd-tool="select" aria-pressed="false" title="Selecionar palavra ou trecho para copiar ou marcar">Selecionar</button>
           <button type="button" class="pdf-rd-tool" data-rd-tool="highlight" aria-pressed="true">Marca-texto</button>
@@ -160,14 +152,55 @@
           <button type="button" class="pdf-rd-tool" data-rd-tool="eraser" aria-pressed="false">Borracha</button>
           <button type="button" class="pdf-rd-tool" data-rd-undo title="Desfazer \u00faltima marca\u00e7\u00e3o desta p\u00e1gina">Desfazer</button>
         </div>
+        <div class="pdf-rd-top-right">
+          <div class="pdf-rd-pager">
+            <button type="button" class="pdf-rd-icon-btn" data-rd-prev aria-label="P\u00e1gina anterior">\u2039</button>
+            <span class="pdf-rd-page-label mono" data-rd-page-info>${st.pagina} / ${totalPaginas}</span>
+            <button type="button" class="pdf-rd-icon-btn" data-rd-next aria-label="Pr\u00f3xima p\u00e1gina">\u203a</button>
+          </div>
+          <button type="button" class="pdf-rd-btn" data-rd-baixar title="Baixar c\u00f3pia do PDF com marca\u00e7\u00f5es">Baixar PDF</button>
+          <button type="button" class="pdf-rd-btn pdf-rd-btn-save" data-rd-salvar></button>
+        </div>
+      </header>
+      <div class="pdf-rd-toolbar">
+        <div class="pdf-rd-study-slot" data-rd-study-slot></div>
         <div class="pdf-rd-zoom">
           <button type="button" class="pdf-rd-icon-btn" data-rd-zoom-out aria-label="Diminuir zoom">\u2212</button>
           <span class="mono" data-rd-zoom-label>100%</span>
           <button type="button" class="pdf-rd-icon-btn" data-rd-zoom-in aria-label="Aumentar zoom">+</button>
-          <button type="button" class="pdf-rd-tool" data-rd-toggle-panel aria-pressed="true">Marca\u00e7\u00f5es e notas</button>
+          <button type="button" class="pdf-rd-tool" data-rd-toggle-panel aria-pressed="true">Painel</button>
         </div>
       </div>
       <div class="pdf-rd-body">
+        <aside class="pdf-rd-side" data-rd-side aria-label="Navega\u00e7\u00e3o e anota\u00e7\u00f5es do PDF">
+          <div class="pdf-rd-side-tabs" role="tablist">
+            <button type="button" class="pdf-rd-side-tab" role="tab" data-rd-side-tab="sumario" aria-selected="true">Sum\u00e1rio</button>
+            <button type="button" class="pdf-rd-side-tab" role="tab" data-rd-side-tab="paginas" aria-selected="false">P\u00e1ginas</button>
+            <button type="button" class="pdf-rd-side-tab" role="tab" data-rd-side-tab="notas" aria-selected="false">Notas <span class="pdf-rd-side-badge mono" data-rd-notas-count hidden>0</span></button>
+            <button type="button" class="pdf-rd-side-hide" data-rd-hide-panel title="Esconder painel lateral" aria-label="Esconder painel lateral">\u00ab</button>
+          </div>
+          <div class="pdf-rd-side-pane" data-rd-side-pane="sumario">
+            <div class="pdf-rd-outline-list" data-rd-outline-list>
+              <p class="pdf-rd-side-empty">Carregando sum\u00e1rio\u2026</p>
+            </div>
+          </div>
+          <div class="pdf-rd-side-pane" data-rd-side-pane="paginas" hidden>
+            <div class="pdf-rd-pages-filter">
+              <button type="button" class="pdf-rd-filter-pill" data-rd-pages-filter="todas" aria-pressed="true">Todas <span class="mono">(${totalPaginas})</span></button>
+              <button type="button" class="pdf-rd-filter-pill" data-rd-pages-filter="favoritas" aria-pressed="false">\u2605 Favoritas <span class="mono" data-rd-fav-count>(0)</span></button>
+            </div>
+            <div class="pdf-rd-thumbs" data-rd-thumbs></div>
+          </div>
+          <div class="pdf-rd-side-pane" data-rd-side-pane="notas" hidden>
+            <div class="pdf-rd-side-list" data-rd-side-list></div>
+          </div>
+          <div class="pdf-rd-side-foot">
+            <button type="button" class="pdf-rd-btn pdf-rd-btn-nlm" data-rd-notebooklm title="Enviar este PDF ao NotebookLM">
+              <img src="assets/ferramentas/logo-notebooklm.svg" width="15" height="15" alt="">
+              <span>Enviar ao NotebookLM</span>
+            </button>
+          </div>
+        </aside>
         <div class="pdf-rd-stage-wrap">
           <div class="pdf-rd-page-shell" data-rd-shell>
             <canvas class="pdf-rd-canvas" data-rd-canvas></canvas>
@@ -177,16 +210,6 @@
             <div class="pdf-rd-interact-layer" data-rd-interact></div>
           </div>
         </div>
-        <aside class="pdf-rd-side" data-rd-side>
-          <div class="pdf-rd-side-head">
-            <strong>Marca\u00e7\u00f5es e notas</strong>
-            <button type="button" class="pdf-rd-btn pdf-rd-btn-nlm" data-rd-notebooklm title="Enviar este PDF ao NotebookLM">
-              <img src="assets/ferramentas/logo-notebooklm.svg" width="16" height="16" alt="">
-              <span>NotebookLM</span>
-            </button>
-          </div>
-          <div class="pdf-rd-side-list" data-rd-side-list></div>
-        </aside>
       </div>
     `;
 
@@ -205,6 +228,231 @@
     const saveBtn = overlay.querySelector('[data-rd-salvar]');
     const side = overlay.querySelector('[data-rd-side]');
     const sideList = overlay.querySelector('[data-rd-side-list]');
+    const outlineList = overlay.querySelector('[data-rd-outline-list]');
+    const thumbsHost = overlay.querySelector('[data-rd-thumbs]');
+    const notasCountEl = overlay.querySelector('[data-rd-notas-count]');
+    const favCountEl = overlay.querySelector('[data-rd-fav-count]');
+    let abaPainel = 'sumario';
+    let filtroPaginas = 'todas';
+    let thumbsMontadas = false;
+    let thumbObserver = null;
+    let noteComposerEl = null;
+
+    function fecharEditorNota() {
+      if (noteComposerEl) {
+        noteComposerEl.remove();
+        noteComposerEl = null;
+      }
+    }
+
+    function abrirEditorNota(nx, ny) {
+      fecharEditorNota();
+      const box = document.createElement('form');
+      box.className = 'pdf-rd-note-composer';
+      box.setAttribute('aria-label', 'Nova nota na p\u00e1gina ' + st.pagina);
+      const corNota = st.cor || '#FACC15';
+      box.innerHTML =
+        '<div class="pdf-rd-nc-head">' +
+          '<span class="pdf-rd-nc-title"><i style="background:' + esc(corNota) + '"></i>Nota \u00b7 P\u00e1gina ' + st.pagina + '</span>' +
+          '<button type="button" class="pdf-rd-nc-x" data-nc-cancel aria-label="Fechar">\u00d7</button>' +
+        '</div>' +
+        '<textarea class="pdf-rd-nc-input" rows="3" maxlength="600" placeholder="Escreva sua anota\u00e7\u00e3o sobre este trecho\u2026"></textarea>' +
+        '<div class="pdf-rd-nc-foot">' +
+          '<span class="pdf-rd-nc-hint">Ctrl+Enter salva</span>' +
+          '<div class="pdf-rd-nc-actions">' +
+            '<button type="button" class="pdf-rd-nc-btn" data-nc-cancel>Cancelar</button>' +
+            '<button type="submit" class="pdf-rd-nc-btn is-primary">Salvar nota</button>' +
+          '</div>' +
+        '</div>';
+      const leftPct = Math.max(4, Math.min(62, nx * 100));
+      const topPct = Math.max(4, Math.min(72, ny * 100));
+      box.style.left = leftPct.toFixed(1) + '%';
+      box.style.top = topPct.toFixed(1) + '%';
+      shell.append(box);
+      noteComposerEl = box;
+      const ta = box.querySelector('textarea');
+      const salvarNota = () => {
+        const texto = (ta.value || '').trim();
+        fecharEditorNota();
+        if (!texto) return;
+        const id = M.novoId('ann');
+        st.notaAbertaId = id;
+        adicionarMarcacao({
+          id,
+          tipo: 'note',
+          cor: corNota,
+          x: nx,
+          y: ny,
+          nota: texto.slice(0, 600),
+        });
+      };
+      box.onsubmit = (e) => { e.preventDefault(); salvarNota(); };
+      box.querySelectorAll('[data-nc-cancel]').forEach((b) => { b.onclick = fecharEditorNota; });
+      ta.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fecharEditorNota(); }
+        else if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); salvarNota(); }
+      });
+      box.addEventListener('pointerdown', (e) => e.stopPropagation());
+      ta.focus();
+    }
+
+    function selecionarAbaPainel(aba) {
+      abaPainel = aba;
+      overlay.querySelectorAll('[data-rd-side-tab]').forEach((t) => {
+        t.setAttribute('aria-selected', String(t.dataset.rdSideTab === aba));
+      });
+      overlay.querySelectorAll('[data-rd-side-pane]').forEach((p) => {
+        p.hidden = p.dataset.rdSidePane !== aba;
+      });
+      if (aba === 'paginas') montarMiniaturas();
+      destacarPaginaAtivaNoPainel();
+    }
+
+    function destacarPaginaAtivaNoPainel() {
+      const favs = new Set(material.marcadores || []);
+      if (favCountEl) favCountEl.textContent = '(' + favs.size + ')';
+      if (outlineList) {
+        let ativoIdx = -1;
+        const itens = Array.from(outlineList.querySelectorAll('[data-rd-outline-pag]'));
+        itens.forEach((el, idx) => {
+          const p = Number(el.dataset.rdOutlinePag);
+          if (p <= st.pagina) ativoIdx = idx;
+        });
+        itens.forEach((el, idx) => el.classList.toggle('is-current', idx === ativoIdx));
+      }
+      if (thumbsHost) {
+        thumbsHost.querySelectorAll('[data-rd-thumb-pag]').forEach((el) => {
+          const p = Number(el.dataset.rdThumbPag);
+          const isFav = favs.has(p);
+          el.classList.toggle('is-current', p === st.pagina);
+          el.classList.toggle('is-fav', isFav);
+          const star = el.querySelector('.pdf-rd-thumb-star');
+          if (star) star.hidden = !isFav;
+          el.hidden = filtroPaginas === 'favoritas' && !isFav;
+        });
+        const vazioEl = thumbsHost.querySelector('[data-rd-fav-empty]');
+        if (filtroPaginas === 'favoritas' && favs.size === 0) {
+          if (!vazioEl) {
+            const p = document.createElement('p');
+            p.className = 'pdf-rd-side-empty';
+            p.dataset.rdFavEmpty = '1';
+            p.textContent = 'Nenhuma p\u00e1gina favoritada ainda. Clique em \u2606 P\u00e1gina para marcar.';
+            thumbsHost.append(p);
+          }
+        } else if (vazioEl) {
+          vazioEl.remove();
+        }
+      }
+    }
+
+    function montarMiniaturas() {
+      if (thumbsMontadas || !thumbsHost) return;
+      thumbsMontadas = true;
+      thumbObserver = new IntersectionObserver(
+        async (entries) => {
+          for (const e of entries) {
+            if (!e.isIntersecting || !overlay.isConnected) continue;
+            thumbObserver.unobserve(e.target);
+            const num = Number(e.target.dataset.rdThumbPag);
+            try {
+              const page = await doc.getPage(num);
+              const vp1 = page.getViewport({ scale: 1 });
+              const vp = page.getViewport({ scale: 112 / vp1.width });
+              const c = document.createElement('canvas');
+              c.width = Math.round(vp.width);
+              c.height = Math.round(vp.height);
+              const slot = e.target.querySelector('.pdf-rd-thumb-frame');
+              if (slot) {
+                slot.replaceChildren(c);
+                await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+              }
+            } catch (_) {}
+          }
+        },
+        { root: thumbsHost.parentElement, rootMargin: '120px' },
+      );
+      for (let i = 1; i <= totalPaginas; i++) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'pdf-rd-thumb';
+        btn.dataset.rdThumbPag = String(i);
+        btn.innerHTML =
+          '<span class="pdf-rd-thumb-frame"><span class="pdf-rd-thumb-skel"></span></span>' +
+          '<span class="pdf-rd-thumb-meta"><span class="mono">P\u00e1g. ' + i + '</span><span class="pdf-rd-thumb-star" hidden>\u2605</span></span>';
+        btn.onclick = () => irParaPagina(i);
+        thumbsHost.append(btn);
+        thumbObserver.observe(btn);
+      }
+      destacarPaginaAtivaNoPainel();
+    }
+
+    async function carregarSumarioLateral() {
+      if (!outlineList) return;
+      try {
+        const outline = await doc.getOutline();
+        const itens = [];
+        const percorrer = async (lista, nivel) => {
+          for (const item of lista || []) {
+            let dest = item.dest;
+            if (typeof dest === 'string') dest = await doc.getDestination(dest);
+            if (Array.isArray(dest) && dest[0] != null) {
+              const pag = 1 + (typeof dest[0] === 'number' ? dest[0] : await doc.getPageIndex(dest[0]));
+              if (Number.isFinite(pag) && pag >= 1) {
+                itens.push({ titulo: item.title || ('P\u00e1gina ' + pag), pag, nivel: Math.min(3, nivel) });
+              }
+            }
+            if (item.items && item.items.length) await percorrer(item.items, nivel + 1);
+          }
+        };
+        await percorrer(outline, 0);
+        if (!overlay.isConnected) return;
+        if (!itens.length) {
+          outlineList.innerHTML =
+            '<p class="pdf-rd-side-empty">Este PDF n\u00e3o possui sum\u00e1rio embutido. Use <strong>P\u00e1ginas</strong> para navegar pelas miniaturas.</p>';
+          if (abaPainel === 'sumario') {
+            selecionarAbaPainel(material.marcacoes.length ? 'notas' : 'paginas');
+          }
+          return;
+        }
+        outlineList.replaceChildren();
+        itens.forEach((it) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'pdf-rd-outline-item';
+          btn.dataset.rdOutlinePag = String(it.pag);
+          btn.style.setProperty('--rd-lvl', String(it.nivel));
+          const spanTit = document.createElement('span');
+          spanTit.className = 'pdf-rd-outline-title';
+          spanTit.textContent = it.titulo;
+          const spanPag = document.createElement('span');
+          spanPag.className = 'pdf-rd-outline-page mono';
+          spanPag.textContent = 'p. ' + it.pag;
+          btn.append(spanTit, spanPag);
+          btn.onclick = () => irParaPagina(it.pag);
+          outlineList.append(btn);
+        });
+        destacarPaginaAtivaNoPainel();
+      } catch (_) {
+        if (outlineList && overlay.isConnected) {
+          outlineList.innerHTML = '<p class="pdf-rd-side-empty">Sum\u00e1rio indispon\u00edvel neste PDF.</p>';
+          if (abaPainel === 'sumario') selecionarAbaPainel('paginas');
+        }
+      }
+    }
+
+    overlay.querySelectorAll('[data-rd-side-tab]').forEach((t) => {
+      t.onclick = () => selecionarAbaPainel(t.dataset.rdSideTab);
+    });
+    overlay.querySelectorAll('[data-rd-pages-filter]').forEach((f) => {
+      f.onclick = () => {
+        filtroPaginas = f.dataset.rdPagesFilter;
+        overlay.querySelectorAll('[data-rd-pages-filter]').forEach((b) => {
+          b.setAttribute('aria-pressed', String(b.dataset.rdPagesFilter === filtroPaginas));
+        });
+        destacarPaginaAtivaNoPainel();
+      };
+    });
+    overlay.addEventListener('pdf-rd-marcadores-change', destacarPaginaAtivaNoPainel);
 
     function atualizarBotaoSalvar() {
       if (st.salvando) {
@@ -306,6 +554,11 @@
 
     function atualizarPainelLateral() {
       const ordenadas = material.marcacoes.slice().sort((a, b) => (a.pagina || 0) - (b.pagina || 0));
+      if (notasCountEl) {
+        notasCountEl.textContent = String(ordenadas.length);
+        notasCountEl.hidden = ordenadas.length === 0;
+      }
+      destacarPaginaAtivaNoPainel();
       if (!ordenadas.length) {
         sideList.innerHTML =
           '<p class="pdf-rd-side-empty">Selecione um trecho do PDF com o Marca-texto, use a Caneta ou clique com a ferramenta Nota para criar suas marca\u00e7\u00f5es.</p>';
@@ -555,19 +808,7 @@
         interactLayer.setPointerCapture(ev.pointerId);
       } else if (st.ferramenta === 'note') {
         const [nx, ny] = pontoNormalizado(ev);
-        const textoNota = window.prompt('Digite sua nota para a p\u00e1gina ' + st.pagina + ':');
-        if (textoNota && textoNota.trim()) {
-          const id = M.novoId('ann');
-          st.notaAbertaId = id;
-          adicionarMarcacao({
-            id,
-            tipo: 'note',
-            cor: '#FACC15',
-            x: nx,
-            y: ny,
-            nota: textoNota.trim().slice(0, 600),
-          });
-        }
+        abrirEditorNota(nx, ny);
       }
     });
     interactLayer.addEventListener('pointermove', (ev) => {
@@ -645,8 +886,14 @@
     }
     global.addEventListener('beforeunload', protegerSaida);
     function fecharAtual() {
+      if (document.fullscreenElement === overlay) {
+        try { document.exitFullscreen?.(); } catch (_) {}
+      }
+      overlay.classList.remove('pdf-rd-fullscreen');
       global.removeEventListener('beforeunload', protegerSaida);
+      fecharEditorNota();
       observer.disconnect();
+      if (thumbObserver) thumbObserver.disconnect();
       document.removeEventListener('keydown', onKeyDown);
       if (overlay.isConnected) overlay.remove();
       document.body.classList.remove('pdf-reader-open');
@@ -661,6 +908,17 @@
     function onKeyDown(e) {
       if (document.querySelector('dialog[open]')) return;
       if (e.key === 'Escape') {
+        if (noteComposerEl) {
+          e.preventDefault();
+          fecharEditorNota();
+          return;
+        }
+        if (overlay.classList.contains('pdf-rd-fullscreen') && document.fullscreenElement !== overlay) {
+          e.preventDefault();
+          overlay.classList.remove('pdf-rd-fullscreen');
+          overlay.dispatchEvent(new CustomEvent('pdf-rd-fullscreen-change'));
+          return;
+        }
         e.preventDefault();
         fecharComConfirmacao();
       } else if (e.key === 'ArrowRight' && !e.target.closest('input,textarea')) irParaPagina(st.pagina + 1);
@@ -754,12 +1012,16 @@
       st.zoom = Math.min(2.2, +(st.zoom + 0.15).toFixed(2));
       renderizarPagina();
     };
-    overlay.querySelector('[data-rd-toggle-panel]').onclick = (e) => {
-      st.painelAberto = !st.painelAberto;
+    const btnTogglePanel = overlay.querySelector('[data-rd-toggle-panel]');
+    function definirPainelAberto(aberto) {
+      st.painelAberto = !!aberto;
       side.hidden = !st.painelAberto;
-      e.currentTarget.setAttribute('aria-pressed', String(st.painelAberto));
+      if (btnTogglePanel) btnTogglePanel.setAttribute('aria-pressed', String(st.painelAberto));
       renderizarPagina();
-    };
+    }
+    if (btnTogglePanel) btnTogglePanel.onclick = () => definirPainelAberto(!st.painelAberto);
+    const btnHidePanel = overlay.querySelector('[data-rd-hide-panel]');
+    if (btnHidePanel) btnHidePanel.onclick = () => definirPainelAberto(false);
 
     side.hidden = !st.painelAberto;
     overlay.querySelector('[data-rd-toggle-panel]').setAttribute('aria-pressed', String(st.painelAberto));
@@ -784,7 +1046,11 @@
     });
     atualizarFerramentas();
     atualizarBotaoSalvar();
+    carregarSumarioLateral();
     await renderizarPagina();
+    } finally {
+      abrindoPdf = false;
+    }
   }
 
   global.GabariteiPdfReader = { abrir, carregarPdfJs, carregarPdfLib };

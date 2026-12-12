@@ -51,6 +51,7 @@ const firebaseConfig = {
 
 const CHAVE_DISPOSITIVO = 'estudos.firebase.dispositivo';
 const FOLGA_RELOGIO_MS = 1000;
+const DEBOUNCE_ENVIO_MS = 350;
 const LIMITE_DOCUMENTO_REMOTO_BYTES = 850 * 1024;
 const FUSO_APP = 'America/Sao_Paulo';
 
@@ -84,6 +85,10 @@ let tokenPushAtual = null;
 let tokenPushUid = null;
 let numeroChunksAtuais = 0;
 let ultimoErroGravacao = null;
+// Cache em memória da última revisão remota confirmada nesta sessão.
+// Evita baixar novamente todos os chunks quando o documento principal (current)
+// mantém o mesmo rev, syncGeneration e updatedAt.
+let ultimoRemotoConfirmado = null;
 // true depois que esta sessão conseguiu LER a nuvem ao menos uma vez. Antes
 // disso, nenhum envio direto (agendarEnvio/flush) pode subir: um aparelho com
 // cópia local antiga que gravasse antes de reconciliar sobrescreveria (sem
@@ -257,12 +262,66 @@ function resumoEstado(state) {
   };
 }
 
+function metadadosParticionadosValidos(dados) {
+  if (!dados || dados.formato !== codecRemoto().FORMATO) return false;
+  const rev = parseInt(dados.rev, 10);
+  return Number.isFinite(rev) && rev > 0 &&
+    typeof dados.syncGeneration === 'string' && dados.syncGeneration.length > 0 &&
+    typeof dados.updatedAt === 'string' && dados.updatedAt.length > 0;
+}
+
+function cacheRemotoCompativel(uid, dados) {
+  if (!ultimoRemotoConfirmado || !uid || ultimoRemotoConfirmado.uid !== uid) return false;
+  if (!metadadosParticionadosValidos(dados)) return false;
+  return ultimoRemotoConfirmado.rev === parseInt(dados.rev, 10) &&
+    ultimoRemotoConfirmado.syncGeneration === dados.syncGeneration &&
+    ultimoRemotoConfirmado.updatedAt === dados.updatedAt;
+}
+
+function localCompativelComMetadados(local, dados) {
+  if (!local || !metadadosParticionadosValidos(dados)) return false;
+  if (revDe(local) !== parseInt(dados.rev, 10)) return false;
+  if (geracaoDe(local) !== dados.syncGeneration) return false;
+  if (atualizadoEm(local) !== dados.updatedAt) return false;
+  const resumoRemoto = dados.resumo;
+  if (!resumoRemoto || !Number.isFinite(resumoRemoto.registros) || !Number.isFinite(resumoRemoto.planos)) {
+    return false;
+  }
+  const resumoLocal = resumoEstado(local);
+  return resumoLocal.registros === resumoRemoto.registros && resumoLocal.planos === resumoRemoto.planos;
+}
+
+function registrarRemotoConfirmado(uid, dados, state, chunks) {
+  if (!uid || !state) {
+    ultimoRemotoConfirmado = null;
+    return;
+  }
+  const rev = revDe(state);
+  const syncGeneration = geracaoDe(state);
+  const updatedAt = (dados && dados.updatedAt) || atualizadoEm(state) || '';
+  if (rev > 0 && syncGeneration && updatedAt) {
+    ultimoRemotoConfirmado = {
+      uid,
+      rev,
+      syncGeneration,
+      updatedAt,
+      clientId: (dados && dados.clientId) || null,
+      chunks: parseInt(chunks, 10) || 0,
+      state
+    };
+  } else {
+    ultimoRemotoConfirmado = null;
+  }
+}
+
 // Resolve o estado que uma gravação pode publicar sem apagar o trabalho de outro
 // aparelho. Esta decisão roda DENTRO da transação, depois de reler a versão mais
 // recente do Firestore; portanto dois envios simultâneos são serializados e o
 // segundo sempre incorpora o primeiro antes de confirmar.
-function estadoCanonicoParaGravacao(localState, remoto) {
-  const local = window.Store.normalizar(JSON.parse(JSON.stringify(localState)));
+function estadoCanonicoParaGravacao(localState, remoto, jaClonado) {
+  const local = jaClonado
+    ? localState
+    : window.Store.normalizar(JSON.parse(JSON.stringify(localState)));
   if (!remoto || !remoto.state) return local;
 
   const remotoState = remoto.state;
@@ -344,14 +403,24 @@ async function gravarEstadoTransacional(stateLimpo) {
     const chunksAnteriores = dadosRemotos && dadosRemotos.formato === codecRemoto().FORMATO
       ? (parseInt(dadosRemotos.chunks, 10) || 0)
       : 0;
+    // Se o documento principal (já travado por esta transação) continua na mesma
+    // revisão confirmada em memória, reaproveitamos o estado remoto sem reler
+    // todos os chunks pela rede. Havendo escrita concorrente de outro aparelho,
+    // rev/updatedAt mudam e lemos os chunks dentro da transação normalmente.
     const remoto = dadosRemotos
-      ? await normalizarRemoto(dadosRemotos, 'current', function (referencia) {
-        return transacao.get(referencia);
-      })
+      ? (cacheRemotoCompativel(usuarioGravacao.uid, dadosRemotos)
+        ? {
+          state: ultimoRemotoConfirmado.state,
+          updatedAt: dadosRemotos.updatedAt,
+          clientId: dadosRemotos.clientId || null
+        }
+        : await normalizarRemoto(dadosRemotos, 'current', function (referencia) {
+          return transacao.get(referencia);
+        }))
       : null;
 
     validarConta();
-    const canonico = estadoCanonicoParaGravacao(stateLimpo, remoto);
+    const canonico = estadoCanonicoParaGravacao(stateLimpo, remoto, !remoto);
     if (!canonico.config) canonico.config = {};
     const agora = new Date().toISOString();
     if (!geracaoDe(canonico)) {
@@ -414,20 +483,26 @@ function gravarRemoto(state) {
         const resultado = await gravarEstadoTransacional(stateLimpo);
         if (!mesmaConta()) return;
         numeroChunksAtuais = resultado.chunks;
+        registrarRemotoConfirmado(
+          usuarioGravacao.uid,
+          { updatedAt: atualizadoEm(resultado.state), clientId: idDispositivo() },
+          resultado.state,
+          resultado.chunks
+        );
 
         // A transação pode ter encontrado registros enviados por outro aparelho.
         // Trazemos o estado canônico de volta para este dispositivo. Se o usuário
         // editou algo enquanto a transação estava em voo, essa edição fica como
         // base da mescla e entra imediatamente no próximo ciclo de gravação.
         const atual = opcoes && opcoes.obterEstado ? opcoes.obterEstado() : stateLimpo;
-        const mudouDuranteEnvio = !window.Store.estadosEquivalentes(atual, stateLimpo);
+        const mudouDuranteEnvio = atual !== proximo && !window.Store.estadosEquivalentes(atual, stateLimpo);
         const canonicoLocal = mudouDuranteEnvio
           ? window.Store.mesclarEstados(atual, resultado.state)
           : resultado.state;
-        if (!window.Store.estadosEquivalentes(canonicoLocal, atual)) {
+        if (mudouDuranteEnvio || !window.Store.estadosEquivalentes(canonicoLocal, atual)) {
           aplicarRemoto(canonicoLocal, true);
         }
-        if (!window.Store.estadosEquivalentes(canonicoLocal, resultado.state)) {
+        if (mudouDuranteEnvio && !window.Store.estadosEquivalentes(canonicoLocal, resultado.state)) {
           estadoPendenteGravacao = canonicoLocal;
         }
         talvezSnapshotDiario(resultado.state); // fire-and-forget: nunca atrasa nem quebra o save
@@ -457,7 +532,7 @@ function gravarRemoto(state) {
   return promessaGravacao;
 }
 
-async function reconciliarComRemoto(silencioso) {
+async function reconciliarComRemoto(silencioso, dadosSnapshot) {
   if (!refEstado || !opcoes) return;
   if (reconciliando) {
     reconciliarDepois = true;
@@ -465,30 +540,61 @@ async function reconciliarComRemoto(silencioso) {
   }
   reconciliando = true;
   const referenciaLida = refEstado;
+  const usuarioLido = usuario;
   if (retryReconciliacao) { clearTimeout(retryReconciliacao); retryReconciliacao = null; }
   definirStatus('sincronizando', 'Sincronizando com Firebase');
   let reconciliou = true;
   try {
-    const snap = await getDoc(referenciaLida);
-    if (referenciaLida !== refEstado || !usuario || !opcoes) return;
-    let local = opcoes.obterEstado();
-    if (!snap.exists()) {
-      reconciliadoOk = true; // confirmou que não há cópia remota
-      numeroChunksAtuais = 0;
-      if (temDados(local) || (local.config && local.config.apagadoEm)) await gravarRemoto(local);
-      else definirStatus('sincronizado', 'Conectado ao Firebase');
-      return;
+    let dadosRemotos = dadosSnapshot || null;
+    if (!dadosRemotos) {
+      const snap = await getDoc(referenciaLida);
+      if (referenciaLida !== refEstado || usuarioLido !== usuario || !usuario || !opcoes) return;
+      if (!snap.exists()) {
+        ultimoRemotoConfirmado = null;
+        reconciliadoOk = true; // confirmou que não há cópia remota
+        numeroChunksAtuais = 0;
+        const localInicial = opcoes.obterEstado();
+        if (temDados(localInicial) || (localInicial.config && localInicial.config.apagadoEm)) await gravarRemoto(localInicial);
+        else definirStatus('sincronizado', 'Conectado ao Firebase');
+        return;
+      }
+      dadosRemotos = snap.data() || {};
     }
 
-    const dadosRemotos = snap.data() || {};
+    let local = opcoes.obterEstado();
     numeroChunksAtuais = dadosRemotos.formato === codecRemoto().FORMATO
       ? (parseInt(dadosRemotos.chunks, 10) || 0)
       : 0;
-    const remoto = await normalizarRemoto(dadosRemotos, 'current');
-    if (referenciaLida !== refEstado || !usuario || !opcoes) return;
+
+    // Caminho rápido 1 (abertura/retomada com cache local já na mesma revisão exata):
+    // evita baixar e analisar todos os chunks quando nada mudou na nuvem.
+    if (localCompativelComMetadados(local, dadosRemotos)) {
+      reconciliadoOk = true;
+      registrarRemotoConfirmado(usuarioLido.uid, dadosRemotos, local, numeroChunksAtuais);
+      if (referenciaLida === refEstado) definirStatus('sincronizado', 'Sincronizado com Firebase');
+      return;
+    }
+
+    // Caminho rápido 2 (mesma revisão já confirmada em memória nesta sessão):
+    // reaproveita a cópia remota sem baixar chunks, ainda mesclando edições locais.
+    let remoto;
+    if (cacheRemotoCompativel(usuarioLido.uid, dadosRemotos)) {
+      remoto = {
+        state: ultimoRemotoConfirmado.state,
+        updatedAt: dadosRemotos.updatedAt,
+        clientId: dadosRemotos.clientId || null
+      };
+    } else {
+      remoto = await normalizarRemoto(dadosRemotos, 'current');
+      if (referenciaLida !== refEstado || usuarioLido !== usuario || !usuario || !opcoes) return;
+      if (remoto && remoto.state) {
+        registrarRemotoConfirmado(usuarioLido.uid, dadosRemotos, remoto.state, numeroChunksAtuais);
+      } else {
+        ultimoRemotoConfirmado = null;
+      }
+    }
     local = opcoes.obterEstado();
-    // Só libera envios depois de ler também todas as partes. Metadados sem um
-    // chunk íntegro não contam como reconciliação concluída.
+    // Só libera envios depois de confirmar a versão remota (via cache válido ou leitura de todas as partes).
     reconciliadoOk = true;
     if (!remoto) {
       await gravarRemoto(local);
@@ -552,16 +658,17 @@ function observarMudancas() {
   if (cancelarSnapshot) cancelarSnapshot();
   cancelarSnapshot = onSnapshot(refEstado, function (snap) {
     if (!snap.exists() || !opcoes) return;
+    if (snap.metadata && snap.metadata.fromCache) return;
     const dados = snap.data() || {};
     if (enviando) {
       if (dados.clientId !== idDispositivo()) snapshotPendenteDuranteEnvio = true;
       return;
     }
     if (dados.clientId === idDispositivo()) return;
-    // O documento principal é apenas o gatilho/metadado no formato particionado.
-    // A reconciliação central lê todas as partes atomicamente e reaproveita as
-    // mesmas regras de mescla usadas no foco, reconexão e abertura do app.
-    reconciliarComRemoto(true);
+    if (usuario && cacheRemotoCompativel(usuario.uid, dados)) return;
+    // Já recebemos os metadados do documento principal no snapshot: passamos
+    // direto para evitar uma viagem extra (getDoc) antes de buscar os chunks.
+    reconciliarComRemoto(true, dados);
   }, function (e) {
     console.error('Snapshot Firebase falhou.', e);
     definirStatus('erro', 'Verifique as regras do Firestore');
@@ -581,6 +688,7 @@ function iniciar(novasOpcoes) {
     usuario = user;
     configuracaoIAPessoal = null;
     reconciliadoOk = false; // nova sessão/usuário: exige nova leitura da nuvem
+    ultimoRemotoConfirmado = null;
     numeroChunksAtuais = 0;
     tentativasReconciliacao = 0;
     if (retryReconciliacao) { clearTimeout(retryReconciliacao); retryReconciliacao = null; }
@@ -613,7 +721,7 @@ function registrarReSyncPrimeiroPlano() {
   function reconciliarFresco(forcar) {
     if (!refEstado || reconciliando || enviando || document.hidden) return;
     const agora = Date.now();
-    if (forcar !== true && agora - ultimaRetomada < 30000) return;
+    if (forcar !== true && agora - ultimaRetomada < 8000) return;
     ultimaRetomada = agora;
     reconciliarComRemoto(true).then(observarMudancas);
   }
@@ -907,6 +1015,12 @@ async function definirComoPrincipal() {
     estadoPendenteGravacao = null;
     numeroChunksAtuais = resultado.chunks;
     reconciliadoOk = true;
+    registrarRemotoConfirmado(
+      usuario.uid,
+      { updatedAt: criadoEm, clientId: idDispositivo() },
+      resultado.state,
+      resultado.chunks
+    );
     if (resultado.backupId) {
       localStorage.setItem(chaveSnapshotUsuario(usuario.uid), infoBackup.hoje);
     }
@@ -947,6 +1061,7 @@ async function baixarVersaoPrincipal() {
       ? (parseInt(dados.chunks, 10) || 0)
       : 0;
     reconciliadoOk = true;
+    registrarRemotoConfirmado(usuario.uid, dados, remoto.state, numeroChunksAtuais);
     aplicarRemoto(remoto.state, true);
     definirStatus('sincronizado', 'Versão principal baixada do Firebase');
     return {
@@ -970,7 +1085,7 @@ function agendarEnvio(state) {
     // reconcilia em vez de gravar direto — a mescla decide e envia o resultado.
     if (!reconciliadoOk) { reconciliarComRemoto(true); return; }
     gravarRemoto(opcoes && opcoes.obterEstado ? opcoes.obterEstado() : state).catch(function () {});
-  }, 650);
+  }, DEBOUNCE_ENVIO_MS);
   definirStatus('pendente', 'Salvo neste aparelho · sincronização agendada');
 }
 

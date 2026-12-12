@@ -11,6 +11,8 @@ function loadFirebaseSync(initial, remote, options = {}) {
   const storage = new Map();
   const warnings = [];
   const reads = [];
+  const txReads = [];
+  let snapshotCb = null;
   const timers = new Map();
   let current = initial;
   let writes = 0, backupWrites = 0;
@@ -53,6 +55,7 @@ function loadFirebaseSync(initial, remote, options = {}) {
       const pending = new Map();
       const result = await callback({
         get: async ref => {
+          txReads.push(ref);
           const result = snapshot(documents.get(ref));
           if (ref === currentRef && options.delayTransactionRead && blockedRead) {
             const pendingRead = blockedRead; blockedRead = null; await pendingRead;
@@ -69,7 +72,7 @@ function loadFirebaseSync(initial, remote, options = {}) {
       return result;
     },
     writeBatch: () => ({ set() {}, delete() {}, commit: async () => {} }),
-    onSnapshot: () => () => {},
+    onSnapshot: (_ref, cb) => { snapshotCb = cb; return () => { snapshotCb = null; }; },
     onAuthStateChanged() {}, signOut: async () => {},
     isMessagingSupported: async () => false
   };
@@ -98,7 +101,9 @@ function loadFirebaseSync(initial, remote, options = {}) {
     flushWrite: () => vm.runInContext("gravarRemoto(opcoes.obterEstado())", context),
     writes: () => writes,
     backupWrites: () => backupWrites,
-    documents, warnings, reads,
+    documents, warnings, reads, txReads,
+    observe: () => vm.runInContext("observarMudancas()", context),
+    emitSnapshot: (data, fromCache = false) => snapshotCb && snapshotCb({ exists: () => data != null, data: () => data, metadata: { fromCache } }),
     timers,
     switchUser: () => vm.runInContext("usuario = {uid: 'outra-conta'}; refEstado = 'users/outra-conta/state/current';", context)
   };

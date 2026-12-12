@@ -68,7 +68,7 @@ test('envio agendado usa o estado atual após uma restauração', async () => {
   const h = loadFirebaseSync(state(['antes'], '2026-09-30T10:00:00Z'), null);
   h.sync.agendarEnvio(h.state());
   h.replace(state(['restaurado'], '2026-09-30T12:00:00Z', 3));
-  const timer = Array.from(h.timers.values()).find(t => t.delay === 650);
+  const timer = Array.from(h.timers.values()).find(t => t.delay === 350);
   timer.fn();
   for (let i = 0; i < 20; i++) await Promise.resolve();
   assert.deepEqual(ids(h), ['restaurado']);
@@ -169,4 +169,142 @@ test('consulta e restauração de backup continuam funcionando na mesma conta', 
   assert.equal(list[0].id, 'backup-0');
   const restored = await h.sync.lerBackupNuvem('backup-0');
   assert.deepEqual(Array.from(restored.sessoes, s => s.id), ['salva']);
+});
+
+
+test('caminho rápido pula download de chunks quando revisão, geração, data e resumo já batem', async () => {
+  const codec = require('../js/remote-state.js');
+  const base = state(['s1'], '2026-12-12T09:00:00.000Z', 5);
+  const encoded = codec.codificar(base);
+  const documents = new Map([
+    ['users/aluno/state/current', {
+      formato: codec.FORMATO,
+      chunks: encoded.partes.length,
+      rev: 5,
+      syncGeneration: 'auto-teste',
+      updatedAt: '2026-12-12T09:00:00.000Z',
+      clientId: 'outro-aparelho',
+      resumo: { registros: S.contarRegistros(base), planos: base.planos.length }
+    }]
+  ]);
+  encoded.partes.forEach((payload, index) => {
+    documents.set('users/aluno/state/' + codec.idParte('current', index), { payload, index, rev: 5 });
+  });
+  const h = loadFirebaseSync(base, null, { documents });
+  await h.sync.sincronizarAgora();
+  assert.deepEqual(h.reads, ['users/aluno/state/current']);
+  assert.equal(h.writes(), 0);
+  assert.equal(h.sync.status().estado, 'sincronizado');
+});
+
+test('caminho rápido não pula chunks se houver conflito offline com mesma rev e datas diferentes', async () => {
+  const codec = require('../js/remote-state.js');
+  const local = state(['local-offline'], '2026-12-12T09:01:00.000Z', 5);
+  const remote = state(['remoto-offline'], '2026-12-12T09:02:00.000Z', 5);
+  const encoded = codec.codificar(remote);
+  const documents = new Map([
+    ['users/aluno/state/current', {
+      formato: codec.FORMATO,
+      chunks: encoded.partes.length,
+      rev: 5,
+      syncGeneration: 'auto-teste',
+      updatedAt: '2026-12-12T09:02:00.000Z',
+      clientId: 'outro-aparelho',
+      resumo: { registros: S.contarRegistros(remote), planos: remote.planos.length }
+    }]
+  ]);
+  encoded.partes.forEach((payload, index) => {
+    documents.set('users/aluno/state/' + codec.idParte('current', index), { payload, index, rev: 5 });
+  });
+  const h = loadFirebaseSync(local, null, { documents });
+  await h.sync.sincronizarAgora();
+  assert.ok(h.reads.includes('users/aluno/state/current-chunk-00'));
+  assert.deepEqual(ids(h), ['local-offline', 'remoto-offline']);
+});
+
+test('escrita transacional reaproveita cache sem reler chunks, mas relê se outro aparelho gravou antes', async () => {
+  const codec = require('../js/remote-state.js');
+  const h = loadFirebaseSync(state(['primeira'], '2026-12-12T09:00:00.000Z', 1), null);
+  await h.flushWrite();
+  assert.equal(h.writes(), 1);
+  h.txReads.length = 0;
+
+  // Segunda escrita sem alteração concorrente: lê apenas o documento current (0 chunks).
+  const editado = S.normalizar(JSON.parse(JSON.stringify(h.state())));
+  editado.sessoes.push({ id: 'segunda', data: '2026-12-12', duracaoMin: 25 });
+  editado.config.rev += 1;
+  editado.config.atualizadoEm = '2026-12-12T09:05:00.000Z';
+  h.replace(editado);
+  await h.flushWrite();
+  assert.equal(h.writes(), 2);
+  assert.deepEqual(h.txReads, ['users/aluno/state/current']);
+  assert.deepEqual(ids(h), ['primeira', 'segunda']);
+
+  // Outro aparelho grava rev mais nova na nuvem antes da próxima escrita: transação DEVE ler chunks e mesclar.
+  const outro = S.normalizar(JSON.parse(JSON.stringify(h.state())));
+  outro.sessoes.push({ id: 'do-celular', data: '2026-12-12', duracaoMin: 40 });
+  outro.config.rev += 1;
+  outro.config.atualizadoEm = '2026-12-12T09:06:00.000Z';
+  const encOutro = codec.codificar(outro);
+  h.documents.set('users/aluno/state/current', {
+    formato: codec.FORMATO,
+    chunks: encOutro.partes.length,
+    rev: outro.config.rev,
+    syncGeneration: outro.config.syncGeneration,
+    updatedAt: outro.config.atualizadoEm,
+    clientId: 'android-outro',
+    resumo: { registros: S.contarRegistros(outro), planos: outro.planos.length }
+  });
+  encOutro.partes.forEach((payload, index) => {
+    h.documents.set('users/aluno/state/' + codec.idParte('current', index), { payload, index, rev: outro.config.rev });
+  });
+
+  h.txReads.length = 0;
+  const terceira = S.normalizar(JSON.parse(JSON.stringify(h.state())));
+  terceira.sessoes.push({ id: 'terceira-pc', data: '2026-12-12', duracaoMin: 15 });
+  terceira.config.rev += 1;
+  terceira.config.atualizadoEm = '2026-12-12T09:07:00.000Z';
+  h.replace(terceira);
+  await h.flushWrite();
+  assert.ok(h.txReads.includes('users/aluno/state/current-chunk-00'));
+  assert.deepEqual(ids(h), ['do-celular', 'primeira', 'segunda', 'terceira-pc']);
+});
+
+test('onSnapshot ignora revisão já confirmada e evita getDoc extra ao receber novidade', async () => {
+  const codec = require('../js/remote-state.js');
+  const h = loadFirebaseSync(state(['s1'], '2026-12-12T09:00:00.000Z', 1), null);
+  await h.flushWrite();
+  const metaAtual = h.documents.get('users/aluno/state/current');
+  h.observe();
+  h.reads.length = 0;
+
+  // Snapshot com a mesma revisão já confirmada (ex.: disparo inicial do listener): zero leituras.
+  h.emitSnapshot(Object.assign({}, metaAtual, { clientId: 'outro-aparelho' }), false);
+  for (let i = 0; i < 10; i++) await Promise.resolve();
+  assert.deepEqual(h.reads, []);
+
+  // Snapshot com novidade real de outro aparelho: busca chunks direto, sem getDoc extra no doc current.
+  const novo = S.normalizar(JSON.parse(JSON.stringify(h.state())));
+  novo.sessoes.push({ id: 'nova-remota', data: '2026-12-12', duracaoMin: 20 });
+  novo.config.rev += 1;
+  novo.config.atualizadoEm = '2026-12-12T09:10:00.000Z';
+  const encNovo = codec.codificar(novo);
+  const metaNovo = {
+    formato: codec.FORMATO,
+    chunks: encNovo.partes.length,
+    rev: novo.config.rev,
+    syncGeneration: novo.config.syncGeneration,
+    updatedAt: novo.config.atualizadoEm,
+    clientId: 'android-outro',
+    resumo: { registros: S.contarRegistros(novo), planos: novo.planos.length }
+  };
+  h.documents.set('users/aluno/state/current', metaNovo);
+  encNovo.partes.forEach((payload, index) => {
+    h.documents.set('users/aluno/state/' + codec.idParte('current', index), { payload, index, rev: novo.config.rev });
+  });
+  h.emitSnapshot(metaNovo, false);
+  for (let i = 0; i < 30; i++) await Promise.resolve();
+  assert.equal(h.reads.includes('users/aluno/state/current'), false);
+  assert.ok(h.reads.includes('users/aluno/state/current-chunk-00'));
+  assert.deepEqual(ids(h), ['nova-remota', 's1']);
 });

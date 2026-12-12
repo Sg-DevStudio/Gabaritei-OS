@@ -1,12 +1,40 @@
 {
   "versoes": [
     {
+      "versao": "0.25.0",
+      "data": "2026-12-12",
+      "mudancas": [
+        {
+          "plataforma": "android",
+          "titulo": "Sincronização muito mais rápida",
+          "texto": "Leitura paralela, envio mais ágil e filtro inteligente que pula downloads quando o histórico já está atualizado no celular."
+        },
+        {
+          "plataforma": "web",
+          "titulo": "Sincronização acelerada e leitor PDF compacto",
+          "texto": "Sincronização com cache de revisão na web, barra do leitor de PDF reorganizada e compacta com modo tela cheia e correção ao abrir PDFs em qualquer disciplina."
+        }
+      ]
+    },
+    {
       "versao": "0.24.0",
       "data": "2026-12-11",
       "mudancas": [
-        {"plataforma":"android","titulo":"Materiais e questões","texto":"Consulte os PDFs sincronizados do plano e retome a leitura pela página salva. A edição abre no leitor web com a mesma conta Google."},
-        {"plataforma":"android","titulo":"Revisões por plano","texto":"O app respeita a preferência geral de revisões e as exceções definidas no perfil web."},
-        {"plataforma":"web","titulo":"Biblioteca de estudos","texto":"Vincule PDFs a vários planos, faça marcações e registre o tempo de leitura. Retome pelo planejamento do dia."}
+        {
+          "plataforma": "android",
+          "titulo": "Materiais e questões",
+          "texto": "Consulte os PDFs sincronizados do plano e retome a leitura pela página salva. A edição abre no leitor web com a mesma conta Google."
+        },
+        {
+          "plataforma": "android",
+          "titulo": "Revisões por plano",
+          "texto": "O app respeita a preferência geral de revisões e as exceções definidas no perfil web."
+        },
+        {
+          "plataforma": "web",
+          "titulo": "Biblioteca de estudos",
+          "texto": "Vincule PDFs a vários planos, faça marcações e registre o tempo de leitura. Retome pelo planejamento do dia."
+        }
       ]
     },
     {

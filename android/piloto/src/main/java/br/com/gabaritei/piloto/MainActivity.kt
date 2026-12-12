@@ -161,7 +161,7 @@ private fun duration(seconds:Long):String = "%02d:%02d:%02d".format(seconds/3600
     var today by remember{mutableStateOf(LocalDate.now())}
     LaunchedEffect(Unit){while(true){today=LocalDate.now();kotlinx.coroutines.delay(30_000)}}
     val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
-    DisposableEffect(lifecycle){val observer=androidx.lifecycle.LifecycleEventObserver{_,event->if(event==androidx.lifecycle.Lifecycle.Event.ON_RESUME){today=LocalDate.now();noticeAllowed=TimerNotices.activeAllowed(context);notifications=TimerNotices.optedIn(context)&&TimerNotices.alertAllowed(context);precise=TimerNotices.precise(context);vm.refreshTimerNotice()}};lifecycle.addObserver(observer);onDispose{lifecycle.removeObserver(observer)}}
+    DisposableEffect(lifecycle){val observer=androidx.lifecycle.LifecycleEventObserver{_,event->if(event==androidx.lifecycle.Lifecycle.Event.ON_RESUME){today=LocalDate.now();noticeAllowed=TimerNotices.activeAllowed(context);notifications=TimerNotices.optedIn(context)&&TimerNotices.alertAllowed(context);precise=TimerNotices.precise(context);vm.refreshTimerNotice();vm.synchronizeIfStale()}};lifecycle.addObserver(observer);onDispose{lifecycle.removeObserver(observer)}}
     LaunchedEffect(timer?.sessionId){
         timerScreen=timer!=null
         if(timer!=null&&Build.VERSION.SDK_INT>=33&&!TimerNotices.allowed(context)&&!preferences.getBoolean("timer_permission_asked",false)){
