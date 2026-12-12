@@ -960,15 +960,6 @@
           if (M.driveConectado() || !material.driveFileId) botao.click();
         } else c.toast('PDF não encontrado. Confira se entrou com a mesma conta e sincronizou o plano.', 'erro');
       }
-      const barra = document.createElement('div');
-      barra.className = 'bib-bar bib-painel';
-      barra.innerHTML =
-        btn('biblioteca', 'Biblioteca geral') +
-        btn('buscar', 'Buscar') +
-        btn('erros', 'Caderno de erros') +
-        btn('drive', 'Drive e backup');
-      conteudo.querySelector('.qia-cabecalho')?.after(barra);
-      acoes(barra, (a) => (a === 'buscar' ? busca() : a === 'erros' ? simulado() : biblioteca()));
     }
     if (rota === 'hoje') {
       const alvo = conteudo.querySelector('.proximo-estudo');
@@ -1018,6 +1009,10 @@
     pratica,
     registrarQuestao,
     dados,
+    abrirBiblioteca: () => biblioteca(),
+    abrirErros: () => simulado(),
+    abrirBusca: () => busca(),
+    contarErros: () => pendentes().length,
     associar(m, url) {
       const id = vinculo(m)?.disciplinaId;
       if (id && confirm('Usar este caderno como destino sugerido para a disciplina?')) {

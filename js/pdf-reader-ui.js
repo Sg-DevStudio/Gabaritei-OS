@@ -149,6 +149,7 @@
       </header>
       <div class="pdf-rd-toolbar">
         <div class="pdf-rd-tools">
+          <button type="button" class="pdf-rd-tool" data-rd-tool="select" aria-pressed="false" title="Selecionar palavra ou trecho para copiar ou marcar">Selecionar</button>
           <button type="button" class="pdf-rd-tool" data-rd-tool="highlight" aria-pressed="true">Marca-texto</button>
           <div class="pdf-rd-colors" role="group" aria-label="Cor da marca\u00e7\u00e3o">
             ${CORES.map((c, i) => `<button type="button" class="pdf-rd-swatch" data-rd-cor="${c.hex}" aria-label="${c.nome}" aria-pressed="${i === 0 ? 'true' : 'false'}" style="background:${c.hex}"></button>`).join('')}
@@ -235,8 +236,9 @@
       });
       shell.dataset.tool = st.ferramenta;
       interactLayer.style.pointerEvents = st.ferramenta === 'ink' || st.ferramenta === 'note' ? 'auto' : 'none';
+      if (typeof esconderMenuSelecao === 'function') esconderMenuSelecao();
       textLayer.style.pointerEvents =
-        st.ferramenta === 'highlight' || st.ferramenta === 'underline' ? 'auto' : 'none';
+        st.ferramenta === 'select' || st.ferramenta === 'highlight' || st.ferramenta === 'underline' ? 'auto' : 'none';
       annotSvg.style.pointerEvents = st.ferramenta === 'eraser' ? 'auto' : 'none';
     }
 
@@ -404,11 +406,12 @@
         throw e;
       }
 
-      // Camada de texto selecion\u00e1vel para marca-texto preciso
+      // Camada de texto selecionável com alinhamento fino por palavra/caractere
       textLayer.innerHTML = '';
       const textContent = await page.getTextContent();
       if (seq !== seqRender || !overlay.isConnected) return;
       const frag = document.createDocumentFragment();
+      const spansParaEscala = [];
       textContent.items.forEach((item) => {
         if (!item.str) return;
         const tx = pdfjs.Util.transform(viewport.transform, item.transform);
@@ -416,12 +419,20 @@
         const span = document.createElement('span');
         span.textContent = item.str;
         span.style.left = tx[4].toFixed(1) + 'px';
-        span.style.top = (tx[5] - fontHeight).toFixed(1) + 'px';
+        span.style.top = (tx[5] - fontHeight * 0.92).toFixed(1) + 'px';
         span.style.fontSize = fontHeight.toFixed(1) + 'px';
-        if (item.width > 0) span.style.width = (item.width * viewport.scale).toFixed(1) + 'px';
+        const targetWidth = item.width > 0 ? item.width * viewport.scale : 0;
         frag.appendChild(span);
+        if (targetWidth > 0) spansParaEscala.push([span, targetWidth]);
       });
       textLayer.appendChild(frag);
+      spansParaEscala.forEach(([span, targetWidth]) => {
+        const nat = span.getBoundingClientRect().width;
+        if (nat > 0.5) {
+          const sx = targetWidth / nat;
+          if (sx > 0.25 && sx < 4) span.style.transform = 'scaleX(' + sx.toFixed(4) + ')';
+        }
+      });
 
       pageInfo.textContent = st.pagina + ' / ' + totalPaginas;
       zoomLabel.textContent = Math.round(st.zoom * 100) + '%';
@@ -436,30 +447,96 @@
       if (alvo === st.pagina) return;
       st.pagina = alvo;
       st.notaAbertaId = null;
+      esconderMenuSelecao();
       renderizarPagina();
     }
 
     // Sele\u00e7\u00e3o de texto (Marca-texto e Sublinhado)
-    textLayer.addEventListener('mouseup', () => {
-      if (st.ferramenta !== 'highlight' && st.ferramenta !== 'underline') return;
+    // Popover flutuante ao selecionar palavra ou trecho no modo "Selecionar"
+    const selMenu = document.createElement('div');
+    selMenu.className = 'pdf-rd-sel-menu';
+    selMenu.hidden = true;
+    selMenu.innerHTML =
+      CORES.map((c) => '<button type="button" class="pdf-rd-sel-cor" data-sel-hl="' + c.hex + '" style="background:' + c.hex + '" title="Marcar (' + c.nome + ')" aria-label="Marcar ' + c.nome + '"></button>').join('') +
+      '<button type="button" data-sel-act="underline" title="Sublinhar seleção">Sublinhar</button>' +
+      '<button type="button" data-sel-act="copy" title="Copiar texto selecionado">Copiar</button>';
+    shell.appendChild(selMenu);
+    let selPendente = null;
+
+    function esconderMenuSelecao() {
+      selMenu.hidden = true;
+      selPendente = null;
+    }
+
+    function extrairSelecaoNaPagina() {
       const sel = window.getSelection();
-      if (!sel || sel.isCollapsed || !sel.rangeCount) return;
+      if (!sel || sel.isCollapsed || !sel.rangeCount) return null;
       const range = sel.getRangeAt(0);
+      if (!textLayer.contains(range.commonAncestorContainer)) return null;
       const texto = sel.toString().trim();
-      if (!texto) return;
+      if (!texto) return null;
       const shellRect = shell.getBoundingClientRect();
-      const rects = Array.from(range.getClientRects())
-        .filter((r) => r.width > 2 && r.height > 2)
-        .map((r) => ({
-          x: Math.max(0, (r.left - shellRect.left) / shellRect.width),
-          y: Math.max(0, (r.top - shellRect.top) / shellRect.height),
-          w: Math.min(1, r.width / shellRect.width),
-          h: Math.min(1, r.height / shellRect.height),
-        }));
-      sel.removeAllRanges();
-      if (rects.length) {
-        adicionarMarcacao({ tipo: st.ferramenta, cor: st.cor, texto: texto.slice(0, 8000), rects });
+      if (!shellRect.width || !shellRect.height) return null;
+      const rawRects = Array.from(range.getClientRects()).filter((r) => r.width > 1.5 && r.height > 2);
+      const rects = rawRects.map((r) => ({
+        x: Math.max(0, (r.left - shellRect.left) / shellRect.width),
+        y: Math.max(0, (r.top - shellRect.top) / shellRect.height),
+        w: Math.min(1, r.width / shellRect.width),
+        h: Math.min(1, r.height / shellRect.height),
+      }));
+      if (!rects.length) return null;
+      return { sel, texto, rects, anchor: rawRects[0], shellRect };
+    }
+
+    function processarSelecaoTexto() {
+      if (st.ferramenta !== 'select' && st.ferramenta !== 'highlight' && st.ferramenta !== 'underline') return;
+      const info = extrairSelecaoNaPagina();
+      if (!info) { esconderMenuSelecao(); return; }
+      if (st.ferramenta === 'highlight' || st.ferramenta === 'underline') {
+        esconderMenuSelecao();
+        info.sel.removeAllRanges();
+        adicionarMarcacao({ tipo: st.ferramenta, cor: st.cor, texto: info.texto.slice(0, 8000), rects: info.rects });
+        return;
       }
+      // Modo "Selecionar": mantém a palavra/trecho selecionado e mostra ações flutuantes
+      selPendente = { texto: info.texto, rects: info.rects };
+      const topPx = Math.max(6, info.anchor.top - info.shellRect.top - 42);
+      const leftPx = Math.max(8, Math.min(info.shellRect.width - 230, info.anchor.left - info.shellRect.left));
+      selMenu.style.top = topPx.toFixed(0) + 'px';
+      selMenu.style.left = leftPx.toFixed(0) + 'px';
+      selMenu.hidden = false;
+    }
+
+    selMenu.addEventListener('mousedown', (ev) => ev.preventDefault());
+    selMenu.addEventListener('click', (ev) => {
+      const btnCor = ev.target.closest('[data-sel-hl]');
+      const btnAct = ev.target.closest('[data-sel-act]');
+      if (!selPendente) return;
+      if (btnCor) {
+        adicionarMarcacao({ tipo: 'highlight', cor: btnCor.dataset.selHl, texto: selPendente.texto.slice(0, 8000), rects: selPendente.rects });
+        window.getSelection()?.removeAllRanges();
+        esconderMenuSelecao();
+      } else if (btnAct?.dataset.selAct === 'underline') {
+        adicionarMarcacao({ tipo: 'underline', cor: st.cor, texto: selPendente.texto.slice(0, 8000), rects: selPendente.rects });
+        window.getSelection()?.removeAllRanges();
+        esconderMenuSelecao();
+      } else if (btnAct?.dataset.selAct === 'copy') {
+        navigator.clipboard?.writeText(selPendente.texto).then(() => onNotificar?.('Trecho copiado.', 'sucesso')).catch(() => {});
+        esconderMenuSelecao();
+      }
+    });
+
+    // Seleção exata por palavra (arrastar ou duplo clique) e soltura mesmo fora do span
+    let timerSelecao = 0;
+    function agendarSelecaoTexto() {
+      clearTimeout(timerSelecao);
+      timerSelecao = setTimeout(processarSelecaoTexto, 10);
+    }
+    textLayer.addEventListener('mousedown', esconderMenuSelecao);
+    textLayer.addEventListener('dblclick', agendarSelecaoTexto);
+    overlay.addEventListener('pointerup', (ev) => {
+      if (ev.target.closest('.pdf-rd-sel-menu')) return;
+      if (st.ferramenta === 'select' || st.ferramenta === 'highlight' || st.ferramenta === 'underline') agendarSelecaoTexto();
     });
 
     // Caneta livre e Nota de margem

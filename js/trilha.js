@@ -230,5 +230,89 @@
       };
     });
   }
-  window.Trilha = { render: render, ligar: ligar, urlSegura: urlSegura };
+  function opcoesTopico(state, disciplinaId, disciplinaNome, topicoId, topicoNome) {
+    const gs = state && state.plano ? grupos(state) : [];
+    const normDisc = normal(disciplinaNome);
+    const normTop = normal(topicoNome);
+    const chaveEsperada = (state && state.cadernoEstruturaId ? 'base:' + state.cadernoEstruturaId + ':' : 'plano:') + disciplinaId + ':' + topicoId;
+    const chavePlano = 'plano:' + disciplinaId + ':' + topicoId;
+    const grupo = gs.find(g => normal(g.nome) === normDisc) || gs.find(g => g.topicos.some(t => t.chave === chaveEsperada || t.chave === chavePlano || (t.alternativas && t.alternativas.includes(chavePlano))));
+    let encontrados = [];
+    if (grupo) {
+      const exato = grupo.topicos.find(t => t.chave === chaveEsperada || t.chave === chavePlano || (t.alternativas && t.alternativas.includes(chavePlano)) || normal(t.nome) === normTop);
+      if (exato) encontrados = [exato];
+      else {
+        const tokens = normTop.length >= 6 ? [normTop] : [];
+        encontrados = grupo.topicos.filter(t => {
+          const nt = normal(t.nome);
+          return nt && normTop && (nt.includes(normTop) || normTop.includes(nt) || tokens.some(k => nt.includes(k)));
+        });
+      }
+    }
+    if (!encontrados.length) {
+      const fallback = { chave: chavePlano, alternativas: [chavePlano], nome: topicoNome || topicoId, vinculos: null, qconcursos: null, tec: null };
+      encontrados = [fallback];
+    }
+    const temBancaFixa = state && state.plano && (ehTrf2(state) || ehTJSP(state) || ehTRT4(state) || ehTRT4Analista(state));
+    const bancas = temBancaFixa ? rotuloBancas(state) : '';
+    return {
+      rotuloBancas: bancas,
+      subtopicos: encontrados.map(t => {
+        const ls = state && state.plano ? links(state, t) : [];
+        const temGran = ls.some(l => provedor(l) === 'gran');
+        const temQc = ls.some(l => provedor(l) === 'qconcursos');
+        const temTec = ls.some(l => provedor(l) === 'tec');
+        return {
+          chave: t.chave,
+          nome: t.nome,
+          links: ls,
+          rotuloGran: state && state.plano && defaults(state, t).length ? rotuloFiltroGran(state, t) : '',
+          pendenteGran: !temGran && !!(t.vinculos && t.vinculos.links && t.vinculos.links.every(l => l.code == null && !l.filtroAmplo)),
+          pendenteQconcursos: !temQc && !!(t.vinculos && !t.qconcursos),
+          pendenteTec: !temTec && !!(window.CadernoTEC && t.vinculos && !t.tec),
+          _topico: t
+        };
+      })
+    };
+  }
+  function salvarLink(state, sub, dados) {
+    if (!state || !sub || !sub._topico) throw new Error('Tópico inválido.');
+    if (!Array.isArray(state.links)) state.links = [];
+    const t = sub._topico, chave = t.chave, atual = dados.atual || null;
+    const url = urlSegura(String(dados.url || '').trim()), nome = String(dados.nome || '').trim();
+    if (!url || !nome) throw new Error('Informe um nome e um endereço HTTP ou HTTPS válido, sem credenciais.');
+    if (atual && !atual.pessoal) {
+      links(state, t).filter(l => !l.pessoal && !(atual.id === 'referencia' && l.id === 'referencia')).forEach(l => {
+        if (!state.links.some(x => x.id === l.id)) state.links.push(Object.assign({}, l, { tipo: 'trilha', topicoChave: chave }));
+      });
+    }
+    if (!atual && !state.links.some(l => l.tipo === 'trilha' && l.topicoChave === chave)) {
+      defaults(state, t).forEach(ref => state.links.push(Object.assign({}, ref, { id: 'trilha-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8), tipo: 'trilha', topicoChave: chave })));
+    }
+    const id = atual && atual.id !== 'referencia' ? atual.id : 'trilha-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+    const item = { id: id, tipo: 'trilha', topicoChave: chave, nome: nome, url: url, provedorOriginal: (atual && (atual.provedorOriginal || provedor(atual))) || provedor({ url: url }), principal: !!dados.principal, atualizadoEm: new Date().toISOString() };
+    if (item.principal) state.links.splice(0, state.links.length, ...state.links.map(l => l.tipo === 'trilha' && l.topicoChave === chave ? Object.assign({}, l, { principal: false }) : l));
+    const i = state.links.findIndex(l => l.id === id);
+    if (i < 0) state.links.push(item); else state.links[i] = item;
+    const ativo = Array.isArray(state.planos) ? state.planos.find(p => p.id === state.planoAtivoId) : null;
+    if (ativo) ativo.links = state.links;
+    return item;
+  }
+  function removerLink(state, sub, atual) {
+    if (!state || !sub || !sub._topico || !atual) return;
+    if (!Array.isArray(state.links)) state.links = [];
+    const t = sub._topico, chave = t.chave;
+    if (!atual.pessoal) {
+      links(state, t).filter(l => !l.pessoal && !(atual.id === 'referencia' && l.id === 'referencia')).forEach(l => {
+        if (!state.links.some(x => x.id === l.id)) state.links.push(Object.assign({}, l, { tipo: 'trilha', topicoChave: chave }));
+      });
+    }
+    const id = atual.id === 'referencia' ? 'trilha-removido-' + Date.now() : atual.id;
+    const i = state.links.findIndex(l => l.id === id);
+    const item = { id: id, tipo: 'trilha', topicoChave: chave, provedorOriginal: atual.provedorOriginal || provedor(atual), oculto: true, atualizadoEm: new Date().toISOString() };
+    if (i < 0) state.links.push(item); else state.links[i] = item;
+    const ativo = Array.isArray(state.planos) ? state.planos.find(p => p.id === state.planoAtivoId) : null;
+    if (ativo) ativo.links = state.links;
+  }
+  window.Trilha = { render: render, ligar: ligar, urlSegura: urlSegura, opcoesTopico: opcoesTopico, provedor: provedor, dicaLink: dicaLink, rotuloLink: rotuloLink, salvarLink: salvarLink, removerLink: removerLink };
 })();
