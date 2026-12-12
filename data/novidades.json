@@ -1,6 +1,27 @@
 {
   "versoes": [
     {
+      "versao": "0.26.0",
+      "data": "2026-12-12",
+      "mudancas": [
+        {
+          "plataforma": "android",
+          "titulo": "Leitor de PDF nativo com cronômetro integrado",
+          "texto": "Abra PDFs direto dentro do aplicativo com zoom, busca de página, favoritos, modo foco e cronômetro ao vivo para registrar a sessão ao finalizar."
+        },
+        {
+          "plataforma": "android",
+          "titulo": "Estudo no papel e refinamentos de registro",
+          "texto": "Fluxo adaptado tanto para leitura em PDF quanto em livros e apostilas impressas (por tempo, páginas ou capítulo), correção de campos pré-preenchidos em questões e primeira disciplina aberta por padrão em Materiais."
+        },
+        {
+          "plataforma": "web",
+          "titulo": "Modais próprios no leitor e suporte completo a papel e PDF",
+          "texto": "Substituídas todas as caixas nativas do navegador por diálogos do Gabaritei OS, Finalizar estudo no leitor agora abre o registro completo (com opção de concluir o tópico) e acompanhamento flexível para quem estuda no papel."
+        }
+      ]
+    },
+    {
       "versao": "0.25.0",
       "data": "2026-12-12",
       "mudancas": [

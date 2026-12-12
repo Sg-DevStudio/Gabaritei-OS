@@ -181,6 +181,7 @@ internal fun StudyActionsSheet(
     title: String,
     onClose: () -> Unit,
     onStart: () -> Unit,
+    onOpenPdf: () -> Unit = {},
     onRecord: () -> Unit,
     onFree: () -> Unit,
     canStart: Boolean
@@ -246,12 +247,37 @@ internal fun StudyActionsSheet(
                             color = if (canStart) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            if (canStart) "Conta o tempo ao vivo e abre o registro ao concluir" else "Finalize ou pause o cronômetro ativo",
+                            if (canStart) "Papel, livro impresso, aula ou questões · tempo salvo ao vivo" else "Finalize ou pause o cronômetro ativo",
                             style = MaterialTheme.typography.labelSmall,
                             color = if (canStart) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     Icon(Icons.Outlined.KeyboardArrowRight, null, tint = if (canStart) Color.White else MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+
+            // Secondary action card: Ler PDF com cronômetro
+            Card(
+                onClick = { onClose(); onOpenPdf() },
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                colors = CardDefaults.cardColors(containerColor = GabariteiTokens.surfaceHigh())
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Surface(shape = CircleShape, color = GabariteiTokens.primarySoft()) {
+                        Box(Modifier.size(38.dp), contentAlignment = Alignment.Center) {
+                            Icon(painterResource(R.drawable.book_outline), null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text("Ler PDF com cronômetro", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text("Abra um PDF do celular com timer integrado na tela", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Icon(Icons.Outlined.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
 
@@ -274,7 +300,7 @@ internal fun StudyActionsSheet(
                     }
                     Column(Modifier.weight(1f)) {
                         Text("Registrar estudo manual", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                        Text("Lance duração, questões, PDF e conclusão do tópico", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Lance duração, questões, livro/PDF e conclusão do tópico", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Icon(Icons.Outlined.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }

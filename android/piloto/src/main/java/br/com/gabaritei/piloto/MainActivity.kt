@@ -144,6 +144,11 @@ private fun duration(seconds:Long):String = "%02d:%02d:%02d".format(seconds/3600
     var creatingPlan by remember{mutableStateOf<Plan?>(null)}
     var freeStudy by remember{mutableStateOf(false)}
     var startingMaterial by remember{mutableStateOf(MaterialDraft())}
+    var recordInitialMinutes by remember{mutableStateOf<Int?>(null)}
+    val pdfDir = remember { LocalPdfStore.storageDir(context) }
+    var localPdfs by remember { mutableStateOf(LocalPdfStore.list(pdfDir)) }
+    var activePdf by remember { mutableStateOf<LocalPdfEntry?>(null) }
+    var pendingCloudLink by remember { mutableStateOf<LibraryPdf?>(null) }
     var geminiNotebook by remember(account?.uid){mutableStateOf(false)}
     var preferGranApp by rememberSaveable{mutableStateOf(preferences.getBoolean("prefer_gran_app",true))}
     var reminderSettings by remember{mutableStateOf(false)}
@@ -175,6 +180,33 @@ private fun duration(seconds:Long):String = "%02d:%02d:%02d".format(seconds/3600
     val scope=rememberCoroutineScope()
     val profilePhoto=remember(raw){ProfilePhoto.value(raw)}
     var photoOwner by rememberSaveable{mutableStateOf("")};var photoBusy by remember{mutableStateOf(false)};var photoError by remember{mutableStateOf<String?>(null)}
+    val pdfPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val linkTarget = pendingCloudLink
+        pendingCloudLink = null
+        if (uri != null) {
+            scope.launch {
+                val res = withContext(Dispatchers.IO) {
+                    runCatching {
+                        LocalPdfStore.importFromUri(
+                            context = context,
+                            uri = uri,
+                            planId = plans.find { it.id == settings?.planId }?.id.orEmpty(),
+                            topicId = linkTarget?.topic.orEmpty(),
+                            linkedId = linkTarget?.id,
+                            linkedName = linkTarget?.name,
+                            initialPage = linkTarget?.page ?: 1
+                        )
+                    }
+                }
+                res.onSuccess { entry ->
+                    localPdfs = LocalPdfStore.list(pdfDir)
+                    activePdf = entry
+                }.onFailure { err ->
+                    vm.error.value = err.message ?: "Não foi possível abrir o PDF selecionado."
+                }
+            }
+        }
+    }
     val photoPicker=rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()){uri->if(uri!=null){photoBusy=true;vm.setPhoto(uri,photoOwner){message->photoBusy=false;photoError=message}}}
     var exportOwner by rememberSaveable{mutableStateOf("")}
     val export=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")){uri->
@@ -235,6 +267,37 @@ private fun duration(seconds:Long):String = "%02d:%02d:%02d".format(seconds/3600
         val p=plans.firstOrNull{it.id==t.planId};val topic=p?.topics?.firstOrNull{it.id==t.topicId}
         if(p==null||topic==null){vm.error.value="O plano ou tópico foi removido. O tempo permanece salvo no aparelho.";return}
         recordingBlock=t.blockReference;vm.pause(t);recordingTimer=t.copy(seconds=vm.elapsed(t),startedElapsed=null);record=p to topic
+    }
+    activePdf?.let { pdfEntry ->
+        val linkedTopicName = plan?.topics?.find { it.id == pdfEntry.topicId }?.name.orEmpty()
+        NativePdfReaderScreen(
+            initialEntry = pdfEntry,
+            topicLabel = linkedTopicName,
+            onPersistEntry = { updated ->
+                localPdfs = LocalPdfStore.save(pdfDir, updated)
+                activePdf = updated
+            },
+            onFinishStudy = { summary ->
+                activePdf = null
+                startingMaterial = summary.materialDraft
+                recordInitialMinutes = summary.minutes
+                if (plan != null && selected != null) {
+                    if (!plan.enrolled) {
+                        creatingPlan = plan
+                    } else {
+                        val targetTopic = activeTopics.find { it.id == summary.entry.topicId } ?: selected
+                        recordingTimer = null
+                        recordingBlock = nextStudy?.takeIf { it.topic.id == targetTopic.id }?.reference.orEmpty()
+                        recordCategory = "teoria"
+                        record = plan to targetTopic
+                    }
+                } else {
+                    freeStudy = true
+                }
+            },
+            onClose = { activePdf = null }
+        )
+        return
     }
     val visibleTimer=timer
     if(timerScreen&&visibleTimer!=null){
@@ -514,7 +577,16 @@ private fun duration(seconds:Long):String = "%02d:%02d:%02d".format(seconds/3600
                     1 -> item{PlanCatalogCards(plans,plan.id,catalogStatus,catalogBusy,onRefresh={vm.refreshCatalog()},onChoose={p->if(!p.enrolled)creatingPlan=p else {vm.select(p);tab=0}},onNotebook={p->personalNotebook=false;vm.preview(p);tab=2},onManage={p->vm.preview(p);organizeDisciplines=true;tab=5},onOpen=onOpen)}
                     2 -> {
                         item{NotebookSections(0){notebookSection=it}}
-                        item{LibraryCard(plan,pdfs,onOpen)}
+                        item{LibraryCard(
+                            plan = plan,
+                            pdfs = pdfs,
+                            localPdfs = localPdfs,
+                            onOpenLocalPdf = { activePdf = it },
+                            onPickNewPdf = { pendingCloudLink = null; pdfPicker.launch(arrayOf("application/pdf")) },
+                            onLinkLocalPdf = { cloudPdf -> pendingCloudLink = cloudPdf; pdfPicker.launch(arrayOf("application/pdf")) },
+                            onRemoveLocalPdf = { entry -> localPdfs = LocalPdfStore.remove(pdfDir, entry.id) },
+                            open = onOpen
+                        )}
                         item{Row(verticalAlignment=Alignment.CenterVertically){Text("Materiais e questões",Modifier.weight(1f),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold);TextButton(onClick={howTo=true}){Text("Como usar?")}}}
                         val hasLinks=notebookLinks.values.any{it.isNotEmpty()}
                         if(!hasLinks&&!personalNotebook)item{Block{
@@ -526,11 +598,12 @@ private fun duration(seconds:Long):String = "%02d:%02d:%02d".format(seconds/3600
                         item{OutlinedTextField(questionSearch,{questionSearch=it},modifier=Modifier.fillMaxWidth(),singleLine=true,shape=RoundedCornerShape(14.dp),leadingIcon={Icon(Icons.Outlined.Search,null,Modifier.size(20.dp),tint=MaterialTheme.colorScheme.onSurfaceVariant)},placeholder={Text("Buscar disciplina ou tópico")},trailingIcon={if(questionSearch.isNotBlank())IconButton(onClick={questionSearch=""}){Icon(Icons.Outlined.Clear,"Limpar busca")}})}
                         val filtered=plan.disciplines.filter{d->searchKey(d.name).contains(searchKey(questionSearch))||d.topics.any{searchKey(it.name).contains(searchKey(questionSearch))}}
                         if(filtered.isEmpty())item{GabariteiCard{Text("Nenhum tópico encontrado.",fontWeight=FontWeight.SemiBold)}}
+                        val firstDiscId = filtered.firstOrNull()?.id
                         items(filtered,key={it.id}) { d ->
-                            var expanded by rememberSaveable(plan.id,d.id){mutableStateOf(false)}
+                            var expanded by rememberSaveable(plan.id,d.id){mutableStateOf(d.id == firstDiscId)}
                             val accent=GabariteiTokens.disciplineAccent(d.id.ifBlank{d.name})
                             GabariteiCard(accentColor=accent,radius=16.dp) {
-                                ExpandableTitle(d.name,expanded){expanded=!expanded}
+                                ExpandableTitle("${d.name} · ${d.topics.size}",expanded){expanded=!expanded}
                                 if(expanded||questionSearch.isNotBlank())d.topics.filter{searchKey(d.name).contains(searchKey(questionSearch))||searchKey(it.name).contains(searchKey(questionSearch))}.forEach { t ->
                                     val options=notebookLinks[t.id].orEmpty().distinctBy{it.url}
                                     HorizontalDivider(color=MaterialTheme.colorScheme.outlineVariant)
@@ -690,7 +763,7 @@ private fun duration(seconds:Long):String = "%02d:%02d:%02d".format(seconds/3600
         }
         if(moreMenu)MoreNavigationSheet(onClose={moreMenu=false},onNavigate={tab=it},onProfile={accountDialog=true},onReminders={reminderSettings=true},onEssays={tab=9})
     }
-    if(studyActions&&plan!=null&&selected!=null)StudyActionsSheet(selected.name,onClose={studyActions=false},onStart={if(!plan.enrolled)creatingPlan=plan else{vm.start(plan,selected,nextStudy?.reference);tab=0}},onRecord={if(!plan.enrolled)creatingPlan=plan else{recordingTimer=null;recordingBlock=nextStudy?.reference.orEmpty();recordCategory=nextStudy?.kind.orEmpty();record=plan to selected}},onFree={freeStudy=true},canStart=timer==null&&activeTopics.isNotEmpty())
+    if(studyActions&&plan!=null&&selected!=null)StudyActionsSheet(selected.name,onClose={studyActions=false},onStart={if(!plan.enrolled)creatingPlan=plan else{vm.start(plan,selected,nextStudy?.reference);tab=0}},onOpenPdf={val latest=localPdfs.firstOrNull(); if(latest!=null) activePdf=latest else { pendingCloudLink=null; pdfPicker.launch(arrayOf("application/pdf")) }},onRecord={if(!plan.enrolled)creatingPlan=plan else{recordingTimer=null;recordInitialMinutes=null;recordingBlock=nextStudy?.reference.orEmpty();recordCategory=nextStudy?.kind.orEmpty();record=plan to selected}},onFree={freeStudy=true},canStart=timer==null&&activeTopics.isNotEmpty())
     editalTopic?.let { t ->
         if (outline != null) {
             val disc = outline.discipline(t)
@@ -795,7 +868,7 @@ private fun duration(seconds:Long):String = "%02d:%02d:%02d".format(seconds/3600
             TextButton(onClick={vm.signOut();accountDialog=false}){Text("Sair desta conta")}
         }
     })
-    AppUpdateHost(updates,updateDialog,allowPrompt=account!=null&&ready&&!studyIntro&&tab==0&&!accountDialog&&!newsDialog&&!moreMenu&&!achievementDialog&&timer?.startedElapsed==null&&!practiceBusy&&record==null&&!freeStudy&&creatingPlan==null&&!timerScreen,installationBlock=when{timer?.startedElapsed!=null->"Pause o cronômetro antes de instalar a atualização.";practiceBusy->"Aguarde a operação de estudo terminar antes de instalar.";practiceUnsaved->"Salve o progresso do caderno antes de instalar.";record!=null||freeStudy||creatingPlan!=null->"Salve o registro antes de instalar.";else->null}){updateDialog=false}
+    AppUpdateHost(updates,updateDialog,allowPrompt=account!=null&&ready&&!studyIntro&&tab==0&&!accountDialog&&!newsDialog&&!moreMenu&&!achievementDialog&&timer?.startedElapsed==null&&!practiceBusy&&record==null&&!freeStudy&&creatingPlan==null&&!timerScreen&&activePdf==null,installationBlock=when{timer?.startedElapsed!=null->"Pause o cronômetro antes de instalar a atualização.";activePdf!=null->"Feche o leitor de PDF antes de instalar a atualização.";practiceBusy->"Aguarde a operação de estudo terminar antes de instalar.";practiceUnsaved->"Salve o progresso do caderno antes de instalar.";record!=null||freeStudy||creatingPlan!=null->"Salve o registro antes de instalar.";else->null}){updateDialog=false}
     if(newsDialog)ReleaseNewsDialog(updates){newsDialog=false}
     if(reminderSettings)ReminderSettingsDialog{reminderSettings=false}
     if(achievementDialog)AchievementsDialog(achievements){achievementDialog=false;accountDialog=achievementFromSettings}
@@ -805,7 +878,7 @@ private fun duration(seconds:Long):String = "%02d:%02d:%02d".format(seconds/3600
     if(confirmRemote)AlertDialog(onDismissRequest={confirmRemote=false},title={Text("Manter os dados do site?")},text={Text("As alterações pendentes serão guardadas em uma cópia local de recuperação e deixarão de ser enviadas. O app baixará o histórico do site.")},confirmButton={TextButton(onClick={confirmRemote=false;vm.keepRemote()}){Text("Manter versão do site")}},dismissButton={TextButton(onClick={confirmRemote=false}){Text("Cancelar")}})
     if(howTo)AlertDialog(onDismissRequest={howTo=false},title={Text("Como usar?")},text={Text("Toque no subtópico para resolver. Se houver mais de um link, escolha a plataforma. Pressione o subtópico para editar ou adicionar links.")},confirmButton={TextButton(onClick={howTo=false}){Text("Fechar")}})
     if(picker&&plan!=null) TopicPicker(plan,progress.filter{it.planId==plan.id},selected?.id,onClose={picker=false},onSelect={vm.select(plan,it);picker=false})
-    record?.let { (p,t) -> StudyRecordBottomSheet(p,t,recordingTimer,vm,recordCategory,recordingBlock,startingMaterial,recentMaterials,onClose={record=null;recordingTimer=null;recordCategory="";recordingBlock="";startingMaterial=MaterialDraft()}) }
+    record?.let { (p,t) -> StudyRecordBottomSheet(p,t,recordingTimer,vm,recordCategory,recordingBlock,startingMaterial,recentMaterials,initialMinutes=recordInitialMinutes,onClose={record=null;recordingTimer=null;recordInitialMinutes=null;recordCategory="";recordingBlock="";startingMaterial=MaterialDraft()}) }
     chooseLink?.let{t->if(plan!=null)NotebookChooser(t,notebookLinks[t.id].orEmpty().distinctBy{it.url},onClose={chooseLink=null},onOpen={chooseLink=null;onOpen(it)})}
     editLink?.let{t->if(plan!=null)NotebookLinksDialog(t,notebookLinks[t.id].orEmpty(),onClose={editLink=null},onSave={old,url,name,remove,done->vm.saveNotebookLink(plan,t,old,url,name,remove,done)})}
     discard?.let { t -> AlertDialog(onDismissRequest={discard=null},title={Text("Descartar cronômetro?")},text={Text("Este tempo não será registrado no histórico.")},confirmButton={TextButton(onClick={vm.discard(t);discard=null}){Text("Descartar")}},dismissButton={TextButton(onClick={discard=null}){Text("Continuar estudando")}}) }

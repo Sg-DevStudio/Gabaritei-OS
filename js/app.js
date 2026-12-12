@@ -1714,18 +1714,18 @@
         '" type="number" inputmode="numeric" min="1" max="99999" step="1" placeholder="' + esc(placeholder || '') + '" value="' + esc(valor || '') + '"></div>';
     };
     return '<details class="estudo-material"' + (aberto || salvo.nome ? ' open' : '') + '>' +
-      '<summary><span class="estudo-material-titulo"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>Progresso em PDF ou material</span><span class="reg-pill-opcional">Opcional</span></summary>' +
+      '<summary><span class="estudo-material-titulo"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>Progresso no material (PDF, livro ou impresso)</span><span class="reg-pill-opcional">Opcional</span></summary>' +
       '<div class="estudo-material-corpo">' +
       (materiais && materiais.length ? '<div class="reg-campo"><label for="' + prefixo + '-continuar-material">Continuar um material</label><select id="' + prefixo + '-continuar-material">' +
         '<option value="">Selecione um material já usado</option>' + materiais.map(function (item, i) {
-          return '<option value="' + i + '">' + esc(item.nome) + (item.proximaPagina ? ' · página ' + item.proximaPagina : '') + '</option>';
+          return '<option value="' + i + '">' + esc(item.nome) + (item.proximaPagina ? ' · página ' + item.proximaPagina : (item.ultimoProgresso && item.ultimoProgresso.trecho ? ' · ' + item.ultimoProgresso.trecho : '')) + '</option>';
         }).join('') + '</select></div>' : '') +
-      '<div class="reg-campo"><label for="' + prefixo + '-material">Nome do material</label><input id="' + prefixo + '-material" maxlength="160" value="' + esc(salvo.nome || '') + '" placeholder="Ex.: Apostila de Direito Administrativo"></div>' +
+      '<div class="reg-campo"><label for="' + prefixo + '-material">Nome do material</label><input id="' + prefixo + '-material" maxlength="160" value="' + esc(salvo.nome || '') + '" placeholder="Ex.: Livro impresso, apostila ou PDF Aula 04"></div>' +
       '<div class="reg-grade-paginas">' + campopagina('pagina-inicial', 'Página inicial', salvo.paginaInicial, 'Ex.: 1') +
       campopagina('pagina-final', 'Página final', salvo.paginaFinal, 'Ex.: 18') +
-      campopagina('total-paginas', 'Total do PDF', salvo.totalPaginas, 'Opcional') + '</div>' +
-      '<div class="reg-campo"><label for="' + prefixo + '-trecho">Trecho estudado</label><input id="' + prefixo + '-trecho" maxlength="160" value="' + esc(salvo.trecho || '') + '" placeholder="Ex.: Capítulo 3 ou vídeo até 18:30"></div>' +
-      '<p class="sub estudo-material-dica">Use a numeração do leitor de PDF. Para registrar uma única página, preencha só a inicial.</p>' +
+      campopagina('total-paginas', 'Total de páginas', salvo.totalPaginas, 'Opcional') + '</div>' +
+      '<div class="reg-campo"><label for="' + prefixo + '-trecho">Trecho ou capítulo estudado</label><input id="' + prefixo + '-trecho" maxlength="160" value="' + esc(salvo.trecho || '') + '" placeholder="Ex.: Capítulo 3 (papel) ou vídeo até 18:30"></div>' +
+      '<p class="sub estudo-material-dica">Vale para PDF, livro ou apostila impressa. Se preferir, acompanhe só pelo tempo ou capítulo sem contar páginas.</p>' +
       '</div></details>';
   }
 
@@ -1764,7 +1764,7 @@
     }).join('');
     const materiais = D.resumoMateriais(D.sessoesDoPlano(state)).materiais;
     const retomada = opcoes.continuarMaterial;
-    const materialInicial = retomada && { nome: retomada.nome, paginaInicial: retomada.proximaPagina, totalPaginas: retomada.totalPaginas };
+    const materialInicial = opcoes.materialInicial || (retomada && { nome: retomada.nome, paginaInicial: retomada.proximaPagina, totalPaginas: retomada.totalPaginas, trecho: !retomada.proximaPagina && retomada.ultimoProgresso ? retomada.ultimoProgresso.trecho : '' });
     const atalhosDur = [15, 30, 45, 60, 90];
     const tiposEstudo = [
       { id: 'teoria', label: 'Teoria', icone: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>' },
@@ -2040,6 +2040,7 @@
         duracaoMin: dur, qFeitas: feitas, qCertas: certas,
         obs: m.querySelector('#reg-obs').value.trim(),
         materialEstudo: material,
+        leituraPdf: opcoes.leituraPdf || null,
         teoriaOk: teoriaOk.checked,
         anotacoesTopico: teoriaOk.checked ? campoNota.value.trim() : undefined,
         data: dataReg,
@@ -5177,7 +5178,7 @@
           const p = m.ultimoProgresso;
           const pct = m.totalPaginas && Math.floor(100 * m.paginas / m.totalPaginas);
           const paginas = m.totalPaginas ? numero(m.paginas) + ' de ' + numero(m.totalPaginas) + ' páginas (' + pct + '%)' :
-            item(m.paginas, 'página registrada', 'páginas registradas');
+            (m.paginas > 0 ? item(m.paginas, 'página registrada', 'páginas registradas') : item(m.registros, 'sessão registrada', 'sessões registradas'));
           const faixa = p && p.paginaInicial ? ' · Última leitura: ' +
             (p.paginaInicial === p.paginaFinal ? 'p. ' + numero(p.paginaFinal) : 'pp. ' + numero(p.paginaInicial) + '–' + numero(p.paginaFinal)) : '';
           const proxima = m.proximaPagina ? ' · Retomar na página ' + numero(m.proximaPagina) : '';
@@ -5187,7 +5188,7 @@
             '<div><button type="button" class="botao-mini botao-quieto" data-retomar-material="' + i + '">' +
             (m.totalPaginas && m.paginas === m.totalPaginas ? 'Registrar releitura' : 'Continuar leitura') + '</button></div></li>';
         }).join('') + '</ul>'
-      : '<p class="sub">Registre as páginas no fim de uma sessão para acompanhar sua leitura aqui.</p>') + '</section>';
+      : '<p class="sub">Opcional: informe páginas ou capítulo de um livro, apostila impressa ou PDF ao registrar uma sessão para acompanhar aqui.</p>') + '</section>';
   }
 
   function telaStats() {
@@ -14114,7 +14115,7 @@
       if (rota === 'hoje') organizarInicio(conteudo);
       tela.ligar(conteudo);
       ligarTec(conteudo);
-      window.Biblioteca?.montar({state, D, rota, conteudo, salvar, render, toast, concluirRegistro, autorizarDrive, usuarioAtual, regenerarAgendaFuturas, rotinaEstudosAtual, diaFolgaRotina});
+      window.Biblioteca?.montar({state, D, rota, conteudo, salvar, render, toast, concluirRegistro, abrirRegistro, autorizarDrive, usuarioAtual, regenerarAgendaFuturas, rotinaEstudosAtual, diaFolgaRotina});
       if (!mudouRota && rota === 'planos' && buscaAntes && !document.querySelector('#modal-raiz .modal')) {
         const buscaAtual = conteudo.querySelector('#cat-busca');
         if (buscaAtual) {

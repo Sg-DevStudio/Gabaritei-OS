@@ -926,26 +926,42 @@
     }
     document.addEventListener('keydown', onKeyDown);
 
-    async function fecharComConfirmacao(finalizando) {
-      if (
-        finalizando !== true &&
-        ferramentas?.temTempo() &&
-        !confirm('Sair sem registrar o tempo? Use Finalizar estudo para registrar.')
-      )
-        return;
-      if (st.salvando) return;
-      if (st.sujo) await salvarNoPdfEDrive();
-      if (st.salvando) return;
-      if (
-        st.sujo &&
-        (localConfirmado !== JSON.stringify(material.marcacoes) ||
-          !confirm(
-            'O Drive não confirmou o envio. A cópia deste navegador foi salva. Fechar e manter a sincronização pendente?',
-          ))
-      )
-        return;
+    const confirmarModal = (opts) =>
+      global.EstudoDialogo?.confirmar
+        ? global.EstudoDialogo.confirmar(opts)
+        : Promise.resolve(confirm(opts.texto));
 
-      fecharAtual();
+    let confirmandoSaida = false;
+    async function fecharComConfirmacao(finalizando) {
+      if (confirmandoSaida || st.salvando) return;
+      confirmandoSaida = true;
+      try {
+        if (finalizando !== true && ferramentas?.temTempo()) {
+          const ok = await confirmarModal({
+            titulo: 'Sair sem registrar o tempo?',
+            texto: 'Seu cronômetro ainda tem tempo acumulado. Use "Finalizar estudo" para registrar a sessão ou confirme para descartar este tempo.',
+            acao: 'Sair sem registrar',
+            cancelar: 'Continuar lendo',
+            perigo: true,
+          });
+          if (!ok) return;
+        }
+        if (st.sujo) await salvarNoPdfEDrive();
+        if (st.salvando) return;
+        if (st.sujo) {
+          if (localConfirmado !== JSON.stringify(material.marcacoes)) return;
+          const okPend = await confirmarModal({
+            titulo: 'Manter envio pendente?',
+            texto: 'O Google Drive não confirmou o envio agora, mas suas marcações ficaram salvas neste navegador. Deseja fechar e sincronizar depois?',
+            acao: 'Fechar mesmo assim',
+            cancelar: 'Voltar ao PDF',
+          });
+          if (!okPend) return;
+        }
+        fecharAtual();
+      } finally {
+        confirmandoSaida = false;
+      }
     }
 
     // Bind controls
@@ -975,7 +991,16 @@
         if (st.sujo) return;
         const editado = await gerarBytesAtualizados();
         const nome = material.nome.endsWith('.pdf') ? material.nome : material.nome + '.pdf';
-        if (ferramentas?.temTempo() && !confirm('Sair sem registrar tempo e abrir o NotebookLM?')) return;
+        if (
+          ferramentas?.temTempo() &&
+          !(await confirmarModal({
+            titulo: 'Abrir no NotebookLM?',
+            texto: 'Seu cronômetro de leitura ainda tem tempo acumulado. Deseja sair sem registrar este tempo e enviar o PDF ao NotebookLM?',
+            acao: 'Enviar mesmo assim',
+            cancelar: 'Voltar ao PDF',
+          }))
+        )
+          return;
         const file = new File([editado], nome, { type: 'application/pdf' });
         fecharAtual();
         onEnviarNotebook(file);

@@ -1,10 +1,10 @@
 {
-  "versionCode": 35,
-  "versionName": "0.25.0",
-  "packageName": "br.com.gabaritei.os.piloto",
-  "minSdk": 26,
-  "sizeBytes": 13346585,
-  "sha256": "97d4abb54eeb85155142fb913491134f64e11c7a62d87176d566580912a77d19",
-  "certificateSha256": "02b7a6d78db229e9106d5e4618f2a9bff088619ce4d92203ab2f67df49ce855c",
-  "apkUrl": "https://github.com/Sg-DevStudio/Gabaritei-OS/releases/download/android-native-v0.25.0/Gabaritei.apk"
+    "versionCode":  36,
+    "versionName":  "0.26.0",
+    "packageName":  "br.com.gabaritei.os.piloto",
+    "minSdk":  26,
+    "sizeBytes":  13412499,
+    "sha256":  "d4e37cffc059ae0c48e85ebe828dcd1bd94f6b5f86933bb6e270908deb93a806",
+    "certificateSha256":  "02b7a6d78db229e9106d5e4618f2a9bff088619ce4d92203ab2f67df49ce855c",
+    "apkUrl":  "https://github.com/Sg-DevStudio/Gabaritei-OS/releases/download/android-native-v0.26.0/Gabaritei.apk"
 }

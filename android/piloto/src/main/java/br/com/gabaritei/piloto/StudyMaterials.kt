@@ -61,7 +61,12 @@ internal data class MaterialDraft(val name: String = "", val first: String = "",
 }
 
 internal data class MaterialProgress(val name: String, val pages: Int, val sessions: Int, val total: Int?, val next: Int?, val latestProgress: StudyMaterial?, val topicId: String?) {
-    fun draft() = MaterialDraft(name = name, first = next?.toString().orEmpty(), total = total?.toString().orEmpty())
+    fun draft() = MaterialDraft(
+        name = name,
+        first = next?.toString().orEmpty(),
+        section = if (next == null) latestProgress?.section.orEmpty() else "",
+        total = total?.toString().orEmpty()
+    )
 }
 
 internal fun materialProgress(activities: List<StudyActivity>): List<MaterialProgress> = activities
@@ -91,7 +96,7 @@ internal fun StudyMaterialFields(draft: MaterialDraft, recent: List<MaterialProg
     var expanded by rememberSaveable { mutableStateOf(draft.name.isNotEmpty()) }
     HorizontalDivider()
     TextButton(onClick = { expanded = !expanded }) {
-        Text(if (expanded) "Ocultar campos do material" else "Registrar progresso em PDF ou material")
+        Text(if (expanded) "Ocultar campos do material" else "Registrar progresso no material (PDF, livro ou impresso)")
     }
     if (expanded) {
         if (recent.isNotEmpty()) Choice("Continuar um material", "", listOf("" to "Escolher") + recent.map { it.name to it.name }) { name ->
@@ -109,8 +114,8 @@ internal fun StudyMaterialFields(draft: MaterialDraft, recent: List<MaterialProg
         OutlinedTextField(draft.total, { onChange(draft.copy(total = it)) }, Modifier.fillMaxWidth(),
             label = { Text("Total de páginas (opcional)") }, singleLine = true, keyboardOptions = numeric)
         OutlinedTextField(draft.section, { onChange(draft.copy(section = it.take(160))) }, Modifier.fillMaxWidth(),
-            label = { Text("Trecho estudado") }, placeholder = { Text("Capítulo 3 ou vídeo até 18:30") }, singleLine = true)
-        Text("Informe o total para acompanhar o percentual lido. Para uma página, preencha só a inicial.",
+            label = { Text("Trecho ou capítulo estudado") }, placeholder = { Text("Ex.: Capítulo 3 (papel) ou vídeo até 18:30") }, singleLine = true)
+        Text("Vale para PDF, livro ou apostila impressa. Se preferir, acompanhe só pelo tempo ou capítulo sem contar páginas.",
             style = MaterialTheme.typography.bodySmall)
     }
 }
@@ -146,8 +151,8 @@ internal fun StudyMaterialStatistics(activities: List<StudyActivity>, onContinue
                     if (!latestProgress?.section.isNullOrEmpty()) add("Último trecho: ${latestProgress?.section}")
                 }.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (entry.total != null) LinearProgressIndicator(progress = { entry.pages.toFloat() / entry.total }, modifier = Modifier.fillMaxWidth())
-                if (entry.next != null && onContinue != null) TextButton(onClick = { onContinue(entry) }) {
-                    Text("Continuar leitura · pág. ${entry.next}")
+                if (onContinue != null) TextButton(onClick = { onContinue(entry) }) {
+                    Text(if (entry.next != null) "Continuar leitura · pág. ${entry.next}" else "Continuar material")
                 }
             }
             if (entries.size > 5) TextButton(onClick = { showAll = !showAll }) {

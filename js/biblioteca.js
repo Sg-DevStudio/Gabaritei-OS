@@ -15,6 +15,14 @@
       .toLowerCase();
   const agora = () => new Date().toISOString();
   const mb = (n) => (n < 1048576 ? Math.ceil(n / 1024) + ' KB' : (n / 1048576).toFixed(1) + ' MB');
+  const confirmar = (opts) =>
+    g.EstudoDialogo?.confirmar
+      ? g.EstudoDialogo.confirmar(typeof opts === 'string' ? { texto: opts } : opts)
+      : Promise.resolve(confirm(typeof opts === 'string' ? opts : opts.texto));
+  const solicitar = (opts) =>
+    g.EstudoDialogo?.solicitar
+      ? g.EstudoDialogo.solicitar(opts)
+      : Promise.resolve(prompt(opts.label || opts.titulo || '', opts.valor || ''));
   let ctx;
   function dialogo(titulo, html) {
     const d = document.createElement('dialog');
@@ -278,16 +286,36 @@
         return abrir(m);
       }
       if (a === 'link') {
-        const url = prompt('Endereço HTTPS da aula, legislação ou documento');
-        if (!url) return;
-        if (new URL(url).protocol !== 'https:') throw Error('Use um endereço HTTPS.');
-        const nome = prompt('Nome do material');
-        if (!nome) return;
-        ctx.state.materiais.unshift({ ...M.criarMaterial({ nome }), url });
+        const res = await solicitar({
+          titulo: 'Adicionar link à biblioteca',
+          texto: 'Guarde aulas, leis secas ou documentos externos para consultar junto dos seus materiais.',
+          acao: 'Adicionar',
+          campos: [
+            { id: 'url', label: 'Endereço HTTPS', placeholder: 'https://...', tipo: 'url', obrigatorio: true, max: 600 },
+            { id: 'nome', label: 'Nome do material', placeholder: 'Ex.: Lei 8.112/1990 atualizada', obrigatorio: true, max: 160 }
+          ],
+          validar: (vals) => {
+            try {
+              if (new URL(vals.url).protocol !== 'https:') return 'Use um endereço que comece com https://.';
+            } catch (_) {
+              return 'Informe um endereço HTTPS válido.';
+            }
+          }
+        });
+        if (!res) return;
+        ctx.state.materiais.unshift({ ...M.criarMaterial({ nome: res.nome }), url: res.url });
         lixeira = false;
       }
       if (a === 'origem') {
-        const valor = prompt('Curso, professor, ano e aula', m.origem || '');
+        const valor = await solicitar({
+          titulo: 'Origem do material',
+          label: 'Curso, professor, ano ou aula',
+          valor: m.origem || '',
+          placeholder: 'Ex.: Estratégia · Prof. Herbert · Aula 04',
+          obrigatorio: false,
+          max: 250,
+          acao: 'Salvar'
+        });
         if (valor !== null) m.origem = valor.trim().slice(0, 250);
       }
       if (a === 'estrela') m.favorito = !m.favorito;
@@ -310,7 +338,15 @@
         await M.removerPdfLocal(m.id);
       }
       if (a === 'sync' || a === 'copia') {
-        if (a === 'copia' && !confirm('Manter o arquivo atual e enviar uma cópia separada para o Drive?')) return;
+        if (
+          a === 'copia' &&
+          !(await confirmar({
+            titulo: 'Salvar cópia no Google Drive?',
+            texto: 'O arquivo atual será mantido e uma nova cópia separada será enviada ao Drive.',
+            acao: 'Salvar cópia'
+          }))
+        )
+          return;
         await enviar(m, a === 'copia');
         status.textContent = 'Operação concluída.';
       }
@@ -478,7 +514,7 @@
             .join('') +
           (notas.length ? '' : '<p>Marque um trecho ou adicione uma nota.</p>'),
       );
-      acoes(d, (a, b) => {
+      acoes(d, async (a, b) => {
         if (a === 'exportar')
           return download(
             m.nome + '\n\n' + notas.map((n) => 'Página ' + n.pagina + '\n' + (n.texto || n.nota)).join('\n\n'),
@@ -488,10 +524,18 @@
         const n = notas[b.closest('article').dataset.n];
         if (a === 'ir') return ir(d, n.pagina);
         const verso = n.texto || n.nota;
-        const frente = prompt(a === 'card' ? 'Pergunta do cartão' : 'Enunciado da questão');
-        if (!frente?.trim()) return;
         const { state, D } = ctx;
         if (a === 'card') {
+          const frente = await solicitar({
+            titulo: 'Criar flashcard do destaque',
+            texto: 'Verso: ' + String(verso || '').slice(0, 140),
+            label: 'Pergunta do cartão',
+            placeholder: 'Ex.: Qual é o prazo legal previsto neste dispositivo?',
+            multiline: true,
+            max: 400,
+            acao: 'Salvar cartão'
+          });
+          if (!frente?.trim()) return;
           let deck = state.flashcards.find((x) => x.materialId === m.id && x.planoId === state.planoAtivoId);
           if (!deck) {
             deck = {
@@ -521,15 +565,24 @@
             },
           });
         } else {
-          const alternativa = prompt('Digite uma alternativa incorreta. O destaque será a resposta correta.');
-          if (!alternativa || alternativa === verso) return;
+          const dadosQ = await solicitar({
+            titulo: 'Criar questão a partir do destaque',
+            texto: 'O destaque salvo entra como a alternativa correta.',
+            acao: 'Salvar questão',
+            campos: [
+              { id: 'frente', label: 'Enunciado da questão', placeholder: 'Escreva a pergunta ou comando', multiline: true, obrigatorio: true, max: 500 },
+              { id: 'alternativa', label: 'Alternativa incorreta', placeholder: 'Escreva um distrator plausível', multiline: true, obrigatorio: true, max: 400 }
+            ],
+            validar: (vals) => vals.alternativa === verso ? 'A alternativa incorreta precisa ser diferente do destaque.' : ''
+          });
+          if (!dadosQ) return;
           const correta = Math.random() < 0.5 ? 0 : 1;
           registrarQuestao(
             { id: M.novoId('manual'), nome: m.nome },
             {
               id: M.novoId('questao'),
-              enunciado: frente,
-              alternativas: correta ? [alternativa, verso] : [verso, alternativa],
+              enunciado: dadosQ.frente,
+              alternativas: correta ? [dadosQ.alternativa, verso] : [verso, dadosQ.alternativa],
               correta,
             },
             { materialId: m.id, pagina: n.pagina, manual: true },
@@ -552,26 +605,55 @@
         atualizar();
       }
       if (a === 'fim') {
-        if (!v || v.planoId !== ctx.state.planoAtivoId || !ctx.D.topicoPorId(ctx.state, v.topicoId))
-          throw Error('Abra o PDF pelo tópico do plano ativo para registrar.');
-        if (!decorrido()) throw Error('Inicie o cronômetro de estudo.');
+        if (!decorrido()) throw Error('Inicie o cronômetro de estudo antes de finalizar.');
         const duracaoMin = Math.max(1, Math.round(decorrido() / 60000));
-        if (!confirm('Registrar ' + duracaoMin + ' min e ' + paginas.size + ' página(s) no plano ativo?')) return;
-        tempo = decorrido();
-        inicio = 0;
-        await fecharComConfirmacao(true);
-        if (overlay.isConnected) return;
-        const p = [...paginas].sort((a, b) => a - b);
+        const p = [...(paginas.size ? paginas : new Set([st.pagina]))].sort((a, b) => a - b);
+        const topicoValido =
+          v && v.planoId === ctx.state.planoAtivoId && ctx.D.topicoPorId(ctx.state, v.topicoId)
+            ? v.topicoId
+            : null;
         const materialEstudo = {
           nome: m.nome,
           totalPaginas: doc.numPages,
           trecho: ('Páginas ' + p.join(', ')).slice(0, 160),
         };
-        if (p.at(-1) - p[0] + 1 === p.length)
+        if (p.length) {
           Object.assign(materialEstudo, { paginaInicial: p[0], paginaFinal: p.at(-1) });
+        }
+
+        if (typeof ctx.abrirRegistro === 'function') {
+          tempo = decorrido();
+          inicio = 0;
+          atualizar();
+          await fecharComConfirmacao(true);
+          if (overlay.isConnected) return;
+          ctx.abrirRegistro({
+            tipo: 'teoria',
+            topicoId: topicoValido,
+            duracaoMin,
+            mostrarMaterial: true,
+            materialInicial: materialEstudo,
+            leituraPdf: { id: m.id, paginas: p },
+            aoSalvar: () => ctx.render?.(),
+          });
+          return;
+        }
+
+        if (!topicoValido)
+          throw Error('Abra o PDF pelo tópico do plano ativo para registrar.');
+        const okReg = await confirmar({
+          titulo: 'Finalizar estudo do PDF',
+          texto: 'Registrar ' + duracaoMin + ' min e ' + p.length + ' página(s) no plano ativo?',
+          acao: 'Registrar sessão',
+        });
+        if (!okReg) return;
+        tempo = decorrido();
+        inicio = 0;
+        await fecharComConfirmacao(true);
+        if (overlay.isConnected) return;
         ctx.concluirRegistro({
           tipo: 'teoria',
-          topicoId: v.topicoId,
+          topicoId: topicoValido,
           duracaoMin,
           qFeitas: 0,
           qCertas: 0,
@@ -612,7 +694,7 @@
             btn('restaurar', 'Restaurar original') +
             (m.historicoNotas?.length ? btn('historico', 'Recuperar marcações anteriores') : ''),
         );
-        acoes(d, (acao) => {
+        acoes(d, async (acao) => {
           if (acao === 'baixar') return download(bytes, 'Original-' + m.nome, 'application/pdf');
           if (acao === 'historico') {
             const anterior = m.historicoNotas.pop();
@@ -625,7 +707,13 @@
             renderizarPagina();
             return;
           }
-          if (!confirm('Arquivar as marcações atuais e restaurar o original?')) return;
+          const okRest = await confirmar({
+            titulo: 'Restaurar PDF original?',
+            texto: 'Suas marcações atuais ficarão arquivadas no histórico deste material e poderão ser recuperadas depois.',
+            acao: 'Restaurar original',
+            perigo: true,
+          });
+          if (!okRest) return;
           (m.historicoNotas ||= []).push({ data: agora(), marcacoes: m.marcacoes });
           m.restauradoEm = agora();
           m.marcacoes = [];
@@ -819,11 +907,20 @@
     }
     pintar();
     el.append(bar);
-    acoes(bar, (a) => {
+    acoes(bar, async (a) => {
       const x = item();
       if (a === 'duvida') registrarQuestao(b, q, { duvida: !x?.duvida });
       if (a === 'nota') {
-        const nota = prompt('Seu comentário', x?.nota || '');
+        const nota = await solicitar({
+          titulo: 'Comentário na questão',
+          label: 'Seu comentário',
+          valor: x?.nota || '',
+          placeholder: 'Anote o raciocínio, pegadinha ou artigo de lei',
+          multiline: true,
+          obrigatorio: false,
+          max: 2000,
+          acao: 'Salvar nota'
+        });
         if (nota !== null) registrarQuestao(b, q, { nota: nota.slice(0, 2000) });
       }
       if (a === 'fonte') {
@@ -1100,9 +1197,16 @@
     abrirErros: () => simulado(),
     abrirBusca: () => busca(),
     contarErros: () => pendentes().length,
-    associar(m, url) {
+    async associar(m, url) {
       const id = vinculo(m)?.disciplinaId;
-      if (id && confirm('Usar este caderno como destino sugerido para a disciplina?')) {
+      if (
+        id &&
+        (await confirmar({
+          titulo: 'Salvar destino no NotebookLM?',
+          texto: 'Usar este caderno como destino sugerido sempre que enviar materiais desta disciplina?',
+          acao: 'Usar como padrão',
+        }))
+      ) {
         (ctx.state.config.cadernosDisciplina ||= {})[id] = 'notebooks/' + url.split('/').pop();
         persistir();
       }

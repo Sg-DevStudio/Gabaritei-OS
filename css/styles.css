@@ -9009,3 +9009,53 @@ html[data-tema="escuro"] .mat-q-status-pend {
   background: rgba(255, 255, 255, 0.07) !important;
   color: #FFFFFF !important;
 }
+
+
+/* Diálogo elegante de entrada de dados (EstudoDialogo.solicitar) */
+.estudo-dialogo-form {
+  max-width: min(460px, calc(100vw - 24px));
+  width: 100%;
+}
+.estudo-dialogo-sub {
+  margin: 0.35rem 0 0.85rem;
+  font-size: 0.86rem;
+  color: var(--grafite);
+  line-height: 1.45;
+}
+.estudo-dialogo-campos {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 0.65rem;
+}
+.estudo-dialogo-campo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--texto);
+}
+.estudo-dialogo-campo input,
+.estudo-dialogo-campo textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--borda);
+  border-radius: 10px;
+  padding: 0.58rem 0.72rem;
+  background: var(--fundo);
+  color: var(--texto);
+  font: inherit;
+  font-weight: 400;
+}
+.estudo-dialogo-campo input:focus,
+.estudo-dialogo-campo textarea:focus {
+  outline: 2px solid var(--acento);
+  outline-offset: 1px;
+}
+.estudo-dialogo-erro {
+  margin: 0.55rem 0 0;
+  font-size: 0.82rem;
+  color: var(--vermelho, #dc2626);
+  font-weight: 600;
+}

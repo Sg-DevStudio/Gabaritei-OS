@@ -255,16 +255,17 @@ internal fun StudyRecordBottomSheet(
     blockReference: String,
     initialMaterial: MaterialDraft,
     recent: List<MaterialProgress>,
+    initialMinutes: Int? = null,
     onClose: () -> Unit
 ) {
     val discipline = remember(plan, topic) { plan.discipline(topic) }
     val disciplineColor = GabariteiTokens.disciplineAccent(discipline.id.ifBlank { discipline.name })
     var category by remember(topic.id, initialCategory) { mutableStateOf(initialCategory) }
     var studyDate by rememberSaveable(topic.id) { mutableStateOf(LocalDate.now().toString()) }
-    var minutes by rememberSaveable(topic.id, timer?.sessionId) { mutableStateOf("45") }
+    var minutes by rememberSaveable(topic.id, timer?.sessionId, initialMinutes) { mutableStateOf((initialMinutes ?: 45).toString()) }
     var solvedQuestions by rememberSaveable(topic.id, initialCategory) { mutableStateOf(initialCategory == "questoes") }
-    var questions by rememberSaveable(topic.id) { mutableStateOf(if (initialCategory == "questoes") "20" else "0") }
-    var correct by rememberSaveable(topic.id) { mutableStateOf(if (initialCategory == "questoes") "16" else "0") }
+    var questions by rememberSaveable(topic.id) { mutableStateOf("") }
+    var correct by rememberSaveable(topic.id) { mutableStateOf("") }
     var completed by rememberSaveable(topic.id) { mutableStateOf(false) }
     var studyNotes by rememberSaveable(topic.id) { mutableStateOf(topic.studyNotes) }
     var materialDraft by remember(topic.id, initialMaterial) { mutableStateOf(initialMaterial) }
@@ -493,8 +494,7 @@ internal fun StudyRecordBottomSheet(
                                     Surface(
                                         onClick = {
                                             solvedQuestions = flag
-                                            if (!flag) { questions = "0"; correct = "0" }
-                                            else if (questions == "0") { questions = "20"; correct = "16" }
+                                            if (!flag) { questions = ""; correct = "" }
                                             validationMessage = null
                                         },
                                         shape = RoundedCornerShape(8.dp),
@@ -520,6 +520,7 @@ internal fun StudyRecordBottomSheet(
                                     onValueChange = { questions = it.filter(Char::isDigit).take(4); validationMessage = null },
                                     modifier = Modifier.weight(1f),
                                     label = { Text("Feitas") },
+                                    placeholder = { Text("Ex.: 20") },
                                     singleLine = true,
                                     shape = RoundedCornerShape(12.dp),
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
@@ -529,6 +530,7 @@ internal fun StudyRecordBottomSheet(
                                     onValueChange = { correct = it.filter(Char::isDigit).take(4); validationMessage = null },
                                     modifier = Modifier.weight(1f),
                                     label = { Text("Acertos") },
+                                    placeholder = { Text("Ex.: 16") },
                                     singleLine = true,
                                     isError = qInt > 0 && cInt > qInt,
                                     shape = RoundedCornerShape(12.dp),
@@ -580,9 +582,9 @@ internal fun StudyRecordBottomSheet(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(Modifier.weight(1f)) {
-                            Text("Progresso em PDF ou material", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Text("Material estudado (PDF, livro ou impresso)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                             Text(
-                                if (materialDraft.name.isNotBlank()) materialDraft.name else "Opcional · páginas lidas ou aula",
+                                if (materialDraft.name.isNotBlank()) materialDraft.name else "Opcional · páginas, capítulo ou só o tempo",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
@@ -648,8 +650,8 @@ internal fun StudyRecordBottomSheet(
                                 value = materialDraft.section,
                                 onValueChange = { materialDraft = materialDraft.copy(section = it.take(160)) },
                                 modifier = Modifier.fillMaxWidth(),
-                                label = { Text("Trecho estudado") },
-                                placeholder = { Text("Capítulo 3 ou vídeo até 18:30") },
+                                label = { Text("Trecho ou capítulo estudado") },
+                                placeholder = { Text("Ex.: Capítulo 3 (papel) ou vídeo até 18:30") },
                                 singleLine = true,
                                 shape = RoundedCornerShape(12.dp)
                             )
