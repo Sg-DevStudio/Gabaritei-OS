@@ -8299,37 +8299,38 @@ html[data-tema="escuro"] .mat-q-status-pend {
 .pdf-rd-text-layer span {
   transform-origin: 0 0;
 }
+.pdf-rd-page-shell[data-tool="select"] .pdf-rd-text-layer span::selection {
+  background: rgba(59, 130, 246, 0.28);
+}
 .pdf-rd-sel-menu {
   position: absolute;
   z-index: 8;
   display: inline-flex;
   align-items: center;
-  gap: 0.32rem;
-  padding: 0.3rem 0.45rem;
-  border-radius: 10px;
+  gap: 0.28rem;
+  padding: 0.24rem 0.32rem;
+  border-radius: 9px;
   background: #151923;
   color: #FFFFFF;
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.38);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.36);
   border: 1px solid rgba(255, 255, 255, 0.14);
 }
 .pdf-rd-sel-menu[hidden] { display: none; }
-.pdf-rd-sel-cor {
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  border: 1.5px solid rgba(255, 255, 255, 0.7);
-  cursor: pointer;
-  padding: 0;
-}
 .pdf-rd-sel-menu button[data-sel-act] {
   border: 0;
   background: rgba(255, 255, 255, 0.12);
   color: #FFFFFF;
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   font-weight: 600;
-  padding: 0.25rem 0.5rem;
+  line-height: 1;
+  min-height: 0;
+  height: 28px;
+  padding: 0 0.6rem;
   border-radius: 6px;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 .pdf-rd-sel-menu button[data-sel-act]:hover {
   background: rgba(255, 255, 255, 0.24);

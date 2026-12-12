@@ -141,7 +141,7 @@
           </div>
         </div>
         <div class="pdf-rd-tools">
-          <button type="button" class="pdf-rd-tool" data-rd-tool="select" aria-pressed="false" title="Selecionar palavra ou trecho para copiar ou marcar">Selecionar</button>
+          <button type="button" class="pdf-rd-tool" data-rd-tool="select" aria-pressed="false" title="Selecionar texto normalmente para copiar ou sublinhar">Selecionar</button>
           <button type="button" class="pdf-rd-tool" data-rd-tool="highlight" aria-pressed="true">Marca-texto</button>
           <div class="pdf-rd-colors" role="group" aria-label="Cor da marca\u00e7\u00e3o">
             ${CORES.map((c, i) => `<button type="button" class="pdf-rd-swatch" data-rd-cor="${c.hex}" aria-label="${c.nome}" aria-pressed="${i === 0 ? 'true' : 'false'}" style="background:${c.hex}"></button>`).join('')}
@@ -710,7 +710,6 @@
     selMenu.className = 'pdf-rd-sel-menu';
     selMenu.hidden = true;
     selMenu.innerHTML =
-      CORES.map((c) => '<button type="button" class="pdf-rd-sel-cor" data-sel-hl="' + c.hex + '" style="background:' + c.hex + '" title="Marcar (' + c.nome + ')" aria-label="Marcar ' + c.nome + '"></button>').join('') +
       '<button type="button" data-sel-act="underline" title="Sublinhar seleção">Sublinhar</button>' +
       '<button type="button" data-sel-act="copy" title="Copiar texto selecionado">Copiar</button>';
     shell.appendChild(selMenu);
@@ -753,8 +752,8 @@
       }
       // Modo "Selecionar": mantém a palavra/trecho selecionado e mostra ações flutuantes
       selPendente = { texto: info.texto, rects: info.rects };
-      const topPx = Math.max(6, info.anchor.top - info.shellRect.top - 42);
-      const leftPx = Math.max(8, Math.min(info.shellRect.width - 230, info.anchor.left - info.shellRect.left));
+      const topPx = Math.max(6, info.anchor.top - info.shellRect.top - 40);
+      const leftPx = Math.max(8, Math.min(info.shellRect.width - 156, info.anchor.left - info.shellRect.left));
       selMenu.style.top = topPx.toFixed(0) + 'px';
       selMenu.style.left = leftPx.toFixed(0) + 'px';
       selMenu.hidden = false;
@@ -762,18 +761,13 @@
 
     selMenu.addEventListener('mousedown', (ev) => ev.preventDefault());
     selMenu.addEventListener('click', (ev) => {
-      const btnCor = ev.target.closest('[data-sel-hl]');
       const btnAct = ev.target.closest('[data-sel-act]');
-      if (!selPendente) return;
-      if (btnCor) {
-        adicionarMarcacao({ tipo: 'highlight', cor: btnCor.dataset.selHl, texto: selPendente.texto.slice(0, 8000), rects: selPendente.rects });
-        window.getSelection()?.removeAllRanges();
-        esconderMenuSelecao();
-      } else if (btnAct?.dataset.selAct === 'underline') {
+      if (!selPendente || !btnAct) return;
+      if (btnAct.dataset.selAct === 'underline') {
         adicionarMarcacao({ tipo: 'underline', cor: st.cor, texto: selPendente.texto.slice(0, 8000), rects: selPendente.rects });
         window.getSelection()?.removeAllRanges();
         esconderMenuSelecao();
-      } else if (btnAct?.dataset.selAct === 'copy') {
+      } else if (btnAct.dataset.selAct === 'copy') {
         navigator.clipboard?.writeText(selPendente.texto).then(() => onNotificar?.('Trecho copiado.', 'sucesso')).catch(() => {});
         esconderMenuSelecao();
       }
