@@ -7,6 +7,19 @@
   const DIAS_SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
   const MAX_BLOCOS_DOM = 400;
   const OVERLAY_ID = 'modal-contagem-prova-overlay';
+  const MARCOS_CHAVE = [100, 60, 30, 15, 7, 3, 1, 0];
+
+  function infoMarcoChave(dias) {
+    if (dias === 0) return { marco: 0, selo: 'Dia da prova', subtitulo: 'Chegou o grande dia. Confira o resumo da sua jornada até aqui:' };
+    if (dias === 1) return { marco: 1, selo: 'Véspera da prova', subtitulo: 'É amanhã! Faça apenas revisões leves e descanse bem hoje:' };
+    if (dias === 3) return { marco: 3, selo: 'Marco · 3 dias', subtitulo: 'Faltam apenas 3 dias. Hora de aparar arestas e manter a mente tranquila:' };
+    if (dias === 7) return { marco: 7, selo: 'Última semana', subtitulo: 'Você entrou na última semana até a prova. Olha o que falta no calendário:' };
+    if (dias === 15) return { marco: 15, selo: 'Marco · 15 dias', subtitulo: 'Faltam 15 dias. Hora de concentrar energia em revisões e no que mais cai:' };
+    if (dias === 30) return { marco: 30, selo: 'Marco · 30 dias', subtitulo: 'Você chegou à marca de 30 dias para a prova. Veja seu mapa de reta final:' };
+    if (dias === 60) return { marco: 60, selo: 'Marco · 60 dias', subtitulo: 'Faltam 60 dias para a prova. Momento ideal para acelerar revisões e simulados:' };
+    if (dias === 100) return { marco: 100, selo: 'Marco · 100 dias', subtitulo: 'Faltam 100 dias para a prova. Um marco importante da sua preparação:' };
+    return null;
+  }
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -164,6 +177,43 @@
     return Boolean(dados && !dados.passou);
   }
 
+  function marcosExibidosParaAlvo(plano, dataAlvoISO) {
+    if (!plano || plano.contagemMarcosAlvo !== dataAlvoISO || !Array.isArray(plano.contagemMarcosExibidos)) {
+      return [];
+    }
+    return plano.contagemMarcosExibidos;
+  }
+
+  // Detecta se hoje é uma data-chave (100, 60, 30, 15, 7, 3, 1 ou 0 dias) ainda não exibida para esta data de prova.
+  function detectarMarcoAutomatico(state, D, hojeISO) {
+    if (!state || !state.plano || state.plano.rascunho) return null;
+    const dados = calcular(state, D, hojeISO);
+    if (!dados || dados.passou) return null;
+    if (MARCOS_CHAVE.indexOf(dados.diasRestantes) === -1) return null;
+    const exibidos = marcosExibidosParaAlvo(state.plano, dados.dataAlvoISO);
+    if (exibidos.indexOf(dados.diasRestantes) !== -1) return null;
+    return Object.assign({ dataAlvoISO: dados.dataAlvoISO }, infoMarcoChave(dados.diasRestantes));
+  }
+
+  // Marca um marco específico (ou todos >= diasRestantes, ao abrir boas-vindas) como já exibido para a data atual.
+  function registrarMarcoExibido(plano, dataAlvoISO, marco, incluirMaiores) {
+    if (!plano || !dataAlvoISO) return [];
+    const lista = marcosExibidosParaAlvo(plano, dataAlvoISO).slice();
+    const adicionar = function (m) {
+      if (lista.indexOf(m) === -1) lista.push(m);
+    };
+    if (incluirMaiores) {
+      MARCOS_CHAVE.forEach(function (m) {
+        if (m >= marco) adicionar(m);
+      });
+    } else if (typeof marco === 'number') {
+      adicionar(marco);
+    }
+    plano.contagemMarcosAlvo = dataAlvoISO;
+    plano.contagemMarcosExibidos = lista;
+    return lista;
+  }
+
   function animarNumero(el, alvo, formatador, reduzirMovimento, duracao) {
     if (!el) return;
     if (reduzirMovimento || alvo <= 0 || typeof requestAnimationFrame !== 'function') {
@@ -281,7 +331,10 @@
 
     fechar();
 
-    const modo = opcoes.modo === 'boas-vindas' ? 'boas-vindas' : 'sob-demanda';
+    const modo = opcoes.modo === 'boas-vindas'
+      ? 'boas-vindas'
+      : opcoes.modo === 'marco' ? 'marco' : 'sob-demanda';
+    const marcoInfo = modo === 'marco' ? (opcoes.marcoInfo || infoMarcoChave(dados.diasRestantes)) : null;
     const reduzirMovimento = Boolean(
       typeof window !== 'undefined' &&
       window.matchMedia &&
@@ -304,12 +357,19 @@
         : (dados.diasRestantes === 1 ? 'dia restante' : 'dias restantes');
     const tituloSub = modo === 'boas-vindas'
       ? 'Seu plano está pronto. Olha o caminho real até a sua prova:'
-      : dados.passou
-        ? 'A data cadastrada para esta prova já passou.'
-        : 'Quanto tempo você ainda tem até a prova?';
+      : (modo === 'marco' && marcoInfo)
+        ? marcoInfo.subtitulo
+        : dados.passou
+          ? 'A data cadastrada para esta prova já passou.'
+          : 'Quanto tempo você ainda tem até a prova?';
+    const seloDestaque = modo === 'boas-vindas'
+      ? 'Plano iniciado'
+      : (modo === 'marco' && marcoInfo) ? marcoInfo.selo : '';
     const ctaTexto = dados.passou
       ? 'Atualizar data da prova'
-      : modo === 'boas-vindas' ? 'Começar a estudar hoje' : 'Começar a estudar agora';
+      : dados.ehHoje
+        ? 'Boa prova!'
+        : modo === 'boas-vindas' ? 'Começar a estudar hoje' : 'Começar a estudar agora';
     const semanasTexto = dados.diasRestantes > 0 && dados.semanasCompletas === 0
       ? '< 1 sem'
       : dados.semanasCompletas + ' sem';
@@ -394,7 +454,7 @@
           '<div>' +
             '<div class="cp-badge-row">' +
               '<span class="cp-badge-concurso">' + badgeConcurso + '</span>' +
-              (modo === 'boas-vindas' ? '<span class="cp-badge-welcome">Plano iniciado</span>' : '') +
+              (seloDestaque ? '<span class="cp-badge-welcome">' + esc(seloDestaque) + '</span>' : '') +
             '</div>' +
             '<p class="cp-subtitle" id="cp-modal-titulo">' + esc(tituloSub) + '</p>' +
           '</div>' +
@@ -518,8 +578,12 @@
     calcular: calcular,
     mensagemMotivacional: mensagemMotivacional,
     deveAbrirBoasVindas: deveAbrirBoasVindas,
+    detectarMarcoAutomatico: detectarMarcoAutomatico,
+    registrarMarcoExibido: registrarMarcoExibido,
+    infoMarcoChave: infoMarcoChave,
     abrir: abrir,
     fechar: fechar,
+    MARCOS_CHAVE: MARCOS_CHAVE,
     MAX_BLOCOS_DOM: MAX_BLOCOS_DOM
   };
 })();

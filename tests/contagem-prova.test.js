@@ -158,3 +158,45 @@ test('personaliza a frase motivacional conforme a proximidade da prova e o estad
   assert.equal(fechado.faixa, 'edital_fechado');
   assert.match(fechado.frase, /edital fechado/i);
 });
+
+test('detecta e registra abertura automática em datas-chave sem repetir para a mesma data de prova', () => {
+  const st = criarEstadoComProva('2027-01-11'); // 30 dias depois de 2026-12-12
+  const m30 = C.detectarMarcoAutomatico(st, D, '2026-12-12');
+  assert.ok(m30);
+  assert.equal(m30.marco, 30);
+  assert.equal(m30.selo, 'Marco · 30 dias');
+
+  // Dia comum (29 dias) não abre automaticamente
+  assert.equal(C.detectarMarcoAutomatico(st, D, '2026-12-13'), null);
+
+  // Após registrar o marco 30, não abre de novo no mesmo dia
+  C.registrarMarcoExibido(st.plano, m30.dataAlvoISO, 30, false);
+  assert.equal(C.detectarMarcoAutomatico(st, D, '2026-12-12'), null);
+
+  // Quando chegar em 15 dias (2026-12-27), abre o próximo marco
+  const m15 = C.detectarMarcoAutomatico(st, D, '2026-12-27');
+  assert.ok(m15);
+  assert.equal(m15.marco, 15);
+  assert.equal(m15.selo, 'Marco · 15 dias');
+
+  // Na véspera (1 dia) e no dia da prova (0 dias) também abre
+  const m1 = C.detectarMarcoAutomatico(st, D, '2027-01-10');
+  assert.equal(m1.selo, 'Véspera da prova');
+  const m0 = C.detectarMarcoAutomatico(st, D, '2027-01-11');
+  assert.equal(m0.selo, 'Dia da prova');
+
+  // Se o usuário mudar a data da prova, os marcos voltam a valer para a nova data
+  st.plano.radar.janela_prova = ['2027-02-10', '2027-02-10'];
+  const m30Novo = C.detectarMarcoAutomatico(st, D, '2027-01-11');
+  assert.ok(m30Novo);
+  assert.equal(m30Novo.marco, 30);
+});
+
+test('registrar boas-vindas evita reabrir o mesmo marco no dia da criação do plano', () => {
+  const st = criarEstadoComProva('2027-01-11'); // 30 dias
+  const dados = C.calcular(st, D, '2026-12-12');
+  C.registrarMarcoExibido(st.plano, dados.dataAlvoISO, dados.diasRestantes, true);
+  assert.equal(C.detectarMarcoAutomatico(st, D, '2026-12-12'), null);
+  // Próximo marco menor (15 dias) continua armado normalmente
+  assert.equal(C.detectarMarcoAutomatico(st, D, '2026-12-27').marco, 15);
+});

@@ -1478,12 +1478,14 @@
     toast('Estudo de ' + D.formatarDataBR(sessao.data) + ' vinculado ao plano', 'sucesso');
   }
 
-  function abrirContagemProva(modo) {
+  function abrirContagemProva(modo, extras) {
     if (!window.ContagemProva) return false;
+    extras = extras || {};
     return window.ContagemProva.abrir({
       state: state,
       D: D,
       modo: modo || 'sob-demanda',
+      marcoInfo: extras.marcoInfo || null,
       aoEditarData: abrirEditarProva,
       aoComecarEstudar: function () {
         if ((location.hash || '#hoje') !== '#hoje') {
@@ -1516,11 +1518,33 @@
     if (android) return false;
     if (!window.ContagemProva.deveAbrirBoasVindas(state, D)) return false;
     state.plano.contagemBoasVindasExibida = true;
+    const dados = window.ContagemProva.calcular(state, D);
+    if (dados) window.ContagemProva.registrarMarcoExibido(state.plano, dados.dataAlvoISO, dados.diasRestantes, true);
     const entradaAtiva = entradaPlanoAtivo();
-    if (entradaAtiva && entradaAtiva.plano) entradaAtiva.plano.contagemBoasVindasExibida = true;
+    if (entradaAtiva && entradaAtiva.plano) {
+      entradaAtiva.plano.contagemBoasVindasExibida = true;
+      if (dados) window.ContagemProva.registrarMarcoExibido(entradaAtiva.plano, dados.dataAlvoISO, dados.diasRestantes, true);
+    }
     marcarDisciplinasLargadaSilencioso();
     salvar({ sincronizar: false });
     return abrirContagemProva('boas-vindas');
+  }
+
+  function talvezAbrirContagemMarco() {
+    if (modoDemo || !window.ContagemProva) return false;
+    const android = /Android/i.test(navigator.userAgent) || (window.GabariteiAndroid && window.GabariteiAndroid.ativo());
+    if (android) return false;
+    const raizModal = document.getElementById('modal-raiz');
+    if (raizModal && raizModal.innerHTML.trim()) return false;
+    const marco = window.ContagemProva.detectarMarcoAutomatico(state, D);
+    if (!marco) return false;
+    window.ContagemProva.registrarMarcoExibido(state.plano, marco.dataAlvoISO, marco.marco, false);
+    const entradaAtiva = entradaPlanoAtivo();
+    if (entradaAtiva && entradaAtiva.plano) {
+      window.ContagemProva.registrarMarcoExibido(entradaAtiva.plano, marco.dataAlvoISO, marco.marco, false);
+    }
+    salvar({ sincronizar: false });
+    return abrirContagemProva('marco', { marcoInfo: marco });
   }
 
   function abrirEditarProva() {
@@ -2968,7 +2992,8 @@
     if (!talvezConvidarAprofundamento()) talvezComemorarDia();
     setTimeout(function () {
       if (talvezAvisarProvaPassada()) return; // um modal de cada vez
-      talvezAvisarNovasDisciplinas();
+      if (talvezAvisarNovasDisciplinas()) return;
+      talvezAbrirContagemMarco();
     }, 0);
     raiz.querySelectorAll('.prova-editar').forEach(function (b) { b.addEventListener('click', abrirEditarProva); });
     const adiantar = raiz.querySelector('#hoje-adiantar');
