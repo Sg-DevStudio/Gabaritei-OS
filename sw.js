@@ -1,6 +1,6 @@
 /* Service worker — cache de estáticos (o app funciona 100% sem ele) */
 const CACHE_PREFIXO = 'gabaritei-os-';
-const CACHE = CACHE_PREFIXO + 'v309-selecao-limpa';
+const CACHE = CACHE_PREFIXO + 'v310-borracha-fluida';
 // Nome exato da versão anterior: migração sem apagar caches de outras PWAs.
 const CACHE_LEGADO = 'estudos-v172-continuidade-disciplina';
 
@@ -72,7 +72,7 @@ const ESTATICOS = [
   './assets/vendor/pdf.worker.min.mjs',
   './assets/vendor/pdf-lib-1.17.1.min.js',
   './js/biblioteca.js?v=20261212-leitor-papel',
-  './js/pdf-reader-ui.js?v=20261212-selecao-limpa',
+  './js/pdf-reader-ui.js?v=20261212-borracha-fluida',
   './js/questoes-ia-ui.js?v=20261212-sync-leitor',
   './js/notebooklm.js?v=20261212-sync-leitor',
   './js/estudo-dialogos.js?v=20261212-leitor-papel',
@@ -109,12 +109,12 @@ const ESTATICOS = [
   './calc/petrobras.html',
   './calc/judiciario-federal.html',
   './js/frases.js?v=20261113-riscar-alternativas',
-  './css/styles.css?v=20261212-selecao-limpa',
+  './css/styles.css?v=20261212-borracha-fluida',
   './js/domain.js?v=20261212-sync-leitor',
-  './js/store.js?v=20261212-selecao-limpa',
+  './js/store.js?v=20261212-borracha-fluida',
   './js/sync.js?v=20260718h-seguranca-escala',
   './js/remote-state.js?v=20260718h-seguranca-escala',
-  './js/firebase-sync.js?v=20261212-selecao-limpa',
+  './js/firebase-sync.js?v=20261212-borracha-fluida',
   './js/timer.js?v=20261113-riscar-alternativas',
   './js/charts.js?v=20261113-riscar-alternativas',
   './data/catalogo-editais.js?v=20261113-riscar-alternativas',
@@ -137,7 +137,7 @@ const ESTATICOS = [
   './js/inicio-layout.js?v=20261130-materiais-novidades',
   './js/profile-photo.js?v=20261113-riscar-alternativas',
   './js/app-status.js?v=20261113-riscar-alternativas',
-  './js/app.js?v=20261212-selecao-limpa',
+  './js/app.js?v=20261212-borracha-fluida',
   './data/novidades.json',
   './icons/icone.svg',
   './icons/icone-192.png',

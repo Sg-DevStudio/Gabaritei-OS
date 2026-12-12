@@ -483,7 +483,8 @@
         btn.setAttribute('aria-pressed', String(btn.dataset.rdCor === st.cor));
       });
       shell.dataset.tool = st.ferramenta;
-      interactLayer.style.pointerEvents = st.ferramenta === 'ink' || st.ferramenta === 'note' ? 'auto' : 'none';
+      interactLayer.style.pointerEvents =
+        st.ferramenta === 'ink' || st.ferramenta === 'note' || st.ferramenta === 'eraser' ? 'auto' : 'none';
       if (typeof esconderMenuSelecao === 'function') esconderMenuSelecao();
       textLayer.style.pointerEvents =
         st.ferramenta === 'select' || st.ferramenta === 'highlight' || st.ferramenta === 'underline' ? 'auto' : 'none';
@@ -795,6 +796,87 @@
       ];
     }
 
+    function distPontoSegmento(px, py, x1, y1, x2, y2) {
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const lenSq = dx * dx + dy * dy;
+      if (lenSq <= 0.0001) return Math.hypot(px - x1, py - y1);
+      const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
+      return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+    }
+
+    function apagarNoPonto(ev) {
+      const r = shell.getBoundingClientRect();
+      if (!r.width || !r.height) return false;
+      const px = ev.clientX - r.left;
+      const py = ev.clientY - r.top;
+      const raio = 18;
+      const idsParaRemover = [];
+
+      for (const ann of material.marcacoes) {
+        if (!ann || ann.pagina !== st.pagina) continue;
+        let atingiu = false;
+
+        if (ann.tipo === 'ink' && Array.isArray(ann.pontos) && ann.pontos.length) {
+          if (ann.pontos.length === 1) {
+            atingiu = Math.hypot(px - ann.pontos[0][0] * r.width, py - ann.pontos[0][1] * r.height) <= raio;
+          } else {
+            for (let i = 0; i < ann.pontos.length - 1; i++) {
+              const p1 = ann.pontos[i];
+              const p2 = ann.pontos[i + 1];
+              if (distPontoSegmento(px, py, p1[0] * r.width, p1[1] * r.height, p2[0] * r.width, p2[1] * r.height) <= raio) {
+                atingiu = true;
+                break;
+              }
+            }
+          }
+        } else if (ann.tipo === 'underline' && Array.isArray(ann.rects)) {
+          for (const rc of ann.rects) {
+            const x1 = rc.x * r.width;
+            const x2 = (rc.x + rc.w) * r.width;
+            const yTop = rc.y * r.height;
+            const yBot = (rc.y + rc.h) * r.height;
+            if (
+              distPontoSegmento(px, py, x1, yBot, x2, yBot) <= 16 ||
+              (px >= x1 - 6 && px <= x2 + 6 && py >= yTop - 4 && py <= yBot + 10)
+            ) {
+              atingiu = true;
+              break;
+            }
+          }
+        } else if (ann.tipo === 'highlight' && Array.isArray(ann.rects)) {
+          for (const rc of ann.rects) {
+            const x1 = rc.x * r.width;
+            const x2 = (rc.x + rc.w) * r.width;
+            const y1 = rc.y * r.height;
+            const y2 = (rc.y + rc.h) * r.height;
+            if (px >= x1 - 6 && px <= x2 + 6 && py >= y1 - 6 && py <= y2 + 6) {
+              atingiu = true;
+              break;
+            }
+          }
+        } else if (ann.tipo === 'note') {
+          const nx = Math.min(0.92, Math.max(0.03, ann.x || 0.85)) * r.width;
+          const ny = Math.min(0.92, Math.max(0.03, ann.y || 0.15)) * r.height;
+          if (Math.hypot(px - nx, py - ny) <= 22) atingiu = true;
+        }
+
+        if (atingiu) idsParaRemover.push(ann.id);
+      }
+
+      if (!idsParaRemover.length) return false;
+      const removerSet = new Set(idsParaRemover);
+      material.marcacoes = material.marcacoes.filter((a) => a && !removerSet.has(a.id));
+      (material.marcacoesRemovidas ||= []).push(...idsParaRemover);
+      if (removerSet.has(st.notaAbertaId)) st.notaAbertaId = null;
+      material.atualizadoEm = new Date().toISOString();
+      st.sujo = true;
+      atualizarBotaoSalvar();
+      desenharAnotacoes();
+      return true;
+    }
+
+    let apagando = false;
     interactLayer.addEventListener('pointerdown', (ev) => {
       if (st.ferramenta === 'ink') {
         st.desenhando = true;
@@ -803,23 +885,33 @@
       } else if (st.ferramenta === 'note') {
         const [nx, ny] = pontoNormalizado(ev);
         abrirEditorNota(nx, ny);
+      } else if (st.ferramenta === 'eraser') {
+        apagando = true;
+        interactLayer.setPointerCapture(ev.pointerId);
+        apagarNoPonto(ev);
       }
     });
     interactLayer.addEventListener('pointermove', (ev) => {
-      if (!st.desenhando) return;
-      st.tracoAtual.push(pontoNormalizado(ev));
-      desenharAnotacoes();
+      if (st.desenhando) {
+        st.tracoAtual.push(pontoNormalizado(ev));
+        desenharAnotacoes();
+      } else if (apagando && st.ferramenta === 'eraser') {
+        apagarNoPonto(ev);
+      }
     });
-    interactLayer.addEventListener('pointerup', () => {
+    const encerrarInteracao = () => {
+      apagando = false;
       if (!st.desenhando) return;
       st.desenhando = false;
       if (st.tracoAtual.length > 1) {
         adicionarMarcacao({ tipo: 'ink', cor: st.cor, pontos: st.tracoAtual });
       }
       st.tracoAtual = [];
-    });
+    };
+    interactLayer.addEventListener('pointerup', encerrarInteracao);
+    interactLayer.addEventListener('pointercancel', encerrarInteracao);
 
-    // Borracha nas marca\u00e7\u00f5es SVG
+    // Fallback da borracha nas marca\u00e7\u00f5es SVG
     annotSvg.addEventListener('click', (ev) => {
       if (st.ferramenta !== 'eraser') return;
       const hit = ev.target.closest('[data-ann-id]');
