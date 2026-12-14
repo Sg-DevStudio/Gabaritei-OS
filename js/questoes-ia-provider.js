@@ -134,3 +134,37 @@ export async function gerar(config,parts,signal,onStatus,credential,contexto){
   if(credential?.provider==='groq'&&contexto)contexto={...contexto,anteriores:contexto.anteriores.slice(-8).map(t=>t.slice(0,120))};
   return solicitar(window.QuestoesIA.prompt(config,contexto),parts,signal,onStatus,credential,config.quantidade>10?12000:6000);
 }
+function paraBase64Url(bytes){
+  let bin='';
+  for(let i=0;i<bytes.length;i++)bin+=String.fromCharCode(bytes[i]);
+  return btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
+export async function gerarPkceOpenRouter(){
+  const raw=new Uint8Array(32);
+  crypto.getRandomValues(raw);
+  const codeVerifier=paraBase64Url(raw);
+  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(codeVerifier));
+  const codeChallenge=paraBase64Url(new Uint8Array(digest));
+  return {codeVerifier,codeChallenge};
+}
+export function montarUrlOAuthOpenRouter(callbackUrl,codeChallenge){
+  if(!callbackUrl||!codeChallenge)throw Error('Parâmetros inválidos para conectar o OpenRouter.');
+  return 'https://openrouter.ai/auth?callback_url='+encodeURIComponent(callbackUrl)+'&code_challenge='+encodeURIComponent(codeChallenge)+'&code_challenge_method=S256';
+}
+export async function trocarCodigoOAuthOpenRouter(code,codeVerifier){
+  const codigo=String(code||'').trim(),verificador=String(codeVerifier||'').trim();
+  if(!codigo||!verificador)throw Error('Código de autorização do OpenRouter inválido ou expirado.');
+  const r=await fetch('https://openrouter.ai/api/v1/auth/keys',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({code:codigo,code_verifier:verificador,code_challenge_method:'S256'})
+  });
+  const data=await r.json().catch(()=>null);
+  if(!r.ok){
+    const detalhe=String(data?.error?.message||'Não foi possível concluir a conexão com o OpenRouter.').replaceAll(verificador,'[oculto]');
+    throw Error('OpenRouter OAuth HTTP '+r.status+': '+detalhe);
+  }
+  const key=String(data?.key||'').trim();
+  if(!/^sk-or-v1-[A-Za-z0-9_-]{20,200}$/.test(key))throw Error('O OpenRouter não retornou uma chave válida. Tente conectar novamente.');
+  return key;
+}

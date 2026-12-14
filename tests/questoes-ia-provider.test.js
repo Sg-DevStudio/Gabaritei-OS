@@ -2,10 +2,10 @@ const test=require('node:test'),assert=require('node:assert/strict'),vm=require(
 const credential={freeOnly:true,model:'gemini-3.5-flash-lite',apiKey:'synthetic-private-key-for-test'};
 function provider(response){
  const requests=[];
- const c={setTimeout:fn=>{queueMicrotask(fn);return 0;},clearTimeout(){},window:{GabariteiIAConfig:{freeOnly:true},QuestoesIA:{prompt:()=> 'prompt'}},
+ const c={crypto:globalThis.crypto,TextEncoder:globalThis.TextEncoder,btoa:globalThis.btoa,setTimeout:fn=>{queueMicrotask(fn);return 0;},clearTimeout(){},window:{GabariteiIAConfig:{freeOnly:true},QuestoesIA:{prompt:()=> 'prompt'}},
   fetch:async(url,options)=>{requests.push({url,options});return (typeof response==='function'?response(requests.length):response)||{ok:true,json:async()=>({candidates:[{content:{parts:[{thought:true,text:'omit'},{text:'{"questoes":'},{text:'[]}'}]}}]})};}};
- const source=fs.readFileSync(path.join(__dirname,'../js/questoes-ia-provider.js'),'utf8').replaceAll('export async function','async function');
- vm.runInNewContext(source+'\nthis.gerar=gerar;this.solicitar=solicitar;',c);return {c,requests};
+ const source=fs.readFileSync(path.join(__dirname,'../js/questoes-ia-provider.js'),'utf8').replaceAll('export async function','async function').replaceAll('export function','function');
+ vm.runInNewContext(source+'\nthis.gerar=gerar;this.solicitar=solicitar;this.gerarPkceOpenRouter=gerarPkceOpenRouter;this.montarUrlOAuthOpenRouter=montarUrlOAuthOpenRouter;this.trocarCodigoOAuthOpenRouter=trocarCodigoOAuthOpenRouter;',c);return {c,requests};
 }
 test('personal credential stays in its header and the free model is fixed',async()=>{
  const h=provider(),controller=new AbortController();
@@ -136,4 +136,32 @@ test('OpenRouter bloqueia modelo pago ou chave inválida, oculta chave em erro e
  assert.equal(retry.requests.length,2);
  const truncated=openrouter({ok:true,json:async()=>({choices:[{finish_reason:'length',message:{content:'{}'}}]})});
  await assert.rejects(truncated.c.solicitar('JSON',[],null,null,openrouterCredential),/incompleta/);
+});
+test('OAuth PKCE do OpenRouter gera desafio S256 válido e monta URL oficial',async()=>{
+ const h=openrouter();
+ const {codeVerifier,codeChallenge}=await h.c.gerarPkceOpenRouter();
+ assert.match(codeVerifier,/^[A-Za-z0-9_-]{43}$/);
+ assert.match(codeChallenge,/^[A-Za-z0-9_-]{43}$/);
+ assert.notEqual(codeVerifier,codeChallenge);
+ const url=h.c.montarUrlOAuthOpenRouter('https://sg-devstudio.github.io/Gabaritei-OS/',codeChallenge);
+ const parsed=new URL(url);
+ assert.equal(parsed.origin,'https://openrouter.ai');
+ assert.equal(parsed.pathname,'/auth');
+ assert.equal(parsed.searchParams.get('callback_url'),'https://sg-devstudio.github.io/Gabaritei-OS/');
+ assert.equal(parsed.searchParams.get('code_challenge'),codeChallenge);
+ assert.equal(parsed.searchParams.get('code_challenge_method'),'S256');
+});
+test('troca de código OAuth do OpenRouter valida chave retornada e oculta verifier em erro',async()=>{
+ const expectedKey='sk-or-v1-'+'z'.repeat(40);
+ const okHost=openrouter({ok:true,json:async()=>({key:expectedKey})});
+ const key=await okHost.c.trocarCodigoOAuthOpenRouter('auth_code_123','secret_verifier_123456789012345678901234567890');
+ assert.equal(key,expectedKey);
+ assert.equal(okHost.requests[0].url,'https://openrouter.ai/api/v1/auth/keys');
+ const body=JSON.parse(okHost.requests[0].options.body);
+ assert.equal(body.code,'auth_code_123');
+ assert.equal(body.code_challenge_method,'S256');
+ const badKey=openrouter({ok:true,json:async()=>({key:'invalid'})});
+ await assert.rejects(badKey.c.trocarCodigoOAuthOpenRouter('c','v'),/chave válida/);
+ const errHost=openrouter({ok:false,status:400,json:async()=>({error:{message:'bad secret_verifier_123'}})});
+ await assert.rejects(errHost.c.trocarCodigoOAuthOpenRouter('c','secret_verifier_123'),e=>e.message.includes('HTTP 400')&&!e.message.includes('secret_verifier_123'));
 });

@@ -487,14 +487,25 @@
     if (redIaBtn) redIaBtn.onclick = abrirIA;
     const sobreIaBtn = root.querySelector('#red-sobre-ia');
     if (sobreIaBtn) sobreIaBtn.onclick = () => { fecharJanela(); abrirIA(); };
-    if (uid && redIaLabel && window.FirebaseSync && typeof window.FirebaseSync.statusIAPessoal === 'function') {
+    const atualizarBadgeIA = () => {
+      if (!uid || !redIaLabel || !window.FirebaseSync || typeof window.FirebaseSync.statusIAPessoal !== 'function') return;
       window.FirebaseSync.statusIAPessoal().then((info) => {
         if (!ativo() || !redIaLabel.isConnected) return;
         const nomes = { gemini: 'Gemini', groq: 'Groq', openrouter: 'OpenRouter' };
-        redIaLabel.textContent = info && info.configurado ? ('IA · ' + (nomes[info.provedor] || info.provedor || 'Ativa')) : 'Configurar IA';
-        if (redIaBtn && info && info.configurado) redIaBtn.title = 'IA ativa: ' + (nomes[info.provedor] || info.provedor) + ' (' + info.modelo + '). Clique para trocar ou conectar outra IA gratuita.';
+        const ativa = !!(info && info.configurado);
+        redIaLabel.textContent = ativa ? ('IA · ' + (nomes[info.provedor] || info.provedor || 'Ativa')) : 'Ativar IA grátis';
+        if (redIaBtn) {
+          redIaBtn.classList.toggle('pendente', !ativa);
+          redIaBtn.title = ativa
+            ? 'IA ativa: ' + (nomes[info.provedor] || info.provedor) + ' (' + info.modelo + '). Clique para trocar ou conectar outra IA gratuita.'
+            : 'Ative sua IA gratuita em 1 clique para corrigir e transcrever redações.';
+        }
       }).catch(() => {});
-    }
+    };
+    atualizarBadgeIA();
+    if (s.iaListener) window.removeEventListener('gabaritei-ia-conectada', s.iaListener);
+    s.iaListener = () => { if (ativo()) atualizarBadgeIA(); };
+    window.addEventListener('gabaritei-ia-conectada', s.iaListener);
     root.querySelector('#red-nova').onclick = async () => {
       if (s.ocupado) return;
       if (s.sujo && !(await confirmar('Há alterações não salvas. Começar outra redação sem guardá-las?', 'Começar outra', 'Alterações não salvas'))) return;

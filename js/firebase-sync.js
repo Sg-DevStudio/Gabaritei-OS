@@ -702,6 +702,7 @@ function iniciar(novasOpcoes) {
     definirStatus('sincronizando', 'Conectando ao Firebase');
     reconciliarComRemoto(true).then(observarMudancas);
     registrarPush(user); // lembretes de estudo (defensivo; só ativa com VAPID + permissão)
+    concluirOAuthOpenRouterSePendente(user);
   });
   registrarReSyncPrimeiroPlano();
 }
@@ -1272,7 +1273,7 @@ function usuarioQuestoesIA(){
   if(!usuario)throw new Error('Entre na sua conta para usar questões com IA.');
   return usuario;
 }
-const IA_PROVIDER_MODULE = './questoes-ia-provider.js?v=20261214-redacoes-ias-livres';
+const IA_PROVIDER_MODULE = './questoes-ia-provider.js?v=20261214-ia-um-clique';
 function modelosGroqConfig(){
   const cfg=window.GabariteiIAConfig||{};
   return Array.isArray(cfg.groqModels)&&cfg.groqModels.length?cfg.groqModels:[cfg.groqModel].filter(Boolean);
@@ -1425,6 +1426,67 @@ async function desativarOpenRouter(){
   configuracaoIAPessoal=null;
   return statusIAPessoal();
 }
+const CHAVE_PKCE_OPENROUTER = 'gabaritei.openrouter.pkce';
+let oauthOpenRouterPendente = null;
+function lerPkceSalvo(){
+  for(const st of [sessionStorage,localStorage]){
+    try{
+      const raw=st.getItem(CHAVE_PKCE_OPENROUTER);
+      if(!raw)continue;
+      const obj=JSON.parse(raw);
+      if(obj&&typeof obj.codeVerifier==='string'&&(Date.now()-(Number(obj.criadoEm)||0))<15*60*1000)return obj;
+    }catch(_){}
+  }
+  return null;
+}
+function limparPkceSalvo(){
+  try{sessionStorage.removeItem(CHAVE_PKCE_OPENROUTER);}catch(_){}
+  try{localStorage.removeItem(CHAVE_PKCE_OPENROUTER);}catch(_){}
+}
+(function capturarRetornoOAuthOpenRouter(){
+  try{
+    if(typeof location==='undefined'||!location.search)return;
+    const params=new URLSearchParams(location.search);
+    const code=params.get('code');
+    if(!code)return;
+    const salvo=lerPkceSalvo();
+    if(!salvo)return;
+    oauthOpenRouterPendente={code,codeVerifier:salvo.codeVerifier,modelo:salvo.modelo||''};
+    limparPkceSalvo();
+    const destinoHash=salvo.origemHash&&salvo.origemHash.startsWith('#')?salvo.origemHash:(location.hash||'#cadernos');
+    params.delete('code');
+    const qs=params.toString();
+    history.replaceState(null,'',location.pathname+(qs?'?'+qs:'')+destinoHash);
+  }catch(_){}
+})();
+async function iniciarOAuthOpenRouter(origemHash,model){
+  usuarioQuestoesIA();
+  const cfg=window.GabariteiIAConfig||{};
+  const permitidos=modelosOpenRouterConfig();
+  const escolhido=(model&&permitidos.includes(model))?model:(cfg.openrouterModel||permitidos[0]);
+  const provider=await import(IA_PROVIDER_MODULE);
+  const {codeVerifier,codeChallenge}=await provider.gerarPkceOpenRouter();
+  const payload=JSON.stringify({codeVerifier,origemHash:origemHash||location.hash||'#cadernos',modelo:escolhido,criadoEm:Date.now()});
+  try{sessionStorage.setItem(CHAVE_PKCE_OPENROUTER,payload);}catch(_){}
+  try{localStorage.setItem(CHAVE_PKCE_OPENROUTER,payload);}catch(_){}
+  const callbackUrl=location.origin+location.pathname;
+  const authUrl=provider.montarUrlOAuthOpenRouter(callbackUrl,codeChallenge);
+  location.assign(authUrl);
+}
+async function concluirOAuthOpenRouterSePendente(user){
+  if(!oauthOpenRouterPendente||!user)return;
+  const pendencia=oauthOpenRouterPendente;
+  oauthOpenRouterPendente=null;
+  try{
+    const provider=await import(IA_PROVIDER_MODULE);
+    const apiKey=await provider.trocarCodigoOAuthOpenRouter(pendencia.code,pendencia.codeVerifier);
+    if(usuario!==user)throw Error('A conta mudou durante a autorização.');
+    const saved=await configurarOpenRouter(apiKey,pendencia.modelo||window.GabariteiIAConfig?.openrouterModel);
+    window.dispatchEvent(new CustomEvent('gabaritei-ia-conectada',{detail:{ok:true,provedor:'openrouter',modelo:saved.modelo}}));
+  }catch(err){
+    window.dispatchEvent(new CustomEvent('gabaritei-ia-conectada',{detail:{ok:false,erro:String(err&&err.message||'Não foi possível concluir a conexão com o OpenRouter.')}}));
+  }
+}
 async function selecionarProvedorIA(provedor,model){
   const user=usuarioQuestoesIA();
   if(!['gemini','groq','openrouter'].includes(provedor))throw Error('Provedor de IA inválido.');
@@ -1559,7 +1621,7 @@ window.FirebaseSync = {
   autorizarDriveGoogle,
   notebookLMPiloto: () => podeTestarNotebookLM(auth.currentUser),
   carregarCatalogoGlobal, observarCatalogoGlobal, publicarCatalogoGlobal, enviarPedidoEdital,
-  carregarPedidosEdital, marcarPedidoAtendido, gerarFlashcardsIA, gerarQuestoesIA, explicarAlternativas, listarCadernosIA, salvarCadernoIA, excluirCadernoIA, statusIAPessoal, configurarIAPessoal, desativarGemini, configurarGroq, desativarGroq, configurarOpenRouter, desativarOpenRouter, selecionarProvedorIA, corrigirRedacao, transcreverRedacao, listarRedacoes, salvarRedacao, registrarPush,
+  carregarPedidosEdital, marcarPedidoAtendido, gerarFlashcardsIA, gerarQuestoesIA, explicarAlternativas, listarCadernosIA, salvarCadernoIA, excluirCadernoIA, statusIAPessoal, configurarIAPessoal, desativarGemini, configurarGroq, desativarGroq, configurarOpenRouter, desativarOpenRouter, iniciarOAuthOpenRouter, selecionarProvedorIA, corrigirRedacao, transcreverRedacao, listarRedacoes, salvarRedacao, registrarPush,
   desativarPushAtual, pushConfigurado,
   listarBackupsNuvem, lerBackupNuvem
 };

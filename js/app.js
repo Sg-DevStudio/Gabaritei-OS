@@ -14836,6 +14836,11 @@
       }
     }));
   }
+  window.addEventListener('gabaritei-ia-conectada', function (ev) {
+    const d = (ev && ev.detail) || {};
+    if (d.ok) toast('✓ IA gratuita ativada! Você já pode gerar questões e corrigir redações.', 'sucesso');
+    else if (d.erro) toast(d.erro, 'erro');
+  });
   window.addEventListener('firebase-sync-ready', iniciarFirebaseSync);
   iniciarFirebaseSync();
   // sem Firebase não há catálogo global a carregar: o catálogo (aba Planos) fica

@@ -85,15 +85,31 @@
       <div id="mat-topicos-raiz" class="mat-topicos-raiz"></div>
       <div id="qia-planos" class="qia-planos"></div>
     </section>
-    <dialog class="estudo-dialogo qia-chave-dialogo" aria-labelledby="qia-chave-titulo" aria-describedby="qia-chave-intro"><h2 id="qia-chave-titulo">Configurar minha IA</h2><p id="qia-chave-intro">Conecte uma ou mais chaves gratuitas (Gemini, Groq ou OpenRouter), privadas na sua conta.</p><p class="qia-chave-status" role="status">Verificando modelos de IA…</p>
-    <div class="qia-chave-links"><span>Obter chave grátis:</span><a href="https://aistudio.google.com/api-keys" target="_blank" rel="noopener noreferrer">Google AI Studio ↗</a><a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer">Groq Console ↗</a><a href="https://openrouter.ai/settings/keys" target="_blank" rel="noopener noreferrer">OpenRouter ↗</a></div>
-    <div class="qia-chave-conexoes" hidden></div>
-    <form class="qia-chave-form" novalidate><label>Nova chave de API (Gemini, Groq ou OpenRouter)<input name="apiKey" type="password" placeholder="AIza…, gsk_… ou sk-or-v1-…" autocomplete="off" spellcheck="false" required></label><p class="qia-provedor-aviso" role="status">Identificamos o provedor automaticamente ao colar a chave.</p>
-    <label class="qia-modelo-google" hidden>Modelo Gemini (texto, foto e PDF)<select name="model"></select></label>
-    <label class="qia-modelo-groq" hidden>Modelo Groq (texto · cota gratuita por modelo)<select name="groqModel"></select><small class="qia-modelo-dica">Groq aceita texto com resposta rápida. Para PDF/foto, mantenha Gemini ou OpenRouter conectados.</small></label>
-    <label class="qia-modelo-openrouter" hidden>Modelo OpenRouter (:free)<select name="openrouterModel"></select><small class="qia-modelo-dica">100% gratuito (:free). Gemma 4, Nemotron VL e Muse Ember leem foto; Muse Ember lê PDF direto.</small></label>
-    <label class="qia-chave-consentimento"><input type="checkbox" name="confirmar" required><span>Usarei apenas modelos gratuitos (Gemini sem faturamento, Groq Free ou OpenRouter :free).<small>Contas com faturamento ativo podem cobrar pelo uso.</small></span></label>
-    <p class="qia-chave-resultado" role="status"></p><div class="estudo-dialogo-acoes qia-chave-acoes"><button type="button" class="botao-quieto" data-qia-chave-fechar>Fechar</button><button type="submit" class="botao">Conectar chave</button></div></form>
+    <dialog class="estudo-dialogo qia-chave-dialogo" aria-labelledby="qia-chave-titulo" aria-describedby="qia-chave-intro">
+      <div class="qia-chave-topo">
+        <h2 id="qia-chave-titulo">Configurar minha IA</h2>
+        <button type="button" class="qia-chave-fechar-x" data-qia-chave-fechar aria-label="Fechar">×</button>
+      </div>
+      <p id="qia-chave-intro">Ative a IA gratuita em 1 clique para gerar questões e corrigir redações sem precisar copiar código.</p>
+      <p class="qia-chave-status" role="status">Verificando modelos de IA…</p>
+      <div class="qia-chave-facil" id="qia-chave-facil">
+        <span class="qia-chave-facil-eyebrow">Recomendado · 100% grátis · sem cartão</span>
+        <strong>Conectar IA grátis em 1 clique</strong>
+        <p>Entre com sua conta Google no OpenRouter, clique em <b>Autorizar</b> e volte pronto para gerar questões e corrigir redações (texto e foto).</p>
+        <button type="button" class="botao qia-chave-facil-btn" data-openrouter-oauth>✨ Conectar IA grátis agora</button>
+      </div>
+      <div class="qia-chave-conexoes" hidden></div>
+      <p class="qia-chave-resultado" role="status"></p>
+      <details class="qia-chave-avancado">
+        <summary>Opções avançadas · usar chave de API manual (Gemini, Groq ou OpenRouter)</summary>
+        <div class="qia-chave-links"><span>Obter chave grátis:</span><a href="https://aistudio.google.com/api-keys" target="_blank" rel="noopener noreferrer">Google AI Studio ↗</a><a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer">Groq Console ↗</a><a href="https://openrouter.ai/settings/keys" target="_blank" rel="noopener noreferrer">OpenRouter ↗</a></div>
+        <form class="qia-chave-form" novalidate><label>Nova chave de API (Gemini, Groq ou OpenRouter)<input name="apiKey" type="password" placeholder="AIza…, gsk_… ou sk-or-v1-…" autocomplete="off" spellcheck="false" required></label><p class="qia-provedor-aviso" role="status">Identificamos o provedor automaticamente ao colar a chave.</p>
+        <label class="qia-modelo-google" hidden>Modelo Gemini (texto, foto e PDF)<select name="model"></select></label>
+        <label class="qia-modelo-groq" hidden>Modelo Groq (texto · cota gratuita por modelo)<select name="groqModel"></select><small class="qia-modelo-dica">Groq aceita texto com resposta rápida. Para PDF/foto, mantenha Gemini ou OpenRouter conectados.</small></label>
+        <label class="qia-modelo-openrouter" hidden>Modelo OpenRouter (:free)<select name="openrouterModel"></select><small class="qia-modelo-dica">100% gratuito (:free). Gemma 4, Nemotron VL e Muse Ember leem foto; Muse Ember lê PDF direto.</small></label>
+        <label class="qia-chave-consentimento"><input type="checkbox" name="confirmar" required><span>Usarei apenas modelos gratuitos (Gemini sem faturamento, Groq Free ou OpenRouter :free).<small>Contas com faturamento ativo podem cobrar pelo uso.</small></span></label>
+        <div class="estudo-dialogo-acoes qia-chave-acoes"><button type="submit" class="botao">Conectar chave manual</button></div></form>
+      </details>
     </dialog><div class="qia-layout">
     <section class="card qia-criar qia-painel" id="qia-criar" hidden><div class="mat-subview-voltar"><button type="button" class="botao-mini botao-quieto" data-qia-aba="edital">← Voltar para Materiais e questões</button></div><h2>Crie seu teste</h2><p class="sub">Escolha um trecho e organize o caderno antes de gerar.</p><form id="qia-form" novalidate>
       <div class="qia-teste-config"><section aria-label="Número de questões"><h3>Número de questões</h3><div class="estudo-segmentos"><button type="button" data-qia-quantidade="5" aria-pressed="false">5</button><button type="button" data-qia-quantidade="10" aria-pressed="true">10</button><button type="button" data-qia-quantidade="20" aria-pressed="false">20</button></div><label>Ou personalize até 100<input type="number" name="quantidade" min="1" max="100" step="1" inputmode="numeric" value="10" aria-describedby="qia-quantidade-ajuda"></label></section><section aria-label="Dificuldade"><h3>Dificuldade</h3><div class="estudo-segmentos"><button type="button" data-qia-dificuldade="basica" aria-pressed="false">Fácil</button><button type="button" data-qia-dificuldade="intermediaria" aria-pressed="true">Média</button><button type="button" data-qia-dificuldade="avancada" aria-pressed="false">Difícil</button></div><select name="dificuldade" hidden><option value="basica">Fácil</option><option value="intermediaria">Média</option><option value="avancada">Difícil</option></select><p class="sub">Questões em português (Brasil).</p></section><section><label>Formato<select name="formato"><option value="multipla5">5 alternativas</option><option value="multipla4">4 alternativas</option><option value="certoerrado">Certo ou errado</option></select></label></section></div><label>Qual deve ser o tema?<textarea name="assunto" maxlength="160" rows="2" placeholder="Ex.: diferenças entre excesso e desvio de poder"></textarea></label>
@@ -1075,6 +1091,7 @@
     function renderizarConexoesIA(info){
       keyStatus.textContent=textoStatusIA(info);
       const ativos=info&&info.ativos||{};
+      const facilBox=root.querySelector('#qia-chave-facil');if(facilBox)facilBox.hidden=!!(ativos.openrouter&&ativos.openrouter.configurado);
       const conectados=['gemini','groq','openrouter'].filter(p=>ativos[p]&&ativos[p].configurado);
       if(!conectados.length){conexoesBox.hidden=true;conexoesBox.innerHTML='';return;}
       conexoesBox.hidden=false;
@@ -1123,7 +1140,15 @@
     keyForm.elements.apiKey.addEventListener('input',()=>{root.querySelector('.qia-chave-resultado').textContent='';identificarChave();});
     keyForm.elements.confirmar.addEventListener('change',()=>{root.querySelector('.qia-chave-resultado').textContent='';});
     root.querySelector('[data-qia-chave]').onclick=()=>keyDialog.showModal();
-    root.querySelector('[data-qia-chave-fechar]').onclick=()=>keyDialog.close();
+    root.querySelectorAll('[data-qia-chave-fechar]').forEach(btn=>btn.onclick=()=>keyDialog.close());
+    const oauthBtn=root.querySelector('[data-openrouter-oauth]');
+    if(oauthBtn)oauthBtn.onclick=async()=>{
+      const result=root.querySelector('.qia-chave-resultado');
+      if(!uid){result.textContent='Entre com sua conta Google no Gabaritei OS primeiro para ativar a IA gratuita.';return;}
+      oauthBtn.disabled=true;result.textContent='Abrindo autorização gratuita no OpenRouter…';
+      try{await api().iniciarOAuthOpenRouter(location.hash||'#cadernos');}
+      catch(err){if(ativo()){result.textContent=err.message;oauthBtn.disabled=false;}}
+    };
     keyDialog.addEventListener('close',()=>{keyForm.reset();identificarChave();root.querySelector('.qia-chave-resultado').textContent='';});
     keyForm.onsubmit=async e=>{e.preventDefault();const result=root.querySelector('.qia-chave-resultado'),button=keyForm.querySelector('[type="submit"]'),provedor=identificarChave();
       if(!provedor){result.textContent='Cole uma chave Gemini (AIza…), Groq (gsk_…) ou OpenRouter (sk-or-v1-…).';keyForm.elements.apiKey.focus();return;}
@@ -1140,12 +1165,16 @@
         result.textContent='✓ '+NOME_PROVEDOR[provedor]+' conectado e ativo ('+saved.modelo+'). A geração depende da cota gratuita disponível na sua conta.';
       }catch(error){if(ativo())result.textContent=error.message;}finally{button.disabled=false;}
     };
-    if(uid)api().statusIAPessoal().then(info=>{if(!ativo())return;renderizarConexoesIA(info);}).catch(()=>{if(ativo())keyStatus.textContent='Não foi possível consultar a configuração da IA.';});else keyStatus.textContent='Entre para configurar sua IA.';
+    const atualizarStatusIA=()=>{if(uid)api().statusIAPessoal().then(info=>{if(!ativo())return;renderizarConexoesIA(info);}).catch(()=>{if(ativo())keyStatus.textContent='Não foi possível consultar a configuração da IA.';});else keyStatus.textContent='Entre com Google para ativar sua IA gratuita em 1 clique.';};
+    atualizarStatusIA();
+    if(s.iaConectadaListener)window.removeEventListener('gabaritei-ia-conectada',s.iaConectadaListener);
+    s.iaConectadaListener=ev=>{if(!ativo())return;atualizarStatusIA();const d=ev&&ev.detail||{};const res=root.querySelector('.qia-chave-resultado');if(res)res.textContent=d.ok?'✓ IA gratuita conectada automaticamente ('+d.modelo+').':(d.erro||'');};
+    window.addEventListener('gabaritei-ia-conectada',s.iaConectadaListener);
     if(window.__qiaAbrirChavePendente){window.__qiaAbrirChavePendente=false;setTimeout(()=>{if(ativo()&&!keyDialog.open)keyDialog.showModal();},0);}
     s.refresh();
     if(!uid){aviso('Os links por edital estão disponíveis. Entre com Google para acessar seus cadernos pessoais.');root.querySelector('#qia-lista').textContent='Entre na sua conta para abrir seus cadernos.';return;}
     if(!s.listaCarregada){s.listaCarregada=true;try{api().listarCadernosIA().then(items=>{if(atual===s){s.lista=items;lista();}}).catch(e=>{s.listaCarregada=false;aviso(Q.mensagemErro(e),true);lista();});}catch(e){s.listaCarregada=false;aviso(e.message,true);lista();}}
   }
-  window.QuestoesIAUI={render,mount,abrirConfigIA:()=>{const dlg=document.querySelector('.qia-chave-dialogo');if(dlg&&dlg.isConnected){if(!dlg.open)dlg.showModal();return;}window.__qiaAbrirChavePendente=true;location.hash='#cadernos';},setUsuario:uid=>{if(atual&&atual.uid!==uid){if(atual.retomarPdfs)window.removeEventListener("online",atual.retomarPdfs);if(atual.fullscreenListener)document.removeEventListener('fullscreenchange',atual.fullscreenListener);if(atual.retryOnline)window.removeEventListener('online',atual.retryOnline);atual=null;}},ocupado:()=>!!(atual&&(atual.ocupado||atual.sujo))};
+  window.QuestoesIAUI={render,mount,abrirConfigIA:()=>{const dlg=document.querySelector('.qia-chave-dialogo');if(dlg&&dlg.isConnected){if(!dlg.open)dlg.showModal();return;}window.__qiaAbrirChavePendente=true;location.hash='#cadernos';},setUsuario:uid=>{if(atual&&atual.uid!==uid){if(atual.retomarPdfs)window.removeEventListener("online",atual.retomarPdfs);if(atual.fullscreenListener)document.removeEventListener('fullscreenchange',atual.fullscreenListener);if(atual.retryOnline)window.removeEventListener('online',atual.retryOnline);if(atual.iaConectadaListener)window.removeEventListener('gabaritei-ia-conectada',atual.iaConectadaListener);atual=null;}},ocupado:()=>!!(atual&&(atual.ocupado||atual.sujo))};
   window.addEventListener('beforeunload',e=>{if(atual&&(atual.ocupado||atual.sujo)){e.preventDefault();e.returnValue='';}});
 })();

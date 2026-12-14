@@ -10920,3 +10920,20 @@ html[data-tema="escuro"] .redacoes {
   .red-cabecalho-acoes{width:100%;justify-content:flex-start;}
   .qia-chave-item-controles{flex-direction:column;align-items:stretch;}
 }
+/* === Conexão IA 1 clique (OpenRouter OAuth PKCE) === */
+.qia-chave-topo{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px;}
+.qia-chave-topo h2{margin:0!important;}
+.qia-chave-fechar-x{width:34px;height:34px;border-radius:10px;border:1px solid var(--linha);background:transparent;color:var(--grafite);font-size:20px;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex:0 0 auto;}
+.qia-chave-fechar-x:hover{background:var(--papel-suave,rgba(127,127,127,.08));color:var(--tinta);}
+.qia-chave-facil{display:grid;gap:8px;margin:14px 0 16px;padding:15px 16px;border-radius:14px;border:1px solid color-mix(in srgb,var(--caneta) 35%,var(--linha));background:color-mix(in srgb,var(--caneta) 7%,var(--papel));}
+.qia-chave-facil-eyebrow{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--caneta);}
+.qia-chave-facil strong{font-size:15px;font-weight:700;color:var(--tinta);}
+.qia-chave-facil p{font-size:12.5px;line-height:1.5;color:var(--grafite);margin:0;}
+.qia-chave-facil-btn{margin-top:4px;width:100%;justify-content:center;font-weight:600;min-height:42px;}
+.qia-chave-avancado{margin-top:14px;border-top:1px solid var(--linha);padding-top:12px;}
+.qia-chave-avancado>summary{cursor:pointer;font-size:12.5px;font-weight:600;color:var(--grafite);list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 0;}
+.qia-chave-avancado>summary::-webkit-details-marker{display:none;}
+.qia-chave-avancado>summary::after{content:'▾';font-size:12px;transition:transform .16s ease;}
+.qia-chave-avancado[open]>summary::after{transform:rotate(180deg);}
+.qia-chave-avancado[open]>summary{color:var(--tinta);margin-bottom:8px;}
+.red-ia-atalho.pendente{border-color:color-mix(in srgb,var(--caneta) 45%,var(--linha));background:color-mix(in srgb,var(--caneta) 10%,transparent);color:var(--caneta);}
