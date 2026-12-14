@@ -1272,19 +1272,93 @@ function usuarioQuestoesIA(){
   if(!usuario)throw new Error('Entre na sua conta para usar questões com IA.');
   return usuario;
 }
-async function obterConfiguracaoIAPessoal(user,arquivos=false){
-  if(!arquivos){const groq=await getDoc(doc(db,'users',user.uid,'privateSettings','groq'));if(usuario!==user)throw Error('A conta mudou.');if(groq.exists())return {...groq.data(),uid:user.uid,provider:'groq'};}
+const IA_PROVIDER_MODULE = './questoes-ia-provider.js?v=20261214-redacoes-ias-livres';
+function modelosGroqConfig(){
+  const cfg=window.GabariteiIAConfig||{};
+  return Array.isArray(cfg.groqModels)&&cfg.groqModels.length?cfg.groqModels:[cfg.groqModel].filter(Boolean);
+}
+function modelosOpenRouterConfig(){
+  const cfg=window.GabariteiIAConfig||{};
+  return Array.isArray(cfg.openrouterModels)&&cfg.openrouterModels.length?cfg.openrouterModels:[cfg.openrouterModel].filter(Boolean);
+}
+function openRouterSuporta(modelo,modo){
+  const cfg=window.GabariteiIAConfig||{};
+  if(modo==='pdf')return Array.isArray(cfg.openrouterPdfModels)&&cfg.openrouterPdfModels.includes(modelo);
+  if(modo==='imagem')return Array.isArray(cfg.openrouterVisionModels)&&cfg.openrouterVisionModels.includes(modelo);
+  return true;
+}
+async function carregarCredenciaisIA(user){
   if(configuracaoIAPessoal&&configuracaoIAPessoal.uid===user.uid)return configuracaoIAPessoal;
-  const personal=await getDoc(doc(db,'users',user.uid,'privateSettings','aiPersonal'));
-  const snapshot=personal.exists()?personal:await getDoc(doc(db,'users',user.uid,'privateSettings','ai'));
+  const [personalSnap,legacySnap,groqSnap,orSnap,prefSnap]=await Promise.all([
+    getDoc(doc(db,'users',user.uid,'privateSettings','aiPersonal')),
+    getDoc(doc(db,'users',user.uid,'privateSettings','ai')),
+    getDoc(doc(db,'users',user.uid,'privateSettings','groq')),
+    getDoc(doc(db,'users',user.uid,'privateSettings','openrouter')),
+    getDoc(doc(db,'users',user.uid,'privateSettings','aiPreference')).catch(()=>null)
+  ]);
   if(usuario!==user)throw new Error('A conta mudou. Abra a aba novamente.');
-  const value=snapshot.exists()?snapshot.data():null;
-  if(!value||value.freeOnly!==true||typeof value.apiKey!=='string')throw new Error('Conecte sua própria chave Gemini ou Groq em Cadernos → Ajustar minha IA. Para PDF e foto, conecte Gemini.');
-  configuracaoIAPessoal={uid:user.uid,apiKey:value.apiKey,model:value.model,freeOnly:true};
+  const gemRaw=personalSnap.exists()?personalSnap.data():(legacySnap.exists()?legacySnap.data():null);
+  const gemini=(gemRaw&&gemRaw.freeOnly===true&&typeof gemRaw.apiKey==='string')?{uid:user.uid,provider:'gemini',apiKey:gemRaw.apiKey,model:gemRaw.model,freeOnly:true,legado:!personalSnap.exists()}:null;
+  const groqRaw=groqSnap.exists()?groqSnap.data():null;
+  const groq=(groqRaw&&groqRaw.freeOnly===true&&typeof groqRaw.apiKey==='string')?{uid:user.uid,provider:'groq',apiKey:groqRaw.apiKey,model:groqRaw.model,freeOnly:true}:null;
+  const orRaw=orSnap.exists()?orSnap.data():null;
+  const openrouter=(orRaw&&orRaw.freeOnly===true&&typeof orRaw.apiKey==='string')?{uid:user.uid,provider:'openrouter',apiKey:orRaw.apiKey,model:orRaw.model,freeOnly:true}:null;
+  const prefRaw=prefSnap&&prefSnap.exists()?prefSnap.data():null;
+  const preferencia=(prefRaw&&['gemini','groq','openrouter'].includes(prefRaw.provider))?prefRaw.provider:'';
+  configuracaoIAPessoal={uid:user.uid,preferencia,creds:{gemini,groq,openrouter}};
   return configuracaoIAPessoal;
 }
+function escolherCredencialIA(bundle,modo){
+  const {creds,preferencia}=bundle;
+  const tipo=modo===true?'pdf':(modo||'texto');
+  const suporta=(p)=>{
+    const c=creds[p];
+    if(!c)return false;
+    if(tipo==='texto')return true;
+    if(p==='gemini')return true;
+    if(p==='openrouter')return openRouterSuporta(c.model,tipo);
+    return false;
+  };
+  const ordemBase=tipo==='texto'?['groq','openrouter','gemini']:['gemini','openrouter'];
+  const ordem=preferencia?[preferencia,...ordemBase.filter(p=>p!==preferencia)]:ordemBase;
+  for(const p of ordem){if(suporta(p))return creds[p];}
+  if(tipo==='pdf')throw new Error('Para ler PDF direto, conecte sua chave Gemini ou escolha o modelo Meta Muse Ember 1.1 (:free) no OpenRouter em IA.');
+  if(tipo==='imagem')throw new Error('Para transcrever fotos, conecte sua chave Gemini ou escolha um modelo com visão no OpenRouter (Gemma 4 31B, Nemotron Super VL ou Muse Ember).');
+  throw new Error('Conecte uma chave gratuita (Gemini, Groq ou OpenRouter) em Ajustar minha IA.');
+}
+async function obterConfiguracaoIAPessoal(user,modo=false){
+  const bundle=await carregarCredenciaisIA(user);
+  return escolherCredencialIA(bundle,modo);
+}
 async function statusIAPessoal(){
-  const user=usuarioQuestoesIA();try{const c=await obterConfiguracaoIAPessoal(user);return {configurado:true,modelo:c.model};}catch(_){return {configurado:false,modelo:''};}
+  const user=usuarioQuestoesIA();
+  try{
+    const bundle=await carregarCredenciaisIA(user);
+    const {creds}=bundle;
+    let ativa=null;
+    try{ativa=escolherCredencialIA(bundle,'texto');}catch(_){}
+    let foto=null;
+    try{foto=escolherCredencialIA(bundle,'imagem');}catch(_){}
+    let pdf=null;
+    try{pdf=escolherCredencialIA(bundle,'pdf');}catch(_){}
+    return {
+      configurado:!!ativa,
+      provedor:ativa?ativa.provider:'',
+      modelo:ativa?ativa.model:'',
+      suporteFoto:foto?{provedor:foto.provider,modelo:foto.model}:null,
+      suportePdf:pdf?{provedor:pdf.provider,modelo:pdf.model}:null,
+      ativos:{
+        gemini:creds.gemini?{configurado:true,modelo:creds.gemini.model,legado:!!creds.gemini.legado}:{configurado:false,modelo:''},
+        groq:creds.groq?{configurado:true,modelo:creds.groq.model}:{configurado:false,modelo:''},
+        openrouter:creds.openrouter?{configurado:true,modelo:creds.openrouter.model}:{configurado:false,modelo:''}
+      }
+    };
+  }catch(_){
+    return {configurado:false,provedor:'',modelo:'',suporteFoto:null,suportePdf:null,ativos:{gemini:{configurado:false,modelo:''},groq:{configurado:false,modelo:''},openrouter:{configurado:false,modelo:''}}};
+  }
+}
+async function definirPreferenciaIA(user,provider){
+  await setDoc(doc(db,'users',user.uid,'privateSettings','aiPreference'),{provider});
 }
 async function configurarIAPessoal(apiKey,model){
   const user=usuarioQuestoesIA();apiKey=String(apiKey||'').trim();
@@ -1294,38 +1368,111 @@ async function configurarIAPessoal(apiKey,model){
   if(!response.ok)throw Error('Não foi possível validar a chave e o acesso ao modelo. Confira a chave e as restrições do projeto.');
   if(usuario!==user)throw Error('A conta mudou. Reabra a configuração.');
   await setDoc(doc(db,'users',user.uid,'privateSettings','aiPersonal'),{apiKey,model,freeOnly:true});
+  await definirPreferenciaIA(user,'gemini').catch(()=>{});
   if(usuario!==user)throw Error('A conta mudou. Reabra a configuração.');
-  configuracaoIAPessoal=null;return {configurado:true,modelo:model};
+  configuracaoIAPessoal=null;return {configurado:true,provedor:'gemini',modelo:model};
 }
-async function configurarGroq(apiKey){
- const user=usuarioQuestoesIA();apiKey=String(apiKey||'').trim();const model=window.GabariteiIAConfig.groqModel;
- if(!/^gsk_[A-Za-z0-9_-]{20,200}$/.test(apiKey))throw Error('Cole uma chave válida do console Groq.');
- const response=await fetch('https://api.groq.com/openai/v1/models',{headers:{Authorization:'Bearer '+apiKey}});
- if(!response.ok)throw Error('Não foi possível validar sua chave Groq.');const result=await response.json();
- if(!result.data?.some(m=>m.id===model))throw Error('O modelo escolhido não está disponível nesta conta Groq.');
- if(usuario!==user)throw Error('A conta mudou.');
- await setDoc(doc(db,'users',user.uid,'privateSettings','groq'),{apiKey,model,freeOnly:true});
- if(usuario!==user)throw Error('A conta mudou.');return {modelo:model};
+async function desativarGemini(){
+  const user=usuarioQuestoesIA();
+  await deleteDoc(doc(db,'users',user.uid,'privateSettings','aiPersonal'));
+  if(usuario!==user)throw Error('A conta mudou.');
+  configuracaoIAPessoal=null;
+  return statusIAPessoal();
 }
-async function desativarGroq(){const user=usuarioQuestoesIA();await deleteDoc(doc(db,'users',user.uid,'privateSettings','groq'));if(usuario!==user)throw Error('A conta mudou.');return statusIAPessoal();}
+async function configurarGroq(apiKey,model){
+  const user=usuarioQuestoesIA();apiKey=String(apiKey||'').trim();
+  const permitidos=modelosGroqConfig();
+  model=model||window.GabariteiIAConfig.groqModel||permitidos[0];
+  if(!/^gsk_[A-Za-z0-9_-]{20,200}$/.test(apiKey))throw Error('Cole uma chave válida do console Groq.');
+  if(!permitidos.includes(model))throw Error('Escolha um dos modelos gratuitos disponíveis no Groq.');
+  const response=await fetch('https://api.groq.com/openai/v1/models',{headers:{Authorization:'Bearer '+apiKey}});
+  if(!response.ok)throw Error('Não foi possível validar sua chave Groq.');
+  const result=await response.json();
+  if(!result.data?.some(m=>m.id===model))throw Error('O modelo escolhido não está disponível nesta conta Groq.');
+  if(usuario!==user)throw Error('A conta mudou.');
+  await setDoc(doc(db,'users',user.uid,'privateSettings','groq'),{apiKey,model,freeOnly:true});
+  await definirPreferenciaIA(user,'groq').catch(()=>{});
+  if(usuario!==user)throw Error('A conta mudou.');
+  configuracaoIAPessoal=null;
+  return {configurado:true,provedor:'groq',modelo:model};
+}
+async function desativarGroq(){
+  const user=usuarioQuestoesIA();
+  await deleteDoc(doc(db,'users',user.uid,'privateSettings','groq'));
+  if(usuario!==user)throw Error('A conta mudou.');
+  configuracaoIAPessoal=null;
+  return statusIAPessoal();
+}
+async function configurarOpenRouter(apiKey,model){
+  const user=usuarioQuestoesIA();apiKey=String(apiKey||'').trim();
+  const permitidos=modelosOpenRouterConfig();
+  model=model||window.GabariteiIAConfig.openrouterModel||permitidos[0];
+  if(!/^sk-or-v1-[A-Za-z0-9_-]{20,200}$/.test(apiKey))throw Error('Cole uma chave válida do OpenRouter (começa com sk-or-v1-).');
+  if(!model.endsWith(':free')||!permitidos.includes(model))throw Error('Escolha um dos modelos gratuitos (:free) disponíveis no OpenRouter.');
+  const response=await fetch('https://openrouter.ai/api/v1/key',{headers:{Authorization:'Bearer '+apiKey}});
+  if(!response.ok)throw Error('Não foi possível validar sua chave do OpenRouter. Confira se ela está ativa.');
+  if(usuario!==user)throw Error('A conta mudou.');
+  await setDoc(doc(db,'users',user.uid,'privateSettings','openrouter'),{apiKey,model,freeOnly:true});
+  await definirPreferenciaIA(user,'openrouter').catch(()=>{});
+  if(usuario!==user)throw Error('A conta mudou.');
+  configuracaoIAPessoal=null;
+  return {configurado:true,provedor:'openrouter',modelo:model};
+}
+async function desativarOpenRouter(){
+  const user=usuarioQuestoesIA();
+  await deleteDoc(doc(db,'users',user.uid,'privateSettings','openrouter'));
+  if(usuario!==user)throw Error('A conta mudou.');
+  configuracaoIAPessoal=null;
+  return statusIAPessoal();
+}
+async function selecionarProvedorIA(provedor,model){
+  const user=usuarioQuestoesIA();
+  if(!['gemini','groq','openrouter'].includes(provedor))throw Error('Provedor de IA inválido.');
+  const bundle=await carregarCredenciaisIA(user);
+  const atual=bundle.creds[provedor];
+  if(!atual)throw Error('Conecte a chave deste provedor antes de ativá-lo.');
+  if(model&&model!==atual.model){
+    if(provedor==='gemini'){
+      if(atual.legado)throw Error('Para trocar o modelo do Gemini, cole sua chave pessoal abaixo.');
+      await configurarIAPessoal(atual.apiKey,model);
+      return statusIAPessoal();
+    }
+    if(provedor==='groq'){
+      await configurarGroq(atual.apiKey,model);
+      return statusIAPessoal();
+    }
+    if(provedor==='openrouter'){
+      await configurarOpenRouter(atual.apiKey,model);
+      return statusIAPessoal();
+    }
+  }
+  await definirPreferenciaIA(user,provedor);
+  if(usuario!==user)throw Error('A conta mudou.');
+  configuracaoIAPessoal=null;
+  return statusIAPessoal();
+}
 async function gerarQuestoesIA(config,parts,onStatus,origem){
   const user=usuarioQuestoesIA();
   if(parts.length!==1||!parts[0]||(!parts[0].text&&!parts[0].inlineData))throw new Error('Envie um material antes de gerar.');
-  const credential=await obterConfiguracaoIAPessoal(user,parts.some(p=>p.inlineData));
+  const mediaPart=parts.find(p=>p&&p.inlineData);
+  const modo=mediaPart?(mediaPart.inlineData.mimeType==='application/pdf'?'pdf':'imagem'):false;
+  const credential=await obterConfiguracaoIAPessoal(user,modo);
+  const tamanhoLote=credential.provider==='groq'?3:(credential.provider==='openrouter'?5:10);
+  const limiteMs=(credential.provider==='groq'||credential.provider==='openrouter')?150000:90000;
   return window.QuestoesIA.gerarEmLotes(config,async(chunk,contexto)=>{
     if(usuario!==user)throw new Error('A conta mudou. Abra a aba novamente.');
     const controller=new AbortController();let timeout;
     const tarefa=(async()=>{
-      const [provider]=await Promise.all([import('./questoes-ia-provider.js?v=20261113-riscar-alternativas'),Promise.resolve(credential)]);
+      const [provider]=await Promise.all([import(IA_PROVIDER_MODULE),Promise.resolve(credential)]);
       if(controller.signal.aborted)throw new Error('timeout: conexão com a IA demorou.');
       if(usuario!==user)throw new Error('A conta mudou. Abra a aba novamente.');
-      const informar=()=>{if(onStatus)onStatus('Gerando '+(contexto.geradas+1)+'–'+(contexto.geradas+chunk.quantidade)+' de '+contexto.solicitadas+' questões · etapa '+contexto.indice+' de '+contexto.total+'…');};informar();
+      const informar=(msg)=>{if(onStatus)onStatus(msg||('Gerando '+(contexto.geradas+1)+'–'+(contexto.geradas+chunk.quantidade)+' de '+contexto.solicitadas+' questões · etapa '+contexto.indice+' de '+contexto.total+'…'));};informar();
       const response=await provider.gerar(chunk,parts,controller.signal,informar,credential,contexto);
       if(usuario!==user)throw new Error('A conta mudou. Abra a aba novamente.');return response;
     })();
-    try{return await Promise.race([tarefa,new Promise((_,reject)=>{timeout=setTimeout(()=>{controller.abort();reject(new Error('timeout: a conexão com a IA demorou. Tente novamente.'));},credential.provider==='groq'?150000:90000);})]);}
+    try{return await Promise.race([tarefa,new Promise((_,reject)=>{timeout=setTimeout(()=>{controller.abort();reject(new Error('timeout: a conexão com a IA demorou. Tente novamente.'));},limiteMs);})]);}
     finally{clearTimeout(timeout);}
-  },origem,credential.provider==='groq'?3:10,true);
+  },origem,tamanhoLote,true);
 }
 async function listarCadernosIA(){
   const user=usuarioQuestoesIA();
@@ -1354,7 +1501,7 @@ async function explicarAlternativas(questao,onStatus){
   const user=usuarioQuestoesIA(),prompt=window.QuestoesIA.promptExplicacoes(questao);
   const controller=new AbortController();let timeout;
   const tarefa=(async()=>{
-    const [provider,credential]=await Promise.all([import('./questoes-ia-provider.js?v=20261113-riscar-alternativas'),obterConfiguracaoIAPessoal(user)]);
+    const [provider,credential]=await Promise.all([import(IA_PROVIDER_MODULE),obterConfiguracaoIAPessoal(user)]);
     if(controller.signal.aborted)throw Error('timeout: a explicação demorou. Tente novamente.');
     if(usuario!==user)throw Error('A conta mudou. Abra o caderno novamente.');
     const response=await provider.solicitar(prompt,[],controller.signal,onStatus,credential,3500,window.QuestoesIA.explicacoesSchema);
@@ -1367,7 +1514,7 @@ async function corrigirRedacao(input,onStatus){
   const user=usuarioQuestoesIA(),clean=window.Redacoes.preparar(input,true);
   const controller=new AbortController();let timeout;
   const tarefa=(async()=>{
-    const [provider,credential]=await Promise.all([import('./questoes-ia-provider.js?v=20261113-riscar-alternativas'),obterConfiguracaoIAPessoal(user)]);
+    const [provider,credential]=await Promise.all([import(IA_PROVIDER_MODULE),obterConfiguracaoIAPessoal(user)]);
     if(controller.signal.aborted)throw new Error('timeout: conexão com a IA demorou.');
     if(usuario!==user)throw new Error('A conta mudou. Abra a aba novamente.');
     const response=await provider.solicitar(window.Redacoes.prompt(clean),[],controller.signal,onStatus,credential,12000,window.Redacoes.avaliacaoSchema);
@@ -1381,16 +1528,17 @@ async function transcreverRedacao(part,onStatus){
   const user=usuarioQuestoesIA();
   const data=part&&part.inlineData;
   if(!data||!['application/pdf','image/jpeg','image/png','image/webp'].includes(data.mimeType)||typeof data.data!=='string'||data.data.length>14000000||!/^[A-Za-z0-9+/]+={0,2}$/.test(data.data))throw Error('Arquivo de transcrição inválido.');
+  const modo=data.mimeType==='application/pdf'?'pdf':'imagem';
   const controller=new AbortController();let timeout;
   const tarefa=(async()=>{
-    const [provider,credential]=await Promise.all([import('./questoes-ia-provider.js?v=20261113-riscar-alternativas'),obterConfiguracaoIAPessoal(user,true)]);
+    const [provider,credential]=await Promise.all([import(IA_PROVIDER_MODULE),obterConfiguracaoIAPessoal(user,modo)]);
     if(controller.signal.aborted)throw Error('timeout: transcrição cancelada.');
     if(usuario!==user)throw Error('A conta mudou. Abra a aba novamente.');
     const response=await provider.solicitar(window.Redacoes.promptTranscricao(),[part],controller.signal,onStatus,credential,12000,window.Redacoes.transcricaoSchema);
     if(usuario!==user)throw Error('A conta mudou. Abra a aba novamente.');
     return window.Redacoes.validarTranscricao(response);
   })();
-  try{return await Promise.race([tarefa,new Promise((_,reject)=>{timeout=setTimeout(()=>{controller.abort();reject(Error('timeout: a transcrição demorou. Tente novamente.'));},90000);})]);}finally{clearTimeout(timeout);}
+  try{return await Promise.race([tarefa,new Promise((_,reject)=>{timeout=setTimeout(()=>{controller.abort();reject(Error('timeout: a transcrição demorou. Tente novamente.'));},120000);})]);}finally{clearTimeout(timeout);}
 }
 async function listarRedacoes(){
   const user=usuarioQuestoesIA();
@@ -1411,7 +1559,7 @@ window.FirebaseSync = {
   autorizarDriveGoogle,
   notebookLMPiloto: () => podeTestarNotebookLM(auth.currentUser),
   carregarCatalogoGlobal, observarCatalogoGlobal, publicarCatalogoGlobal, enviarPedidoEdital,
-  carregarPedidosEdital, marcarPedidoAtendido, gerarFlashcardsIA, gerarQuestoesIA, explicarAlternativas, listarCadernosIA, salvarCadernoIA, excluirCadernoIA, statusIAPessoal, configurarIAPessoal, configurarGroq, desativarGroq, corrigirRedacao, transcreverRedacao, listarRedacoes, salvarRedacao, registrarPush,
+  carregarPedidosEdital, marcarPedidoAtendido, gerarFlashcardsIA, gerarQuestoesIA, explicarAlternativas, listarCadernosIA, salvarCadernoIA, excluirCadernoIA, statusIAPessoal, configurarIAPessoal, desativarGemini, configurarGroq, desativarGroq, configurarOpenRouter, desativarOpenRouter, selecionarProvedorIA, corrigirRedacao, transcreverRedacao, listarRedacoes, salvarRedacao, registrarPush,
   desativarPushAtual, pushConfigurado,
   listarBackupsNuvem, lerBackupNuvem
 };

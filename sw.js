@@ -1,6 +1,6 @@
 /* Service worker — cache de estáticos (o app funciona 100% sem ele) */
 const CACHE_PREFIXO = 'gabaritei-os-';
-const CACHE = CACHE_PREFIXO + 'v315-retomar-leitura';
+const CACHE = CACHE_PREFIXO + 'v316-redacoes-ias-livres';
 // Nome exato da versão anterior: migração sem apagar caches de outras PWAs.
 const CACHE_LEGADO = 'estudos-v172-continuidade-disciplina';
 
@@ -65,7 +65,7 @@ const ESTATICOS = [
   './js/questoes-pratica-ui.js?v=20261119-notebooklm-guia',
   './js/foco-ui.js?v=20261113-riscar-alternativas',
   './data/cadernos-exemplos.json',
-  './data/ia-config.js?v=20261113-riscar-alternativas',
+  './data/ia-config.js?v=20261214-redacoes-ias-livres',
   './js/questoes-ia.js?v=20261119-notebooklm-guia',
   './js/materiais-drive.js?v=20261212-sync-leitor',
   './assets/vendor/pdf.min.mjs',
@@ -74,12 +74,12 @@ const ESTATICOS = [
   './js/biblioteca.js?v=20261212-home-refino',
   './js/contagem-prova.js?v=20261212-contagem-marcos',
   './js/pdf-reader-ui.js?v=20261212-home-refino',
-  './js/questoes-ia-ui.js?v=20261212-sync-leitor',
+  './js/questoes-ia-ui.js?v=20261214-redacoes-ias-livres',
   './js/notebooklm.js?v=20261212-sync-leitor',
   './js/estudo-dialogos.js?v=20261212-leitor-papel',
   './js/redacoes.js?v=20261113-riscar-alternativas',
-  './js/redacoes-ui.js?v=20261113-riscar-alternativas',
-  './js/questoes-ia-provider.js?v=20261113-riscar-alternativas',
+  './js/redacoes-ui.js?v=20261214-redacoes-ias-livres',
+  './js/questoes-ia-provider.js?v=20261214-redacoes-ias-livres',
   './data/caderno-tec.js?v=20261113-riscar-alternativas',
   './data/caderno-qconcursos.js?v=20261113-riscar-alternativas',
   './assets/ferramentas/logo-qconcursos.svg',
@@ -110,12 +110,12 @@ const ESTATICOS = [
   './calc/petrobras.html',
   './calc/judiciario-federal.html',
   './js/frases.js?v=20261113-riscar-alternativas',
-  './css/styles.css?v=20261214-retomar-leitura',
+  './css/styles.css?v=20261214-redacoes-ias-livres',
   './js/domain.js?v=20261212-sync-leitor',
-  './js/store.js?v=20261214-retomar-leitura',
+  './js/store.js?v=20261214-redacoes-ias-livres',
   './js/sync.js?v=20260718h-seguranca-escala',
   './js/remote-state.js?v=20260718h-seguranca-escala',
-  './js/firebase-sync.js?v=20261214-retomar-leitura',
+  './js/firebase-sync.js?v=20261214-redacoes-ias-livres',
   './js/timer.js?v=20261113-riscar-alternativas',
   './js/charts.js?v=20261113-riscar-alternativas',
   './data/catalogo-editais.js?v=20261113-riscar-alternativas',
@@ -138,7 +138,7 @@ const ESTATICOS = [
   './js/inicio-layout.js?v=20261212-contagem-marcos',
   './js/profile-photo.js?v=20261113-riscar-alternativas',
   './js/app-status.js?v=20261113-riscar-alternativas',
-  './js/app.js?v=20261214-retomar-leitura',
+  './js/app.js?v=20261214-redacoes-ias-livres',
   './data/novidades.json',
   './icons/icone.svg',
   './icons/icone-192.png',

@@ -76,3 +76,64 @@ test('Groq rejeita resposta truncada e respeita cancelamento antes da chamada',a
 test('Groq informa a pausa entre chamadas gratuitas',async()=>{
  const h=groq(),status=[];await h.c.solicitar('JSON',[],null,null,groqCredential);await h.c.solicitar('JSON',[],null,t=>status.push(t),groqCredential);assert.ok(status.some(t=>t.includes('aguardando a janela')));assert.equal(h.requests.length,2);
 });
+
+test('Groq aceita múltiplos modelos gratuitos e aplica reasoning_effort apenas em gpt-oss',async()=>{
+ const h=groq();
+ h.c.window.GabariteiIAConfig.groqModels=['openai/gpt-oss-120b','qwen/qwen3.8-27b','openai/gpt-oss-20b'];
+ await h.c.solicitar('JSON',[{text:'Material'}],null,null,{...groqCredential,model:'qwen/qwen3.8-27b'},4000);
+ const qwenBody=JSON.parse(h.requests[0].options.body);
+ assert.equal(qwenBody.model,'qwen/qwen3.8-27b');
+ assert.equal('reasoning_effort' in qwenBody,false);
+ await h.c.solicitar('JSON',[{text:'Material'}],null,null,{...groqCredential,model:'openai/gpt-oss-20b'},4000);
+ const ossBody=JSON.parse(h.requests[1].options.body);
+ assert.equal(ossBody.model,'openai/gpt-oss-20b');
+ assert.equal(ossBody.reasoning_effort,'low');
+});
+
+const openrouterCredential={provider:'openrouter',freeOnly:true,model:'google/gemma-4-31b-it:free',apiKey:'sk-or-v1-'+'a'.repeat(40)};
+function openrouter(response){
+ const h=provider(response||{ok:true,json:async()=>({choices:[{finish_reason:'stop',message:{content:'```json\n{"ok":true}\n```'}}]})});
+ h.c.window.GabariteiIAConfig.openrouterModels=['google/gemma-4-31b-it:free','nvidia/nemotron-3.5-super-vl:free','meta/muse-ember-1.1:free','nvidia/nemotron-3-ultra-550b-a55b:free','z-ai/glm-5.3:free'];
+ h.c.window.GabariteiIAConfig.openrouterVisionModels=['google/gemma-4-31b-it:free','nvidia/nemotron-3.5-super-vl:free','meta/muse-ember-1.1:free'];
+ h.c.window.GabariteiIAConfig.openrouterPdfModels=['meta/muse-ember-1.1:free'];
+ return h;
+}
+test('OpenRouter envia chave no header, exige :free e limpa cerca markdown JSON',async()=>{
+ const h=openrouter();
+ const res=await h.c.solicitar('JSON',[{text:'Material'}],null,null,openrouterCredential,6000);
+ assert.equal(res,'{"ok":true}');
+ const r=h.requests[0],body=JSON.parse(r.options.body);
+ assert.equal(r.url,'https://openrouter.ai/api/v1/chat/completions');
+ assert.equal(r.options.headers.Authorization,'Bearer '+openrouterCredential.apiKey);
+ assert.equal(r.options.headers['X-Title'],'Gabaritei OS');
+ assert.equal(body.model,openrouterCredential.model);
+ assert.ok(!r.options.body.includes(openrouterCredential.apiKey));
+});
+test('OpenRouter suporta visão para fotos e PDF apenas nos modelos compatíveis',async()=>{
+ const h=openrouter();
+ await h.c.solicitar('Transcreva',[{inlineData:{mimeType:'image/jpeg',data:'YWJj'}}],null,null,openrouterCredential,6000);
+ const imgBody=JSON.parse(h.requests[0].options.body);
+ assert.equal(imgBody.messages[0].content[1].type,'image_url');
+ assert.equal(imgBody.messages[0].content[1].image_url.url,'data:image/jpeg;base64,YWJj');
+ await assert.rejects(h.c.solicitar('Transcreva',[{inlineData:{mimeType:'image/jpeg',data:'YWJj'}}],null,null,{...openrouterCredential,model:'z-ai/glm-5.3:free'}),/apenas texto/);
+ await assert.rejects(h.c.solicitar('Gere',[{inlineData:{mimeType:'application/pdf',data:'YWJj'}}],null,null,openrouterCredential),/não lê PDF/);
+ await h.c.solicitar('Gere',[{inlineData:{mimeType:'application/pdf',data:'YWJj'}}],null,null,{...openrouterCredential,model:'meta/muse-ember-1.1:free'},6000);
+ const pdfBody=JSON.parse(h.requests[1].options.body);
+ assert.equal(pdfBody.messages[0].content[1].type,'file');
+ assert.equal(pdfBody.messages[0].content[1].file.file_data,'data:application/pdf;base64,YWJj');
+});
+test('OpenRouter bloqueia modelo pago ou chave inválida, oculta chave em erro e retenta apenas 503',async()=>{
+ const h=openrouter();
+ for(const bad of [{...openrouterCredential,freeOnly:false},{...openrouterCredential,model:'openai/gpt-4o'},{...openrouterCredential,apiKey:'bad'}]){
+  await assert.rejects(h.c.solicitar('JSON',[],null,null,bad),/OpenRouter/);
+ }
+ assert.equal(h.requests.length,0);
+ const quota=openrouter({ok:false,status:429,json:async()=>({error:{message:'rate limit '+openrouterCredential.apiKey}})});
+ await assert.rejects(quota.c.solicitar('JSON',[],null,null,openrouterCredential),e=>e.message.includes('OpenRouter HTTP 429')&&!e.message.includes(openrouterCredential.apiKey));
+ assert.equal(quota.requests.length,1);
+ const retry=openrouter(n=>n===1?{ok:false,status:503}:{ok:true,json:async()=>({choices:[{finish_reason:'stop',message:{content:'{"ok":true}'}}]})});
+ assert.equal(await retry.c.solicitar('JSON',[],null,null,openrouterCredential),'{"ok":true}');
+ assert.equal(retry.requests.length,2);
+ const truncated=openrouter({ok:true,json:async()=>({choices:[{finish_reason:'length',message:{content:'{}'}}]})});
+ await assert.rejects(truncated.c.solicitar('JSON',[],null,null,openrouterCredential),/incompleta/);
+});

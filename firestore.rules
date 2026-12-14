@@ -184,8 +184,27 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['apiKey','model','freeOnly'])
         && request.resource.data.apiKey is string
         && request.resource.data.apiKey.matches('^gsk_[A-Za-z0-9_-]{20,200}$')
-        && request.resource.data.model == 'openai/gpt-oss-120b'
+        && request.resource.data.model in ['openai/gpt-oss-120b','qwen/qwen3.8-27b','openai/gpt-oss-20b']
         && request.resource.data.freeOnly == true;
+      allow list: if false;
+    }
+
+    match /users/{userId}/privateSettings/openrouter {
+      allow get, delete: if isOwner(userId);
+      allow create, update: if isOwner(userId)
+        && request.resource.data.keys().hasOnly(['apiKey','model','freeOnly'])
+        && request.resource.data.apiKey is string
+        && request.resource.data.apiKey.matches('^sk-or-v1-[A-Za-z0-9_-]{20,200}$')
+        && request.resource.data.model in ['google/gemma-4-31b-it:free','nvidia/nemotron-3.5-super-vl:free','meta/muse-ember-1.1:free','nvidia/nemotron-3-ultra-550b-a55b:free','z-ai/glm-5.3:free']
+        && request.resource.data.freeOnly == true;
+      allow list: if false;
+    }
+
+    match /users/{userId}/privateSettings/aiPreference {
+      allow get, delete: if isOwner(userId);
+      allow create, update: if isOwner(userId)
+        && request.resource.data.keys().hasOnly(['provider'])
+        && request.resource.data.provider in ['gemini','groq','openrouter'];
       allow list: if false;
     }
 
