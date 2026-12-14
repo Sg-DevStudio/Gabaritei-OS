@@ -11745,107 +11745,146 @@
 
   let cicloMostrarFinalizados = true;
 
-  function arcoDonutPath(cx, cy, rInt, rExt, angIni, angFim) {
-    const rad = function (deg) { return (deg - 90) * Math.PI / 180; };
-    const x1 = cx + rExt * Math.cos(rad(angIni));
-    const y1 = cy + rExt * Math.sin(rad(angIni));
-    const x2 = cx + rExt * Math.cos(rad(angFim));
-    const y2 = cy + rExt * Math.sin(rad(angFim));
-    const x3 = cx + rInt * Math.cos(rad(angFim));
-    const y3 = cy + rInt * Math.sin(rad(angFim));
-    const x4 = cx + rInt * Math.cos(rad(angIni));
-    const y4 = cy + rInt * Math.sin(rad(angIni));
-    const large = (angFim - angIni) > 180 ? 1 : 0;
-    return 'M ' + x1.toFixed(2) + ' ' + y1.toFixed(2) +
-      ' A ' + rExt + ' ' + rExt + ' 0 ' + large + ' 1 ' + x2.toFixed(2) + ' ' + y2.toFixed(2) +
-      ' L ' + x3.toFixed(2) + ' ' + y3.toFixed(2) +
-      ' A ' + rInt + ' ' + rInt + ' 0 ' + large + ' 0 ' + x4.toFixed(2) + ' ' + y4.toFixed(2) + ' Z';
+  function posicaoRodaCiclo(cx, cy, raio, angulo) {
+    const rad = (angulo - 90) * Math.PI / 180;
+    return [(cx + raio * Math.cos(rad)).toFixed(2), (cy + raio * Math.sin(rad)).toFixed(2)];
   }
 
-  function rodaCicloSvgHtml(ativos, totalMetaAtivo, atualId) {
-    const cx = 160, cy = 160;
-    const rInt = 70, rMid = 122, rExt = 152;
+  function arcoDonutPath(cx, cy, rInt, rExt, angIni, angFim) {
+    const ponto = function (r, ang) { return posicaoRodaCiclo(cx, cy, r, ang).join(' '); };
+    const large = angFim - angIni > 180 ? 1 : 0;
+    return 'M ' + ponto(rExt, angIni) + ' A ' + rExt + ' ' + rExt + ' 0 ' + large + ' 1 ' + ponto(rExt, angFim) +
+      ' L ' + ponto(rInt, angFim) + ' A ' + rInt + ' ' + rInt + ' 0 ' + large + ' 0 ' + ponto(rInt, angIni) + ' Z';
+  }
+
+  function rodaCicloSvgHtml(ativos, totalMetaAtivo, pctVolta, atualId) {
     if (!ativos.length || totalMetaAtivo <= 0) return '';
-
-    // Calcula ângulos proporcionais com piso visual seguro para não sumir fatias pequenas
-    // nem quebrar quando uma disciplina tem carga muito maior que as outras.
+    const cx = 208, cy = 208;
+    const rInt = 80, rExt = 108, rProg = 118, rFila = 148;
     const n = ativos.length;
+    const rNo = n > 8 ? 14 : 16;
+    const ponto = function (r, ang) { return posicaoRodaCiclo(cx, cy, r, ang).join(' '); };
+
+    // Mantém as metas proporcionais, com um piso para que fatias muito pequenas sejam visíveis.
     const metas = ativos.map(function (b) { return Math.max(1, b.metaMin || 0); });
-    const somaMetas = metas.reduce(function (a, x) { return a + x; }, 0) || 1;
-    const minAng = n === 1 ? 360 : Math.min(4.5, 180 / n);
-    let spans = metas.map(function (m) { return (m / somaMetas) * 360; });
-
+    const somaMetas = metas.reduce(function (a, x) { return a + x; }, 0);
+    let spans = metas.map(function (m) { return m / somaMetas * 360; });
     if (n > 1) {
-      let deficit = 0;
-      let folgaTotal = 0;
-      spans = spans.map(function (s) {
-        if (s < minAng) { deficit += (minAng - s); return minAng; }
-        folgaTotal += (s - minAng);
-        return s;
-      });
-      if (deficit > 0 && folgaTotal > 0) {
-        spans = spans.map(function (s) {
-          return s > minAng ? s - deficit * ((s - minAng) / folgaTotal) : s;
-        });
-      }
+      const minAng = Math.min(4.5, 180 / n);
+      const folgas = spans.map(function (s) { return Math.max(0, s - minAng); });
+      const folgaTotal = folgas.reduce(function (a, f) { return a + f; }, 0);
+      spans = folgas.map(function (f) { return minAng + f / folgaTotal * (360 - n * minAng); });
     }
-
-    const menorSpan = Math.min.apply(null, spans);
-    const gap = n > 1 ? Math.min(1.2, menorSpan * 0.24) : 0;
+    const gap = n > 1 ? Math.min(1.2, Math.min(...spans) * 0.24) : 0;
 
     function caminhoAnel(r0, r1, aIni, aFim) {
-      const diff = aFim - aIni;
-      if (diff >= 359.5) {
-        // Evita bug de arco SVG de 360° (ponto inicial == final): divide em dois semicírculos
-        return arcoDonutPath(cx, cy, r0, r1, aIni, aIni + 179.9) + ' ' +
-          arcoDonutPath(cx, cy, r0, r1, aIni + 179.9, aIni + 359.8);
+      // Um arco SVG com extremos coincidentes não desenha um círculo.
+      if (aFim - aIni >= 359.5) {
+        return arcoDonutPath(cx, cy, r0, r1, aIni, aIni + 180) + ' ' +
+          arcoDonutPath(cx, cy, r0, r1, aIni + 180, aFim);
       }
       return arcoDonutPath(cx, cy, r0, r1, aIni, aFim);
     }
 
     let ang = 0;
-    let fatiasInt = '';
-    let fatiasExt = '';
-
-    ativos.forEach(function (b, idx) {
+    const blocos = ativos.map(function (b, idx) {
       const d = D.disciplinaPorId(state, b.disciplinaId);
-      const cor = d ? d.cor : '#64748b';
       const nome = d ? d.nome : b.disciplinaId;
+      const cor = d ? d.cor : '#64748b';
+      const sigla = /^[\p{Lu}\d]{1,4}$/u.test(b.disciplinaId) ? b.disciplinaId : siglaDe(nome);
       const meta = metas[idx];
       const feito = Math.min(b.feitoMin || 0, meta);
-      const span = spans[idx];
+      const estado = atualId === b.id ? 'atual' : feito >= meta ? 'completo' : 'proximo';
       const a0 = ang + gap / 2;
-      const a1 = n === 1 ? 360 : Math.max(a0 + 0.5, ang + span - gap / 2);
-      const ehAtual = atualId && atualId === b.id;
-      const pctBloco = Math.round((meta / somaMetas) * 100);
-
-      fatiasInt += '<path class="ciclo-roda-fatia' + (ehAtual ? ' atual' : '') + '" d="' +
-        caminhoAnel(rInt, rMid, a0, a1) + '" fill="' + esc(cor) + '"' +
-        ' data-roda-bloco="' + esc(b.id) + '" data-roda-nome="' + esc(nome) + '"' +
-        ' data-roda-tempo="' + esc(D.formatarMin(feito) + ' / ' + D.formatarMin(meta)) + '">' +
-        '<title>' + esc(nome + ' (' + pctBloco + '%) · ' + D.formatarMin(feito) + ' / ' + D.formatarMin(meta)) + '</title></path>';
-
-      if (feito > 0) {
-        const progRatio = Math.min(1, feito / meta);
-        const p1 = a0 + Math.max(0.8, (a1 - a0) * progRatio);
-        fatiasExt += '<path class="ciclo-roda-prog" d="' +
-          caminhoAnel(rMid + 2.5, rExt, a0, Math.min(a1, p1)) + '" fill="' + esc(cor) + '"' +
-          ' data-roda-bloco="' + esc(b.id) + '" data-roda-nome="' + esc(nome) + '"' +
-          ' data-roda-tempo="' + esc(D.formatarMin(feito) + ' / ' + D.formatarMin(meta)) + '"></path>';
-      }
-      ang += span;
+      const a1 = ang + spans[idx] - gap / 2;
+      const meio = n === 1 ? 0 : (a0 + a1) / 2;
+      const rotulo = nome + ' · ' + (estado === 'atual' ? 'Agora' : estado === 'completo' ? 'Concluído' : 'Próximo');
+      const tempo = D.formatarMin(feito) + ' / ' + D.formatarMin(meta);
+      const dados = ' data-roda-bloco="' + esc(b.id) + '" data-roda-nome="' + esc(nome) + '" data-roda-tempo="' + esc(tempo) + '"';
+      ang += spans[idx];
+      return { nome, cor, sigla, meta, feito, estado, a0, a1, meio, rotulo, tempo, dados, idx };
     });
+    const atual = blocos.find(function (b) { return b.estado === 'atual'; });
+    const proximos = atual ? blocos.slice(atual.idx + 1).filter(function (b) { return b.estado === 'proximo'; }).slice(0, 3) : [];
 
-    return '<div class="ciclo-roda-wrap">' +
-      '<svg class="ciclo-roda-svg" viewBox="0 0 320 320" role="img" aria-label="Roda visual do ciclo de estudos com ' + D.formatarMin(totalMetaAtivo) + ' no ciclo atual">' +
-      '<circle class="ciclo-roda-trilho" cx="' + cx + '" cy="' + cy + '" r="' + ((rMid + 2.5 + rExt) / 2) + '" stroke-width="' + (rExt - rMid - 2.5) + '" fill="none" />' +
-      '<g class="ciclo-roda-interno">' + fatiasInt + '</g>' +
-      '<g class="ciclo-roda-externo">' + fatiasExt + '</g>' +
-      '</svg>' +
+    // Ciclos muito densos mantêm todas as fatias. No contorno, prioriza os rótulos
+    // do ponto atual e das próximas matérias para evitar sobreposição.
+    const nos = n <= 16 ? blocos : atual
+      ? [blocos[atual.idx - 1], atual].filter(Boolean).concat(proximos)
+      : blocos.slice(0, 4);
+    const comNo = new Set(nos);
+    const fatias = blocos.map(function (b) {
+      const foco = comNo.has(b) ? ' aria-hidden="true"' : ' role="button" tabindex="0" aria-pressed="false" aria-label="' + esc(b.rotulo + ' · ' + b.tempo) + '"';
+      return '<path class="ciclo-roda-fatia ' + b.estado + '" d="' + caminhoAnel(rInt, rExt, b.a0, b.a1) +
+        '" fill="' + esc(b.cor) + '"' + b.dados + foco + '><title>' + esc(b.rotulo + ' · ' + b.tempo) + '</title></path>';
+    }).join('');
+    const progressos = blocos.filter(function (b) { return b.feito > 0; }).map(function (b) {
+      const fim = Math.min(b.a1, b.a0 + Math.max(0.8, (b.a1 - b.a0) * b.feito / b.meta));
+      return '<path aria-hidden="true" class="ciclo-roda-prog ' + b.estado + '" d="' + caminhoAnel(rProg - 3, rProg + 3, b.a0, fim) +
+        '" fill="' + esc(b.cor) + '"' + b.dados + '></path>';
+    }).join('');
+
+    // Reserva espaço entre os nós e compensa o desvio médio em relação às fatias.
+    const minSep = 2 * (rNo + 8) / rFila * 180 / Math.PI;
+    const folgasNos = nos.map(function (b, i) {
+      const prox = nos[(i + 1) % nos.length];
+      return Math.max(0, prox.meio - b.meio + (i === nos.length - 1 ? 360 : 0) - minSep);
+    });
+    const folgaNos = folgasNos.reduce(function (a, f) { return a + f; }, 0);
+    let angNo = nos[0].meio;
+    const posicoes = nos.map(function (b, i) {
+      const pos = angNo;
+      angNo += minSep + folgasNos[i] / folgaNos * (360 - minSep * nos.length);
+      return pos;
+    });
+    const desvio = nos.reduce(function (a, b, i) { return a + posicoes[i] - b.meio; }, 0) / nos.length;
+    const setas = nos.length < 2 ? '' : nos.map(function (b, i) {
+      const ultima = i === nos.length - 1;
+      const ini = posicoes[i] - desvio + (rNo + 3) / rFila * 180 / Math.PI;
+      const fim = posicoes[(i + 1) % nos.length] - desvio + (ultima ? 360 : 0) - (rNo + 5) / rFila * 180 / Math.PI;
+      const percorrida = !ultima && nos[i + 1].idx <= (atual ? atual.idx : n);
+      return '<path class="ciclo-roda-seta' + (percorrida ? ' percorrida' : '') + '" d="M ' + ponto(rFila, ini) +
+        ' A ' + rFila + ' ' + rFila + ' 0 ' + (fim - ini > 180 ? 1 : 0) + ' 1 ' + ponto(rFila, fim) +
+        '" marker-end="url(#ciclo-roda-seta-' + (percorrida ? 'percorrida' : 'adiante') + ')" />';
+    }).join('');
+    const rotulos = nos.map(function (b, i) {
+      const pos = posicoes[i] - desvio;
+      const [x, y] = posicaoRodaCiclo(cx, cy, rFila, pos);
+      const ehAtual = b === atual;
+      const halo = ehAtual ? '<circle class="ciclo-roda-halo" cx="' + x + '" cy="' + y + '" r="' + (rNo + 4) + '" />' : '';
+      let badge = '';
+      if (ehAtual) {
+        const [bx, by] = posicaoRodaCiclo(cx, cy, rFila + rNo + 22, pos);
+        badge = '<rect class="ciclo-roda-agora-fundo" x="' + (Number(bx) - 20) + '" y="' + (Number(by) - 8) + '" width="40" height="16" rx="8" />' +
+          '<text class="ciclo-roda-agora-texto" x="' + bx + '" y="' + by + '">AGORA</text>';
+      }
+      return '<g class="ciclo-roda-no ' + b.estado + '" style="--disc-cor:' + esc(b.cor) + '"' + b.dados +
+        ' role="button" tabindex="0" aria-pressed="false" aria-label="' + esc(b.rotulo + ' · ' + b.tempo) + '"><title>' + esc(b.rotulo + ' · ' + b.tempo) + '</title>' + halo +
+        '<circle class="ciclo-roda-no-base" cx="' + x + '" cy="' + y + '" r="' + rNo + '" />' +
+        '<text class="ciclo-roda-sigla" x="' + x + '" y="' + y + '">' + (b.estado === 'completo' ? '✓' : esc(b.sigla)) + '</text>' + badge + '</g>';
+    }).join('');
+    const ponteiro = atual ? '<path class="ciclo-roda-ponteiro" d="M ' + ponto(rInt - 4, atual.meio) +
+      ' L ' + ponto(rInt - 14, atual.meio - 5) + ' L ' + ponto(rInt - 14, atual.meio + 5) + ' Z" />' : '';
+
+    const depois = proximos.length ? '<div class="ciclo-roda-depois"><strong>Depois</strong>' +
+      proximos.map(function (b) {
+        return '<span class="ciclo-roda-chip" style="--disc-cor:' + esc(b.cor) + '" title="' + esc(b.nome) +
+          '"><span class="sr-only">' + esc(b.nome) + '</span><span aria-hidden="true">' + esc(b.sigla) + '</span></span>';
+      }).join('<span aria-hidden="true">→</span>') + '</div>' : '';
+
+    return '<div class="ciclo-roda-conteudo"><div class="ciclo-roda-wrap">' +
+      '<svg class="ciclo-roda-svg" viewBox="0 0 416 416" role="group" aria-label="Sequência do ciclo no sentido horário">' +
+      '<defs><marker id="ciclo-roda-seta-adiante" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto">' +
+      '<path class="ciclo-roda-ponta" d="M0 0 L8 4 L0 8Z" /></marker>' +
+      '<marker id="ciclo-roda-seta-percorrida" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto">' +
+      '<path class="ciclo-roda-ponta percorrida" d="M0 0 L8 4 L0 8Z" /></marker></defs>' +
+      '<circle class="ciclo-roda-trilho" cx="' + cx + '" cy="' + cy + '" r="' + rProg + '" stroke-width="6" fill="none" />' +
+      fatias + progressos + '<g aria-hidden="true">' + setas + ponteiro + '</g>' + rotulos + '</svg>' +
       '<div class="ciclo-roda-centro" data-roda-centro>' +
       '<strong data-roda-centro-val>' + D.formatarMin(totalMetaAtivo) + '</strong>' +
-      '<span data-roda-centro-sub>Ciclo atual</span>' +
-      '</div></div>';
+      '<span data-roda-centro-sub>Ciclo atual · ' + pctVolta + '%</span>' +
+      (atual ? '<span class="ciclo-roda-centro-atual" title="' + esc(atual.nome) + '">▲ ' + esc(atual.sigla + ' · ' + atual.tempo) + '</span>' : '') +
+      '</div></div>' + depois + '</div>';
   }
 
   function cicloHtml(modoToggleHtml) {
@@ -12013,9 +12052,8 @@
       '<div class="ciclo-roda-head">' +
       '<div class="ciclo-roda-titulo"><span class="ciclo-kicker">🔄 Ciclo ' + volta + ' em andamento</span>' +
       '<h3>Seu ciclo tem <span class="ciclo-total-destaque">' + D.formatarMin(totalCicloCompletoMin) + '</span> no total</h3></div>' +
-      '<span class="ciclo-roda-legenda">Anel interno: plano · Externo: estudado</span></div>' +
-      rodaCicloSvgHtml(ativos, totalMetaAtivo, atual ? atual.id : null) +
-      '<p class="ciclo-roda-dica">Passe o mouse ou clique em uma fatia para ver a disciplina.</p>' +
+      '<span class="ciclo-roda-legenda">Fatias: metas · Faixa fina: tempo estudado</span></div>' +
+      rodaCicloSvgHtml(ativos, totalMetaAtivo, pctVolta, atual ? atual.id : null) +
       barraSegHtml +
       '</div></div></div></div>';
   }
@@ -12461,30 +12499,73 @@
       render();
     });
 
-    // Interatividade da roda visual do ciclo (hover atualiza centro, clique destaca o bloco na lista)
-    const centroVal = raiz.querySelector('[data-roda-centro-val]');
-    const centroSub = raiz.querySelector('[data-roda-centro-sub]');
-    if (centroVal && centroSub) {
-      const valPadrao = centroVal.textContent;
-      const subPadrao = centroSub.textContent;
-      raiz.querySelectorAll('[data-roda-bloco]').forEach(function (fatia) {
-        const idBloco = fatia.getAttribute('data-roda-bloco');
-        const nome = fatia.getAttribute('data-roda-nome') || '';
-        const tempo = fatia.getAttribute('data-roda-tempo') || '';
-        fatia.addEventListener('mouseenter', function () {
-          centroVal.textContent = tempo;
-          centroSub.textContent = nome;
+    const centro = raiz.querySelector('[data-roda-centro]');
+    if (centro) {
+      const valor = centro.querySelector('[data-roda-centro-val]');
+      const subtitulo = centro.querySelector('[data-roda-centro-sub]');
+      const valorPadrao = valor.textContent;
+      const subtituloPadrao = subtitulo.textContent;
+      const controles = Array.from(raiz.querySelectorAll('[data-roda-bloco]'));
+      const lista = raiz.querySelector('.ciclo-seq-lista');
+      const itens = new Map(Array.from(lista.querySelectorAll('[data-ciclo-bloco]'), function (item) {
+        return [item.dataset.cicloBloco, item];
+      }));
+      const reduzirMovimento = window.matchMedia('(prefers-reduced-motion: reduce)');
+      let selecionado = null;
+      let destaque = null;
+      let temporizador;
+
+      function inspecionar(el) {
+        const id = el ? el.dataset.rodaBloco : null;
+        valor.textContent = el ? el.dataset.rodaTempo : valorPadrao;
+        subtitulo.textContent = el ? el.dataset.rodaNome : subtituloPadrao;
+        centro.classList.toggle('inspecionando', !!el);
+        controles.forEach(function (controle) {
+          controle.classList.toggle('inspecionado', controle.dataset.rodaBloco === id);
+          if (controle.hasAttribute('aria-pressed')) {
+            controle.setAttribute('aria-pressed', String(!!selecionado && controle.dataset.rodaBloco === selecionado.dataset.rodaBloco));
+          }
         });
-        fatia.addEventListener('mouseleave', function () {
-          centroVal.textContent = valPadrao;
-          centroSub.textContent = subPadrao;
+      }
+
+      function selecionar(el) {
+        const id = el.dataset.rodaBloco;
+        selecionado = selecionado?.dataset.rodaBloco === id ? null : el;
+        inspecionar(selecionado);
+        if (destaque) destaque.classList.remove('destaque-clique');
+        clearTimeout(temporizador);
+        destaque = selecionado ? itens.get(id) : null;
+        if (destaque) {
+          // A lista rola por dentro do card, sem tirar a roda da tela ao tocar no celular.
+          const caixa = lista.getBoundingClientRect();
+          const linha = destaque.getBoundingClientRect();
+          const delta = linha.top < caixa.top ? linha.top - caixa.top : Math.max(0, linha.bottom - caixa.bottom);
+          if (delta) lista.scrollBy({ top: delta, behavior: reduzirMovimento.matches ? 'instant' : 'smooth' });
+          destaque.classList.add('destaque-clique');
+          temporizador = setTimeout(function () {
+            destaque.classList.remove('destaque-clique');
+            destaque = null;
+          }, 1200);
+        }
+      }
+
+      controles.forEach(function (el) {
+        el.addEventListener('pointerenter', function (e) {
+          if (e.pointerType !== 'touch') inspecionar(el);
         });
-        fatia.addEventListener('click', function () {
-          const item = raiz.querySelector('.ciclo-seq-item[data-ciclo-bloco="' + idBloco + '"]');
-          if (item) {
-            item.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-            item.classList.add('destaque-clique');
-            setTimeout(function () { item.classList.remove('destaque-clique'); }, 1200);
+        el.addEventListener('pointerleave', function () {
+          inspecionar(el.matches(':focus-visible') ? el : selecionado);
+        });
+        el.addEventListener('click', function () { selecionar(el); });
+        if (!el.hasAttribute('tabindex')) return;
+        el.addEventListener('focus', function () { inspecionar(el); });
+        el.addEventListener('blur', function () { inspecionar(selecionado); });
+        el.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            selecionar(el);
+          } else if (e.key === 'Escape' && selecionado) {
+            selecionar(selecionado);
           }
         });
       });

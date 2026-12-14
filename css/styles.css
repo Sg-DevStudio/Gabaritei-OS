@@ -6925,65 +6925,139 @@ a[class*="botao"], .caderno a { text-decoration:none; }
   flex-wrap: wrap;
 }
 .ciclo-roda-legenda { font-size: 0.72rem; color: var(--grafite); }
-.ciclo-roda-wrap {
-  position: relative;
-  width: min(100%, 340px);
-  aspect-ratio: 1 / 1;
-  margin: 0.75rem auto;
-  display: grid;
-  place-items: center;
-}
-.ciclo-roda-svg { width: 100%; height: 100%; display: block; overflow: visible; }
-.ciclo-roda-trilho { stroke: color-mix(in srgb, var(--tinta) 8%, transparent); }
-.ciclo-roda-fatia {
-  opacity: 0.72;
-  cursor: pointer;
-  transition: opacity 0.16s ease, transform 0.16s ease;
-  transform-origin: 160px 160px;
-}
-.ciclo-roda-fatia:hover, .ciclo-roda-fatia.atual { opacity: 0.98; }
-.ciclo-roda-prog {
-  opacity: 0.96;
-  cursor: pointer;
-}
-.ciclo-roda-centro {
-  position: absolute;
-  inset: 0;
-  margin: auto;
-  width: 44%;
-  height: 44%;
-  border-radius: 50%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  padding: 0.45rem;
-  pointer-events: none;
-}
-.ciclo-roda-centro strong {
-  font-size: 1.4rem;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  color: var(--tinta);
-  line-height: 1.15;
-}
-.ciclo-roda-centro span {
-  font-size: 0.74rem;
-  color: var(--grafite);
-  margin-top: 0.18rem;
-  max-width: 100%;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.ciclo-roda-dica {
-  text-align: center;
-  font-size: 0.75rem;
-  color: var(--grafite);
-  margin: 0 0 0.85rem;
-}
+.ciclo-roda-wrap {
+  position: relative;
+  width: min(100%, 460px);
+  aspect-ratio: 1 / 1;
+  container-type: inline-size;
+  margin: 0.5rem auto;
+}
+@media (max-width: 520px) {
+  .ciclo-roda-wrap {
+    width: calc(100% + 1.25rem);
+    margin-inline: -0.625rem;
+  }
+}
+.ciclo-roda-svg { width: 100%; height: 100%; display: block; }
+.ciclo-roda-trilho { stroke: color-mix(in srgb, var(--tinta) 10%, transparent); }
+.ciclo-roda-fatia, .ciclo-roda-prog, .ciclo-roda-no { cursor: pointer; }
+.ciclo-roda-fatia { opacity: 0.78; transition: opacity 0.16s ease; }
+.ciclo-roda-fatia.completo { opacity: 0.45; }
+.ciclo-roda-fatia.atual, .ciclo-roda-fatia.inspecionado { opacity: 1; }
+.ciclo-roda-prog.completo { opacity: 0.65; }
+.ciclo-roda-prog.atual, .ciclo-roda-ponteiro { fill: var(--caneta); }
+.ciclo-roda-seta {
+  fill: none;
+  stroke: var(--grafite);
+  stroke-width: 1.6;
+  stroke-dasharray: 3 3;
+  opacity: 0.7;
+}
+.ciclo-roda-ponta { fill: var(--grafite); }
+.ciclo-roda-seta.percorrida { stroke: var(--caneta); stroke-dasharray: none; opacity: 0.9; }
+.ciclo-roda-ponta.percorrida { fill: var(--caneta); }
+.ciclo-roda-no-base { fill: var(--papel-card); stroke: var(--disc-cor); stroke-width: 2; }
+.ciclo-roda-no.proximo .ciclo-roda-no-base { stroke-dasharray: 3 2.5; }
+.ciclo-roda-no.completo .ciclo-roda-no-base {
+  fill: color-mix(in srgb, var(--disc-cor) 25%, var(--papel-card));
+  stroke: color-mix(in srgb, var(--disc-cor) 50%, var(--papel-card));
+}
+.ciclo-roda-no.atual .ciclo-roda-no-base {
+  fill: color-mix(in srgb, var(--disc-cor) 28%, var(--papel-card));
+}
+.ciclo-roda-no.inspecionado .ciclo-roda-no-base,
+.ciclo-roda-no:focus-visible .ciclo-roda-no-base {
+  stroke: var(--caneta);
+  stroke-width: 3;
+  stroke-dasharray: none;
+}
+.ciclo-roda-fatia:focus-visible { stroke: var(--caneta); stroke-width: 2; }
+.ciclo-roda-sigla, .ciclo-roda-agora-texto {
+  fill: var(--tinta);
+  font: 700 10.5px var(--mono, 'IBM Plex Mono', monospace);
+  text-anchor: middle;
+  dominant-baseline: central;
+  pointer-events: none;
+}
+.ciclo-roda-no.completo .ciclo-roda-sigla { font-size: 14px; }
+.ciclo-roda-agora-fundo { fill: var(--caneta); }
+.ciclo-roda-agora-texto { fill: var(--papel-card); font-size: 9.5px; }
+.ciclo-roda-halo {
+  fill: none;
+  stroke: var(--caneta);
+  stroke-width: 2.5;
+  pointer-events: none;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ciclo-roda-pulso 2s ease-in-out infinite;
+}
+@keyframes ciclo-roda-pulso {
+  50% { transform: scale(1.16); opacity: 0.4; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ciclo-roda-halo { animation: none; }
+  .ciclo-roda-fatia { transition: none; }
+}
+.ciclo-roda-centro {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 37%;
+  height: 31%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  pointer-events: none;
+}
+.ciclo-roda-centro strong {
+  font-size: clamp(0.95rem, 7cqw, 1.65rem);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: var(--tinta);
+  line-height: 1.1;
+}
+.ciclo-roda-centro.inspecionando strong {
+  font-size: clamp(0.68rem, 4.8cqw, 1.18rem);
+}
+.ciclo-roda-centro span {
+  font-size: clamp(0.61rem, 3.3cqw, 0.78rem);
+  color: var(--grafite);
+  line-height: 1.18;
+  margin-top: 0.22rem;
+  max-width: 100%;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.ciclo-roda-centro .ciclo-roda-centro-atual {
+  font: 700 clamp(0.53rem, 2.8cqw, 0.67rem) var(--mono, 'IBM Plex Mono', monospace);
+  color: var(--caneta);
+}
+.ciclo-roda-centro.inspecionando .ciclo-roda-centro-atual { display: none; }
+.ciclo-roda-depois {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding: 0.55rem;
+  border: 1px solid var(--linha);
+  border-radius: 10px;
+  background: var(--papel-elevado);
+  margin-bottom: 0.85rem;
+  color: var(--grafite);
+  font-size: 0.76rem;
+}
+.ciclo-roda-chip {
+  padding: 0.17rem 0.45rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--disc-cor) 15%, var(--papel-card));
+  color: var(--tinta);
+  font: 700 0.72rem var(--mono, 'IBM Plex Mono', monospace);
+}
 .ciclo-espectro-barra {
   display: flex;
   height: 10px;
@@ -7000,7 +7074,6 @@ a[class*="botao"], .caderno a { text-decoration:none; }
 @media (max-width: 960px) {
   .ciclo-board-principal { grid-template-columns: 1fr; }
   .ciclo-board-dir { order: -1; }
-  .ciclo-roda-wrap { width: min(100%, 280px); }
 }
 @media (max-width: 520px) {
   .ciclo-kpis-row { grid-template-columns: 1fr; }
@@ -7201,20 +7274,12 @@ a[class*="botao"], .caderno a { text-decoration:none; }
 .ciclo-board-principal {
   grid-template-columns: minmax(0, 1.18fr) minmax(350px, 1.05fr);
 }
-.ciclo-roda-wrap {
-  width: min(100%, 420px);
-  margin: 0.5rem auto;
-}
-.ciclo-roda-centro strong {
-  font-size: 1.55rem;
-}
 .ciclo-seq-lista {
   max-height: 440px;
 }
 
 @media (max-width: 960px) {
   .ciclo-board-principal { grid-template-columns: 1fr; }
-  .ciclo-roda-wrap { width: min(100%, 340px); }
 }
 
 /* === Reorganização final: barra única no topo + título no card da roda === */
@@ -7258,9 +7323,6 @@ a[class*="botao"], .caderno a { text-decoration:none; }
 /* === Botão iniciar cronômetro nos blocos do Ciclo === */
 .ciclo-board-principal {
   grid-template-columns: minmax(0, 1.32fr) minmax(330px, 0.94fr);
-}
-.ciclo-roda-wrap {
-  width: min(100%, 400px);
 }
 .ciclo-seq-item {
   gap: 0.5rem;

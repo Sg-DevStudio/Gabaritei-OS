@@ -1,6 +1,6 @@
 /* Service worker — cache de estáticos (o app funciona 100% sem ele) */
 const CACHE_PREFIXO = 'gabaritei-os-';
-const CACHE = CACHE_PREFIXO + 'v317-ia-um-clique';
+const CACHE = CACHE_PREFIXO + 'v318-ciclo-ampliado';
 // Nome exato da versão anterior: migração sem apagar caches de outras PWAs.
 const CACHE_LEGADO = 'estudos-v172-continuidade-disciplina';
 
@@ -110,12 +110,12 @@ const ESTATICOS = [
   './calc/petrobras.html',
   './calc/judiciario-federal.html',
   './js/frases.js?v=20261113-riscar-alternativas',
-  './css/styles.css?v=20261214-ia-um-clique',
+  './css/styles.css?v=20261214-ciclo-ampliado',
   './js/domain.js?v=20261212-sync-leitor',
-  './js/store.js?v=20261214-ia-um-clique',
+  './js/store.js?v=20261214-ciclo-ampliado',
   './js/sync.js?v=20260718h-seguranca-escala',
   './js/remote-state.js?v=20260718h-seguranca-escala',
-  './js/firebase-sync.js?v=20261214-ia-um-clique',
+  './js/firebase-sync.js?v=20261214-ciclo-ampliado',
   './js/timer.js?v=20261113-riscar-alternativas',
   './js/charts.js?v=20261113-riscar-alternativas',
   './data/catalogo-editais.js?v=20261113-riscar-alternativas',
@@ -138,7 +138,7 @@ const ESTATICOS = [
   './js/inicio-layout.js?v=20261212-contagem-marcos',
   './js/profile-photo.js?v=20261113-riscar-alternativas',
   './js/app-status.js?v=20261113-riscar-alternativas',
-  './js/app.js?v=20261214-ia-um-clique',
+  './js/app.js?v=20261214-ciclo-ampliado',
   './data/novidades.json',
   './icons/icone.svg',
   './icons/icone-192.png',
