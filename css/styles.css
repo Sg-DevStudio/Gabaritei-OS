@@ -9158,11 +9158,11 @@ html[data-tema="escuro"] .proximo-estudo .hoje-ainda .fila-item:hover {
 }
 .pdf-retomar-toast {
   position: fixed;
-  top: 72px;
+  top: calc(var(--topbar-alt, 72px) + 24px);
   right: 28px;
   width: 340px;
   max-width: calc(100vw - 32px);
-  z-index: 40;
+  z-index: 75;
   background: rgba(255, 255, 255, 0.96);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
@@ -9585,15 +9585,17 @@ html[data-tema="escuro"] .ultimo-estudo-cta-pdf:hover {
 }
 
 /* Responsivo mobile */
-@media (max-width: 720px) {
+@media (max-width: 760px) {
   .pdf-retomar-toast {
     top: auto;
-    bottom: calc(var(--nav-mob-h, 68px) + 12px);
+    bottom: calc(var(--abas-alt, 68px) + env(safe-area-inset-bottom) + 12px);
     left: 12px;
     right: 12px;
     width: auto;
     max-width: none;
   }
+}
+@media (max-width: 720px) {
   .ultimos-estudos-sub {
     display: none;
   }
