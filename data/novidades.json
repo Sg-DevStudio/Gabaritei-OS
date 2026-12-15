@@ -1,6 +1,22 @@
 {
   "versoes": [
     {
+      "versao": "0.28.0",
+      "data": "2026-12-15",
+      "mudancas": [
+        {
+          "plataforma": "android",
+          "titulo": "Novos planos editáveis do IFFluminense (Edital nº 53/2026)",
+          "texto": "Adicionados ao catálogo offline do app os planos de Analista em Educação (Gestão Pública — 71 tópicos) e Técnico em Educação (Administrativa — 55 tópicos), com logotipo oficial do IFF e links verificados para Gran Questões (Instituto AOCP), Qconcursos e TEC Concursos."
+        },
+        {
+          "plataforma": "web",
+          "titulo": "Planos IFF 2026 e cadernos completos",
+          "texto": "Disponibilizados no catálogo editável e na comparação de editais os dois cargos do IFFluminense (Manhã e Tarde em 04/04/2027), compartilhando integralmente Língua Portuguesa e Legislação."
+        }
+      ]
+    },
+    {
       "versao": "0.27.0",
       "data": "2026-12-12",
       "mudancas": [

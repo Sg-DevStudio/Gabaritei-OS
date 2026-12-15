@@ -1,10 +1,10 @@
 {
-  "versionCode": 37,
-  "versionName": "0.27.0",
+  "versionCode": 38,
+  "versionName": "0.28.0",
   "packageName": "br.com.gabaritei.os.piloto",
   "minSdk": 26,
-  "sizeBytes": 13429059,
-  "sha256": "e3950d61065fe26db79da42bd3e5e755c7a06959bb9b37bc3ad411e5733b2164",
+  "sizeBytes": 13494018,
+  "sha256": "d0852c8a9a3878c84244208f7cb2bde91013f9d532d125b551b6e48a93b12a78",
   "certificateSha256": "02b7a6d78db229e9106d5e4618f2a9bff088619ce4d92203ab2f67df49ce855c",
-  "apkUrl": "https://github.com/Sg-DevStudio/Gabaritei-OS/releases/download/android-native-v0.27.0/Gabaritei.apk"
+  "apkUrl": "https://github.com/Sg-DevStudio/Gabaritei-OS/releases/download/android-native-v0.28.0/Gabaritei.apk"
 }
