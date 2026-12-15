@@ -3071,6 +3071,728 @@
       ]
     },
     {
+      "id": "edital-iff-analista-gestao-publica-2026",
+      "titulo": "IFF RJ — Analista em Educação · Gestão Pública (Edital 2026)",
+      "janelaProva": {
+        "inicio": "2027-04-04",
+        "fim": "2027-04-04"
+      },
+      "disciplinas": [
+        {
+          "id": "POR",
+          "nome": "Língua Portuguesa",
+          "topicos": [
+            {
+              "id": "POR-01",
+              "nome": "Compreensão e interpretação de texto",
+              "horas_estimadas": 6
+            },
+            {
+              "id": "POR-02",
+              "nome": "Tipologia e gêneros textuais",
+              "horas_estimadas": 4
+            },
+            {
+              "id": "POR-03",
+              "nome": "Elementos de comunicação e variação linguística",
+              "horas_estimadas": 3
+            },
+            {
+              "id": "POR-04",
+              "nome": "Significação de palavras e expressões; relações de sinonímia e antonímia",
+              "horas_estimadas": 4
+            },
+            {
+              "id": "POR-05",
+              "nome": "Figuras de linguagem",
+              "horas_estimadas": 3
+            },
+            {
+              "id": "POR-06",
+              "nome": "Ortografia oficial",
+              "horas_estimadas": 3
+            },
+            {
+              "id": "POR-07",
+              "nome": "Acentuação gráfica",
+              "horas_estimadas": 3
+            },
+            {
+              "id": "POR-08",
+              "nome": "Formação de palavras",
+              "horas_estimadas": 3
+            },
+            {
+              "id": "POR-09",
+              "nome": "Morfologia: classes de palavras variáveis e invariáveis e seus empregos no texto",
+              "horas_estimadas": 7
+            },
+            {
+              "id": "POR-10",
+              "nome": "Locuções verbais (perífrases verbais)",
+              "horas_estimadas": 3
+            },
+            {
+              "id": "POR-11",
+              "nome": "Funções do “que” e do “se”",
+              "horas_estimadas": 4
+            },
+            {
+              "id": "POR-12",
+              "nome": "Sintaxe: período simples e período composto por coordenação e subordinação",
+              "horas_estimadas": 7
+            },
+            {
+              "id": "POR-13",
+              "nome": "Concordância verbal e nominal",
+              "horas_estimadas": 5
+            },
+            {
+              "id": "POR-14",
+              "nome": "Regência verbal e nominal",
+              "horas_estimadas": 5
+            },
+            {
+              "id": "POR-15",
+              "nome": "Uso da crase",
+              "horas_estimadas": 4
+            },
+            {
+              "id": "POR-16",
+              "nome": "Colocação pronominal",
+              "horas_estimadas": 3
+            },
+            {
+              "id": "POR-17",
+              "nome": "Emprego dos sinais de pontuação e sua função no texto",
+              "horas_estimadas": 5
+            },
+            {
+              "id": "POR-18",
+              "nome": "Elementos de coesão e função textual dos vocábulos",
+              "horas_estimadas": 5
+            },
+            {
+              "id": "POR-19",
+              "nome": "Redação de correspondências oficiais",
+              "horas_estimadas": 4
+            }
+          ]
+        },
+        {
+          "id": "LEG",
+          "nome": "Legislação",
+          "topicos": [
+            {
+              "id": "LEG-01",
+              "nome": "CF/88 — Direitos e garantias fundamentais (art. 5º)",
+              "horas_estimadas": 6
+            },
+            {
+              "id": "LEG-02",
+              "nome": "CF/88 — Da Administração Pública (arts. 37 a 41)",
+              "horas_estimadas": 6
+            },
+            {
+              "id": "LEG-03",
+              "nome": "CF/88 — Educação, cultura e desporto (arts. 205 a 217); ciência, tecnologia e inovação (arts. 218 a 219-B)",
+              "horas_estimadas": 5
+            },
+            {
+              "id": "LEG-04",
+              "nome": "Lei nº 8.112/1990 — Provimento, vacância, remoção, redistribuição e substituição (arts. 5º a 39)",
+              "horas_estimadas": 6
+            },
+            {
+              "id": "LEG-05",
+              "nome": "Lei nº 8.112/1990 — Direitos e vantagens (arts. 40 a 115)",
+              "horas_estimadas": 6
+            },
+            {
+              "id": "LEG-06",
+              "nome": "Lei nº 8.112/1990 — Regime disciplinar (arts. 116 a 142)",
+              "horas_estimadas": 5
+            },
+            {
+              "id": "LEG-07",
+              "nome": "Lei nº 8.112/1990 — Processo administrativo disciplinar (arts. 143 a 182)",
+              "horas_estimadas": 5
+            },
+            {
+              "id": "LEG-08",
+              "nome": "Lei nº 11.091/2005 — Plano de Carreira dos Cargos Técnico-Administrativos em Educação (PCCTAE)",
+              "horas_estimadas": 5
+            },
+            {
+              "id": "LEG-09",
+              "nome": "Lei nº 11.892/2008 — Rede Federal de Educação Profissional, Científica e Tecnológica e Institutos Federais",
+              "horas_estimadas": 5
+            },
+            {
+              "id": "LEG-10",
+              "nome": "LDB (Lei nº 9.394/1996) — Educação Profissional e Tecnológica (arts. 39 a 42) e Educação Superior (arts. 43 a 57)",
+              "horas_estimadas": 5
+            },
+            {
+              "id": "LEG-11",
+              "nome": "Lei nº 9.784/1999 — Processo administrativo no âmbito da Administração Pública Federal",
+              "horas_estimadas": 5
+            },
+            {
+              "id": "LEG-12",
+              "nome": "Lei nº 8.429/1992 (alterada pela Lei nº 14.230/2021) — Lei de Improbidade Administrativa",
+              "horas_estimadas": 5
+            },
+            {
+              "id": "LEG-13",
+              "nome": "Lei nº 12.527/2011 (Lei de Acesso à Informação) e Lei nº 13.709/2018 (LGPD)",
+              "horas_estimadas": 5
+            },
+            {
+              "id": "LEG-14",
+              "nome": "Lei nº 14.133/2021 — Disposições gerais, Modalidades de licitação e Contratação direta",
+              "horas_estimadas": 6
+            },
+            {
+              "id": "LEG-15",
+              "nome": "Decreto nº 1.171/1994 (Código de Ética) e Decreto nº 6.029/2007 (Sistema de Gestão da Ética)",
+              "horas_estimadas": 4
+            },
+            {
+              "id": "LEG-16",
+              "nome": "Estatuto da Pessoa com Deficiência (Lei nº 13.146/2015) e Acessibilidade (Leis nº 10.048/2000, 10.098/2000 e Decreto nº 5.296/2004)",
+              "horas_estimadas": 5
+            },
+            {
+              "id": "LEG-17",
+              "nome": "Libras — Lei nº 10.436/2002 e Decreto nº 5.626/2005",
+              "horas_estimadas": 3
+            },
+            {
+              "id": "LEG-18",
+              "nome": "Reserva de vagas nas instituições federais de ensino — Lei nº 12.711/2012 (alterada pela Lei nº 14.723/2023)",
+              "horas_estimadas": 4
+            },
+            {
+              "id": "LEG-19",
+              "nome": "Estatuto da Criança e do Adolescente (ECA) — Lei nº 8.069/1990",
+              "horas_estimadas": 5
+            },
+            {
+              "id": "LEG-20",
+              "nome": "SINAES (Lei nº 10.861/2004) e regulação da educação superior (Decreto nº 9.235/2017)",
+              "horas_estimadas": 4
+            }
+          ]
+        },
+        {
+          "id": "APU",
+          "nome": "Administração Pública, Políticas Públicas e Governança",
+          "topicos": [
+            {
+              "id": "APU-01",
+              "nome": "Fundamentos da Administração Pública, modelos de Estado (patrimonial, burocrático, bem-estar, regulador) e Nova Administração Pública",
+              "horas_estimadas": 6
+            },
+            {
+              "id": "APU-02",
+              "nome": "Políticas públicas: ciclo, indicadores, avaliação e fatores ligados à corrupção e à qualidade das políticas",
+              "horas_estimadas": 6
+            },
+            {
+              "id": "APU-03",
+              "nome": "Governança pública, governabilidade, redes políticas, intermediação de interesses, Referencial do TCU (3ª ed.) e Accountability",
+              "horas_estimadas": 6
+            },
+            {
+              "id": "APU-04",
+              "nome": "Fundamentos constitucionais da Gestão Pública e gestão de instituições públicas de ensino (PPP e tecnologias educacionais)",
+              "horas_estimadas": 5
+            },
+            {
+              "id": "APU-05",
+              "nome": "Processos participativos de gestão pública (conselhos, orçamento participativo, parcerias), Governo Aberto e Governo Digital",
+              "horas_estimadas": 5
+            },
+            {
+              "id": "APU-06",
+              "nome": "Gestão por resultados na produção de serviços públicos",
+              "horas_estimadas": 4
+            },
+            {
+              "id": "APU-07",
+              "nome": "Inovação no setor público e Marco Legal de Ciência, Tecnologia e Inovação — Lei nº 13.243/2016",
+              "horas_estimadas": 4
+            },
+            {
+              "id": "APU-08",
+              "nome": "Gestão de riscos no setor público (identificação, avaliação, tratamento) e IN Conjunta MP/CGU nº 01/2016",
+              "horas_estimadas": 5
+            },
+            {
+              "id": "APU-09",
+              "nome": "Mudanças institucionais: conselhos, OS, OSCIP, agências reguladoras, agências executivas e consórcios públicos",
+              "horas_estimadas": 5
+            }
+          ]
+        },
+        {
+          "id": "ADM",
+          "nome": "Administração Geral, Estratégia, Processos e Projetos",
+          "topicos": [
+            {
+              "id": "ADM-01",
+              "nome": "Administração Geral e Pública: funções da administração (PODC), Administração por Objetivos e racionalização do trabalho",
+              "horas_estimadas": 6
+            },
+            {
+              "id": "ADM-02",
+              "nome": "Planejamento e gestão estratégica, visão de futuro e planejamento estratégico governamental (diagnósticos e PES)",
+              "horas_estimadas": 6
+            },
+            {
+              "id": "ADM-03",
+              "nome": "Controle estratégico e gestão de desempenho",
+              "horas_estimadas": 5
+            },
+            {
+              "id": "ADM-04",
+              "nome": "Gestão de processos / gestão por processos e mapeamento de processos",
+              "horas_estimadas": 5
+            },
+            {
+              "id": "ADM-05",
+              "nome": "Gestão de pessoas: cultura, aprendizagem e mudança organizacional",
+              "horas_estimadas": 6
+            },
+            {
+              "id": "ADM-06",
+              "nome": "Comunicação organizacional (interna e externa), relacionamento interpessoal, trabalho em equipe, mediação e gestão de conflitos",
+              "horas_estimadas": 5
+            },
+            {
+              "id": "ADM-07",
+              "nome": "Gestão de projetos",
+              "horas_estimadas": 5
+            },
+            {
+              "id": "ADM-08",
+              "nome": "Sistemas e gestão da informação no setor público: suporte decisório, inteligência organizacional, transparência e organização de dados",
+              "horas_estimadas": 5
+            },
+            {
+              "id": "ADM-09",
+              "nome": "Temas emergentes em Gestão Pública: sustentabilidade, gestão ambiental, terceiro setor, responsabilidade social, qualidade, inovação e empreendedorismo",
+              "horas_estimadas": 6
+            },
+            {
+              "id": "ADM-10",
+              "nome": "Direito Público, Democracia, Ética e Cidadania; Homem, Cultura e Sociedade; Código de Ética do Profissional de Administração",
+              "horas_estimadas": 4
+            }
+          ]
+        },
+        {
+          "id": "AFO",
+          "nome": "Orçamento e Finanças Públicas (AFO)",
+          "topicos": [
+            {
+              "id": "AFO-01",
+              "nome": "Orçamento Público: conceitos, princípios orçamentários e ciclo orçamentário",
+              "horas_estimadas": 6
+            },
+            {
+              "id": "AFO-02",
+              "nome": "Técnicas orçamentárias: orçamento-programa e orçamento base-zero",
+              "horas_estimadas": 4
+            },
+            {
+              "id": "AFO-03",
+              "nome": "Regimes contábeis e Patrimônio Público",
+              "horas_estimadas": 5
+            },
+            {
+              "id": "AFO-04",
+              "nome": "Receita pública e Despesa pública",
+              "horas_estimadas": 6
+            },
+            {
+              "id": "AFO-05",
+              "nome": "Lei nº 4.320/1964 — Normas Gerais de Direito Financeiro",
+              "horas_estimadas": 5
+            },
+            {
+              "id": "AFO-06",
+              "nome": "Lei Complementar nº 101/2000 — Lei de Responsabilidade Fiscal (LRF)",
+              "horas_estimadas": 6
+            }
+          ]
+        },
+        {
+          "id": "DAD",
+          "nome": "Licitações, Contratos e Direito Administrativo",
+          "topicos": [
+            {
+              "id": "DAD-01",
+              "nome": "Compras na Administração Pública: modalidades, dispensa, inexigibilidade (Lei nº 14.133/2021) e Pregão Eletrônico (Decreto nº 10.024/2019)",
+              "horas_estimadas": 6
+            },
+            {
+              "id": "DAD-02",
+              "nome": "Planejamento da contratação: Fase preparatória, Termo de Referência e Projeto Básico",
+              "horas_estimadas": 4
+            },
+            {
+              "id": "DAD-03",
+              "nome": "Gestão e fiscalização de contratos administrativos (Lei nº 14.133/2021)",
+              "horas_estimadas": 5
+            },
+            {
+              "id": "DAD-04",
+              "nome": "Atos administrativos: conceito, requisitos, atributos, classificação e espécies",
+              "horas_estimadas": 6
+            },
+            {
+              "id": "DAD-05",
+              "nome": "Agentes públicos: espécies, classificação, cargo, emprego e função públicos; deveres, direitos e responsabilidades",
+              "horas_estimadas": 5
+            },
+            {
+              "id": "DAD-06",
+              "nome": "Poderes administrativos (hierárquico, disciplinar, regulamentar, de polícia) e uso e abuso do poder",
+              "horas_estimadas": 5
+            },
+            {
+              "id": "DAD-07",
+              "nome": "Controle na Administração Pública",
+              "horas_estimadas": 5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "edital-iff-tecnico-administrativa-2026",
+      "titulo": "IFF RJ — Técnico em Educação · Administrativa (Edital 2026)",
+      "janelaProva": {
+        "inicio": "2027-04-04",
+        "fim": "2027-04-04"
+      },
+      "disciplinas": [
+        {
+          "id": "POR",
+          "nome": "Língua Portuguesa",
+          "topicos": [
+            {
+              "id": "POR-01",
+              "nome": "Compreensão e interpretação de texto",
+              "horas_estimadas": 6
+            },
+            {
+              "id": "POR-02",
+              "nome": "Tipologia e gêneros textuais",
+              "horas_estimadas": 4
+            },
+            {
+              "id": "POR-03",
+              "nome": "Elementos de comunicação e variação linguística",
+              "horas_estimadas": 3
+            },
+            {
+              "id": "POR-04",
+              "nome": "Significação de palavras e expressões; relações de sinonímia e antonímia",
+              "horas_estimadas": 4
+            },
+            {
+              "id": "POR-05",
+              "nome": "Figuras de linguagem",
+              "horas_estimadas": 3
+            },
+            {
+              "id": "POR-06",
+              "nome": "Ortografia oficial",
+              "horas_estimadas": 3
+            },
+            {
+              "id": "POR-07",
+              "nome": "Acentuação gráfica",
+              "horas_estimadas": 3
+            },
+            {
+              "id": "POR-08",
+              "nome": "Formação de palavras",
+              "horas_estimadas": 3
+            },
+            {
+              "id": "POR-09",
+              "nome": "Morfologia: classes de palavras variáveis e invariáveis e seus empregos no texto",
+              "horas_estimadas": 7
+            },
+            {
+              "id": "POR-10",
+              "nome": "Locuções verbais (perífrases verbais)",
+              "horas_estimadas": 3
+            },
+            {
+              "id": "POR-11",
+              "nome": "Funções do “que” e do “se”",
+              "horas_estimadas": 4
+            },
+            {
+              "id": "POR-12",
+              "nome": "Sintaxe: período simples e período composto por coordenação e subordinação",
+              "horas_estimadas": 7
+            },
+            {
+              "id": "POR-13",
+              "nome": "Concordância verbal e nominal",
+              "horas_estimadas": 5
+            },
+            {
+              "id": "POR-14",
+              "nome": "Regência verbal e nominal",
+              "horas_estimadas": 5
+            },
+            {
+              "id": "POR-15",
+              "nome": "Uso da crase",
+              "horas_estimadas": 4
+            },
+            {
+              "id": "POR-16",
+              "nome": "Colocação pronominal",
+              "horas_estimadas": 3
+            },
+            {
+              "id": "POR-17",
+              "nome": "Emprego dos sinais de pontuação e sua função no texto",
+              "horas_estimadas": 5
+            },
+            {
+              "id": "POR-18",
+              "nome": "Elementos de coesão e função textual dos vocábulos",
+              "horas_estimadas": 5
+            },
+            {
+              "id": "POR-19",
+              "nome": "Redação de correspondências oficiais",
+              "horas_estimadas": 4
+            }
+          ]
+        },
+        {
+          "id": "LEG",
+          "nome": "Legislação",
+          "topicos": [
+            {
+              "id": "LEG-01",
+              "nome": "CF/88 — Direitos e garantias fundamentais (art. 5º)",
+              "horas_estimadas": 6
+            },
+            {
+              "id": "LEG-02",
+              "nome": "CF/88 — Da Administração Pública (arts. 37 a 41)",
+              "horas_estimadas": 6
+            },
+            {
+              "id": "LEG-03",
+              "nome": "CF/88 — Educação, cultura e desporto (arts. 205 a 217); ciência, tecnologia e inovação (arts. 218 a 219-B)",
+              "horas_estimadas": 5
+            },
+            {
+              "id": "LEG-04",
+              "nome": "Lei nº 8.112/1990 — Provimento, vacância, remoção, redistribuição e substituição (arts. 5º a 39)",
+              "horas_estimadas": 6
+            },
+            {
+              "id": "LEG-05",
+              "nome": "Lei nº 8.112/1990 — Direitos e vantagens (arts. 40 a 115)",
+              "horas_estimadas": 6
+            },
+            {
+              "id": "LEG-06",
+              "nome": "Lei nº 8.112/1990 — Regime disciplinar (arts. 116 a 142)",
+              "horas_estimadas": 5
+            },
+            {
+              "id": "LEG-07",
+              "nome": "Lei nº 8.112/1990 — Processo administrativo disciplinar (arts. 143 a 182)",
+              "horas_estimadas": 5
+            },
+            {
+              "id": "LEG-08",
+              "nome": "Lei nº 11.091/2005 — Plano de Carreira dos Cargos Técnico-Administrativos em Educação (PCCTAE)",
+              "horas_estimadas": 5
+            },
+            {
+              "id": "LEG-09",
+              "nome": "Lei nº 11.892/2008 — Rede Federal de Educação Profissional, Científica e Tecnológica e Institutos Federais",
+              "horas_estimadas": 5
+            },
+            {
+              "id": "LEG-10",
+              "nome": "LDB (Lei nº 9.394/1996) — Educação Profissional e Tecnológica (arts. 39 a 42) e Educação Superior (arts. 43 a 57)",
+              "horas_estimadas": 5
+            },
+            {
+              "id": "LEG-11",
+              "nome": "Lei nº 9.784/1999 — Processo administrativo no âmbito da Administração Pública Federal",
+              "horas_estimadas": 5
+            },
+            {
+              "id": "LEG-12",
+              "nome": "Lei nº 8.429/1992 (alterada pela Lei nº 14.230/2021) — Lei de Improbidade Administrativa",
+              "horas_estimadas": 5
+            },
+            {
+              "id": "LEG-13",
+              "nome": "Lei nº 12.527/2011 (Lei de Acesso à Informação) e Lei nº 13.709/2018 (LGPD)",
+              "horas_estimadas": 5
+            },
+            {
+              "id": "LEG-14",
+              "nome": "Lei nº 14.133/2021 — Disposições gerais, Modalidades de licitação e Contratação direta",
+              "horas_estimadas": 6
+            },
+            {
+              "id": "LEG-15",
+              "nome": "Decreto nº 1.171/1994 (Código de Ética) e Decreto nº 6.029/2007 (Sistema de Gestão da Ética)",
+              "horas_estimadas": 4
+            },
+            {
+              "id": "LEG-16",
+              "nome": "Estatuto da Pessoa com Deficiência (Lei nº 13.146/2015) e Acessibilidade (Leis nº 10.048/2000, 10.098/2000 e Decreto nº 5.296/2004)",
+              "horas_estimadas": 5
+            },
+            {
+              "id": "LEG-17",
+              "nome": "Libras — Lei nº 10.436/2002 e Decreto nº 5.626/2005",
+              "horas_estimadas": 3
+            },
+            {
+              "id": "LEG-18",
+              "nome": "Reserva de vagas nas instituições federais de ensino — Lei nº 12.711/2012 (alterada pela Lei nº 14.723/2023)",
+              "horas_estimadas": 4
+            },
+            {
+              "id": "LEG-19",
+              "nome": "Estatuto da Criança e do Adolescente (ECA) — Lei nº 8.069/1990",
+              "horas_estimadas": 5
+            },
+            {
+              "id": "LEG-20",
+              "nome": "SINAES (Lei nº 10.861/2004) e regulação da educação superior (Decreto nº 9.235/2017)",
+              "horas_estimadas": 4
+            }
+          ]
+        },
+        {
+          "id": "ADM",
+          "nome": "Administração Pública, Rotinas e Melhoria Institucional",
+          "topicos": [
+            {
+              "id": "ADM-01",
+              "nome": "Princípios da Administração Pública e organização administrativa das instituições federais de ensino",
+              "horas_estimadas": 5
+            },
+            {
+              "id": "ADM-02",
+              "nome": "Organização dos serviços e rotinas administrativas",
+              "horas_estimadas": 4
+            },
+            {
+              "id": "ADM-03",
+              "nome": "Planejamento e acompanhamento de projetos: etapas, atividades, prazos, recursos e resultados",
+              "horas_estimadas": 5
+            },
+            {
+              "id": "ADM-04",
+              "nome": "Mapeamento e padronização de rotinas; identificação de problemas e aperfeiçoamento dos serviços institucionais",
+              "horas_estimadas": 5
+            },
+            {
+              "id": "ADM-05",
+              "nome": "Qualidade no atendimento ao público, eficiência e uso de ferramentas digitais",
+              "horas_estimadas": 4
+            }
+          ]
+        },
+        {
+          "id": "GDP",
+          "nome": "Gestão de Documentos, Processos e Pessoas",
+          "topicos": [
+            {
+              "id": "GDP-01",
+              "nome": "Gestão de documentos: produção, organização, registro, tramitação (protocolo) e arquivamento",
+              "horas_estimadas": 6
+            },
+            {
+              "id": "GDP-02",
+              "nome": "Instrução e acompanhamento de processos, comunicação administrativa e sistemas institucionais",
+              "horas_estimadas": 5
+            },
+            {
+              "id": "GDP-03",
+              "nome": "Apoio à gestão de pessoas: rotinas de pessoal, registros funcionais, frequência e movimentação de servidores",
+              "horas_estimadas": 5
+            },
+            {
+              "id": "GDP-04",
+              "nome": "Capacitação, desenvolvimento de pessoas e relações de trabalho (trabalho em equipe e gestão de conflitos)",
+              "horas_estimadas": 5
+            }
+          ]
+        },
+        {
+          "id": "MAT",
+          "nome": "Materiais, Patrimônio e Logística",
+          "topicos": [
+            {
+              "id": "MAT-01",
+              "nome": "Administração de materiais: aquisição, recebimento, armazenagem e distribuição de materiais",
+              "horas_estimadas": 6
+            },
+            {
+              "id": "MAT-02",
+              "nome": "Controle de estoques e atividades de apoio logístico",
+              "horas_estimadas": 6
+            },
+            {
+              "id": "MAT-03",
+              "nome": "Gestão patrimonial: registro, conservação, movimentação e inventário de bens",
+              "horas_estimadas": 5
+            }
+          ]
+        },
+        {
+          "id": "ORC",
+          "nome": "Orçamento Público, Compras e Contratos",
+          "topicos": [
+            {
+              "id": "ORC-01",
+              "nome": "Noções de orçamento público: receitas e despesas públicas",
+              "horas_estimadas": 6
+            },
+            {
+              "id": "ORC-02",
+              "nome": "Execução orçamentária e financeira: empenho, liquidação, pagamento, acompanhamento e registros",
+              "horas_estimadas": 6
+            },
+            {
+              "id": "ORC-03",
+              "nome": "Compras públicas: planejamento das contratações e procedimentos de aquisição (Lei nº 14.133/2021)",
+              "horas_estimadas": 6
+            },
+            {
+              "id": "ORC-04",
+              "nome": "Contratos administrativos: acompanhamento da execução contratual e recebimento de materiais e serviços (Lei nº 14.133/2021)",
+              "horas_estimadas": 5
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "edital-inss-tecnico-2022",
       "titulo": "INSS — Técnico do Seguro Social (Edital 2022)",
       "janelaProva": {
@@ -4159,6 +4881,195 @@
     },
     {
       "a": "carreira-trf2-tjaa-2024",
+      "b": "edital-iff-analista-gestao-publica-2026",
+      "hours": 10,
+      "today": "2026-10-29",
+      "expected": {
+        "nivel": "nao_recomendado",
+        "ratio": 5.4,
+        "mensagem": "Pouco conteúdo em comum e a carga combinada não cabe no tempo disponível.",
+        "detalhes": {
+          "disciplinasComuns": [
+            "Língua Portuguesa",
+            "Noções de Direito Administrativo"
+          ],
+          "nDisciplinasComuns": 2,
+          "topicosComuns": 14,
+          "exclusivosA": 107,
+          "exclusivosB": 57,
+          "totalA": 121,
+          "totalB": 71,
+          "overlapPct": 17,
+          "cargaUniaoH": 1404,
+          "cargaSomadaH": 1512,
+          "economiaH": 108,
+          "exigidaSemana": 54,
+          "horasSemana": 10,
+          "semanasDisponiveis": 26,
+          "provaDefinida": true,
+          "mesesMin": 6
+        }
+      }
+    },
+    {
+      "a": "carreira-trf2-tjaa-2024",
+      "b": "edital-iff-analista-gestao-publica-2026",
+      "hours": 18,
+      "today": "2026-10-29",
+      "expected": {
+        "nivel": "nao_recomendado",
+        "ratio": 3,
+        "mensagem": "Pouco conteúdo em comum e a carga combinada não cabe no tempo disponível.",
+        "detalhes": {
+          "disciplinasComuns": [
+            "Língua Portuguesa",
+            "Noções de Direito Administrativo"
+          ],
+          "nDisciplinasComuns": 2,
+          "topicosComuns": 14,
+          "exclusivosA": 107,
+          "exclusivosB": 57,
+          "totalA": 121,
+          "totalB": 71,
+          "overlapPct": 17,
+          "cargaUniaoH": 1404,
+          "cargaSomadaH": 1512,
+          "economiaH": 108,
+          "exigidaSemana": 54,
+          "horasSemana": 18,
+          "semanasDisponiveis": 26,
+          "provaDefinida": true,
+          "mesesMin": 6
+        }
+      }
+    },
+    {
+      "a": "carreira-trf2-tjaa-2024",
+      "b": "edital-iff-analista-gestao-publica-2026",
+      "hours": 40,
+      "today": "2026-10-29",
+      "expected": {
+        "nivel": "baixa",
+        "ratio": 1.35,
+        "mensagem": "Conciliar exige cortar conteúdo e aumentar as horas por semana.",
+        "detalhes": {
+          "disciplinasComuns": [
+            "Língua Portuguesa",
+            "Noções de Direito Administrativo"
+          ],
+          "nDisciplinasComuns": 2,
+          "topicosComuns": 14,
+          "exclusivosA": 107,
+          "exclusivosB": 57,
+          "totalA": 121,
+          "totalB": 71,
+          "overlapPct": 17,
+          "cargaUniaoH": 1404,
+          "cargaSomadaH": 1512,
+          "economiaH": 108,
+          "exigidaSemana": 54,
+          "horasSemana": 40,
+          "semanasDisponiveis": 26,
+          "provaDefinida": true,
+          "mesesMin": 6
+        }
+      }
+    },
+    {
+      "a": "carreira-trf2-tjaa-2024",
+      "b": "edital-iff-tecnico-administrativa-2026",
+      "hours": 10,
+      "today": "2026-10-29",
+      "expected": {
+        "nivel": "nao_recomendado",
+        "ratio": 4.96,
+        "mensagem": "Pouco conteúdo em comum e a carga combinada não cabe no tempo disponível.",
+        "detalhes": {
+          "disciplinasComuns": [
+            "Língua Portuguesa"
+          ],
+          "nDisciplinasComuns": 1,
+          "topicosComuns": 9,
+          "exclusivosA": 112,
+          "exclusivosB": 46,
+          "totalA": 121,
+          "totalB": 55,
+          "overlapPct": 15,
+          "cargaUniaoH": 1289,
+          "cargaSomadaH": 1363,
+          "economiaH": 74,
+          "exigidaSemana": 49.6,
+          "horasSemana": 10,
+          "semanasDisponiveis": 26,
+          "provaDefinida": true,
+          "mesesMin": 6
+        }
+      }
+    },
+    {
+      "a": "carreira-trf2-tjaa-2024",
+      "b": "edital-iff-tecnico-administrativa-2026",
+      "hours": 18,
+      "today": "2026-10-29",
+      "expected": {
+        "nivel": "nao_recomendado",
+        "ratio": 2.76,
+        "mensagem": "Pouco conteúdo em comum e a carga combinada não cabe no tempo disponível.",
+        "detalhes": {
+          "disciplinasComuns": [
+            "Língua Portuguesa"
+          ],
+          "nDisciplinasComuns": 1,
+          "topicosComuns": 9,
+          "exclusivosA": 112,
+          "exclusivosB": 46,
+          "totalA": 121,
+          "totalB": 55,
+          "overlapPct": 15,
+          "cargaUniaoH": 1289,
+          "cargaSomadaH": 1363,
+          "economiaH": 74,
+          "exigidaSemana": 49.6,
+          "horasSemana": 18,
+          "semanasDisponiveis": 26,
+          "provaDefinida": true,
+          "mesesMin": 6
+        }
+      }
+    },
+    {
+      "a": "carreira-trf2-tjaa-2024",
+      "b": "edital-iff-tecnico-administrativa-2026",
+      "hours": 40,
+      "today": "2026-10-29",
+      "expected": {
+        "nivel": "baixa",
+        "ratio": 1.24,
+        "mensagem": "Conciliar exige cortar conteúdo e aumentar as horas por semana.",
+        "detalhes": {
+          "disciplinasComuns": [
+            "Língua Portuguesa"
+          ],
+          "nDisciplinasComuns": 1,
+          "topicosComuns": 9,
+          "exclusivosA": 112,
+          "exclusivosB": 46,
+          "totalA": 121,
+          "totalB": 55,
+          "overlapPct": 15,
+          "cargaUniaoH": 1289,
+          "cargaSomadaH": 1363,
+          "economiaH": 74,
+          "exigidaSemana": 49.6,
+          "horasSemana": 40,
+          "semanasDisponiveis": 26,
+          "provaDefinida": true,
+          "mesesMin": 6
+        }
+      }
+    },
+    {
+      "a": "carreira-trf2-tjaa-2024",
       "b": "edital-inss-tecnico-2022",
       "hours": 10,
       "today": "2026-10-29",
@@ -4699,6 +5610,195 @@
     },
     {
       "a": "edt-mqifhb2v-yh9ym",
+      "b": "edital-iff-analista-gestao-publica-2026",
+      "hours": 10,
+      "today": "2026-10-29",
+      "expected": {
+        "nivel": "nao_recomendado",
+        "ratio": 3.97,
+        "mensagem": "Pouco conteúdo em comum e a carga combinada não cabe no tempo disponível.",
+        "detalhes": {
+          "disciplinasComuns": [
+            "Língua Portuguesa",
+            "Direito Administrativo"
+          ],
+          "nDisciplinasComuns": 2,
+          "topicosComuns": 11,
+          "exclusivosA": 69,
+          "exclusivosB": 60,
+          "totalA": 80,
+          "totalB": 71,
+          "overlapPct": 14,
+          "cargaUniaoH": 873,
+          "cargaSomadaH": 914,
+          "economiaH": 41,
+          "exigidaSemana": 39.7,
+          "horasSemana": 10,
+          "semanasDisponiveis": 22,
+          "provaDefinida": true,
+          "mesesMin": 5
+        }
+      }
+    },
+    {
+      "a": "edt-mqifhb2v-yh9ym",
+      "b": "edital-iff-analista-gestao-publica-2026",
+      "hours": 18,
+      "today": "2026-10-29",
+      "expected": {
+        "nivel": "nao_recomendado",
+        "ratio": 2.21,
+        "mensagem": "Pouco conteúdo em comum e a carga combinada não cabe no tempo disponível.",
+        "detalhes": {
+          "disciplinasComuns": [
+            "Língua Portuguesa",
+            "Direito Administrativo"
+          ],
+          "nDisciplinasComuns": 2,
+          "topicosComuns": 11,
+          "exclusivosA": 69,
+          "exclusivosB": 60,
+          "totalA": 80,
+          "totalB": 71,
+          "overlapPct": 14,
+          "cargaUniaoH": 873,
+          "cargaSomadaH": 914,
+          "economiaH": 41,
+          "exigidaSemana": 39.7,
+          "horasSemana": 18,
+          "semanasDisponiveis": 22,
+          "provaDefinida": true,
+          "mesesMin": 5
+        }
+      }
+    },
+    {
+      "a": "edt-mqifhb2v-yh9ym",
+      "b": "edital-iff-analista-gestao-publica-2026",
+      "hours": 40,
+      "today": "2026-10-29",
+      "expected": {
+        "nivel": "moderada",
+        "ratio": 0.99,
+        "mensagem": "Dá para conciliar aproveitando o conteúdo comum, mas fica no limite — priorize o que cai nos dois.",
+        "detalhes": {
+          "disciplinasComuns": [
+            "Língua Portuguesa",
+            "Direito Administrativo"
+          ],
+          "nDisciplinasComuns": 2,
+          "topicosComuns": 11,
+          "exclusivosA": 69,
+          "exclusivosB": 60,
+          "totalA": 80,
+          "totalB": 71,
+          "overlapPct": 14,
+          "cargaUniaoH": 873,
+          "cargaSomadaH": 914,
+          "economiaH": 41,
+          "exigidaSemana": 39.7,
+          "horasSemana": 40,
+          "semanasDisponiveis": 22,
+          "provaDefinida": true,
+          "mesesMin": 5
+        }
+      }
+    },
+    {
+      "a": "edt-mqifhb2v-yh9ym",
+      "b": "edital-iff-tecnico-administrativa-2026",
+      "hours": 10,
+      "today": "2026-10-29",
+      "expected": {
+        "nivel": "nao_recomendado",
+        "ratio": 3.34,
+        "mensagem": "Pouco conteúdo em comum e a carga combinada não cabe no tempo disponível.",
+        "detalhes": {
+          "disciplinasComuns": [
+            "Língua Portuguesa"
+          ],
+          "nDisciplinasComuns": 1,
+          "topicosComuns": 8,
+          "exclusivosA": 72,
+          "exclusivosB": 47,
+          "totalA": 80,
+          "totalB": 55,
+          "overlapPct": 11,
+          "cargaUniaoH": 734,
+          "cargaSomadaH": 765,
+          "economiaH": 31,
+          "exigidaSemana": 33.4,
+          "horasSemana": 10,
+          "semanasDisponiveis": 22,
+          "provaDefinida": true,
+          "mesesMin": 5
+        }
+      }
+    },
+    {
+      "a": "edt-mqifhb2v-yh9ym",
+      "b": "edital-iff-tecnico-administrativa-2026",
+      "hours": 18,
+      "today": "2026-10-29",
+      "expected": {
+        "nivel": "nao_recomendado",
+        "ratio": 1.86,
+        "mensagem": "Pouco conteúdo em comum e a carga combinada não cabe no tempo disponível.",
+        "detalhes": {
+          "disciplinasComuns": [
+            "Língua Portuguesa"
+          ],
+          "nDisciplinasComuns": 1,
+          "topicosComuns": 8,
+          "exclusivosA": 72,
+          "exclusivosB": 47,
+          "totalA": 80,
+          "totalB": 55,
+          "overlapPct": 11,
+          "cargaUniaoH": 734,
+          "cargaSomadaH": 765,
+          "economiaH": 31,
+          "exigidaSemana": 33.4,
+          "horasSemana": 18,
+          "semanasDisponiveis": 22,
+          "provaDefinida": true,
+          "mesesMin": 5
+        }
+      }
+    },
+    {
+      "a": "edt-mqifhb2v-yh9ym",
+      "b": "edital-iff-tecnico-administrativa-2026",
+      "hours": 40,
+      "today": "2026-10-29",
+      "expected": {
+        "nivel": "alta",
+        "ratio": 0.84,
+        "mensagem": "Muito conteúdo em comum e a carga cabe na sua rotina — dá para conciliar com folga.",
+        "detalhes": {
+          "disciplinasComuns": [
+            "Língua Portuguesa"
+          ],
+          "nDisciplinasComuns": 1,
+          "topicosComuns": 8,
+          "exclusivosA": 72,
+          "exclusivosB": 47,
+          "totalA": 80,
+          "totalB": 55,
+          "overlapPct": 11,
+          "cargaUniaoH": 734,
+          "cargaSomadaH": 765,
+          "economiaH": 31,
+          "exigidaSemana": 33.4,
+          "horasSemana": 40,
+          "semanasDisponiveis": 22,
+          "provaDefinida": true,
+          "mesesMin": 5
+        }
+      }
+    },
+    {
+      "a": "edt-mqifhb2v-yh9ym",
       "b": "edital-inss-tecnico-2022",
       "hours": 10,
       "today": "2026-10-29",
@@ -5143,6 +6243,201 @@
     },
     {
       "a": "edt-mqhyvmmq-v1pj6",
+      "b": "edital-iff-analista-gestao-publica-2026",
+      "hours": 10,
+      "today": "2026-10-29",
+      "expected": {
+        "nivel": "nao_recomendado",
+        "ratio": 12.49,
+        "mensagem": "Pouco conteúdo em comum e a carga combinada não cabe no tempo disponível.",
+        "detalhes": {
+          "disciplinasComuns": [
+            "Língua Portuguesa",
+            "Noções de Legislação",
+            "Noções de Direito Administrativo"
+          ],
+          "nDisciplinasComuns": 3,
+          "topicosComuns": 19,
+          "exclusivosA": 114,
+          "exclusivosB": 52,
+          "totalA": 133,
+          "totalB": 71,
+          "overlapPct": 24,
+          "cargaUniaoH": 1624,
+          "cargaSomadaH": 1775,
+          "economiaH": 151,
+          "exigidaSemana": 124.9,
+          "horasSemana": 10,
+          "semanasDisponiveis": 13,
+          "provaDefinida": true,
+          "mesesMin": 3
+        }
+      }
+    },
+    {
+      "a": "edt-mqhyvmmq-v1pj6",
+      "b": "edital-iff-analista-gestao-publica-2026",
+      "hours": 18,
+      "today": "2026-10-29",
+      "expected": {
+        "nivel": "nao_recomendado",
+        "ratio": 6.94,
+        "mensagem": "Pouco conteúdo em comum e a carga combinada não cabe no tempo disponível.",
+        "detalhes": {
+          "disciplinasComuns": [
+            "Língua Portuguesa",
+            "Noções de Legislação",
+            "Noções de Direito Administrativo"
+          ],
+          "nDisciplinasComuns": 3,
+          "topicosComuns": 19,
+          "exclusivosA": 114,
+          "exclusivosB": 52,
+          "totalA": 133,
+          "totalB": 71,
+          "overlapPct": 24,
+          "cargaUniaoH": 1624,
+          "cargaSomadaH": 1775,
+          "economiaH": 151,
+          "exigidaSemana": 124.9,
+          "horasSemana": 18,
+          "semanasDisponiveis": 13,
+          "provaDefinida": true,
+          "mesesMin": 3
+        }
+      }
+    },
+    {
+      "a": "edt-mqhyvmmq-v1pj6",
+      "b": "edital-iff-analista-gestao-publica-2026",
+      "hours": 40,
+      "today": "2026-10-29",
+      "expected": {
+        "nivel": "nao_recomendado",
+        "ratio": 3.12,
+        "mensagem": "Pouco conteúdo em comum e a carga combinada não cabe no tempo disponível.",
+        "detalhes": {
+          "disciplinasComuns": [
+            "Língua Portuguesa",
+            "Noções de Legislação",
+            "Noções de Direito Administrativo"
+          ],
+          "nDisciplinasComuns": 3,
+          "topicosComuns": 19,
+          "exclusivosA": 114,
+          "exclusivosB": 52,
+          "totalA": 133,
+          "totalB": 71,
+          "overlapPct": 24,
+          "cargaUniaoH": 1624,
+          "cargaSomadaH": 1775,
+          "economiaH": 151,
+          "exigidaSemana": 124.9,
+          "horasSemana": 40,
+          "semanasDisponiveis": 13,
+          "provaDefinida": true,
+          "mesesMin": 3
+        }
+      }
+    },
+    {
+      "a": "edt-mqhyvmmq-v1pj6",
+      "b": "edital-iff-tecnico-administrativa-2026",
+      "hours": 10,
+      "today": "2026-10-29",
+      "expected": {
+        "nivel": "nao_recomendado",
+        "ratio": 11.59,
+        "mensagem": "Pouco conteúdo em comum e a carga combinada não cabe no tempo disponível.",
+        "detalhes": {
+          "disciplinasComuns": [
+            "Língua Portuguesa",
+            "Noções de Legislação"
+          ],
+          "nDisciplinasComuns": 2,
+          "topicosComuns": 15,
+          "exclusivosA": 118,
+          "exclusivosB": 40,
+          "totalA": 133,
+          "totalB": 55,
+          "overlapPct": 25,
+          "cargaUniaoH": 1507,
+          "cargaSomadaH": 1625,
+          "economiaH": 118,
+          "exigidaSemana": 115.9,
+          "horasSemana": 10,
+          "semanasDisponiveis": 13,
+          "provaDefinida": true,
+          "mesesMin": 3
+        }
+      }
+    },
+    {
+      "a": "edt-mqhyvmmq-v1pj6",
+      "b": "edital-iff-tecnico-administrativa-2026",
+      "hours": 18,
+      "today": "2026-10-29",
+      "expected": {
+        "nivel": "nao_recomendado",
+        "ratio": 6.44,
+        "mensagem": "Pouco conteúdo em comum e a carga combinada não cabe no tempo disponível.",
+        "detalhes": {
+          "disciplinasComuns": [
+            "Língua Portuguesa",
+            "Noções de Legislação"
+          ],
+          "nDisciplinasComuns": 2,
+          "topicosComuns": 15,
+          "exclusivosA": 118,
+          "exclusivosB": 40,
+          "totalA": 133,
+          "totalB": 55,
+          "overlapPct": 25,
+          "cargaUniaoH": 1507,
+          "cargaSomadaH": 1625,
+          "economiaH": 118,
+          "exigidaSemana": 115.9,
+          "horasSemana": 18,
+          "semanasDisponiveis": 13,
+          "provaDefinida": true,
+          "mesesMin": 3
+        }
+      }
+    },
+    {
+      "a": "edt-mqhyvmmq-v1pj6",
+      "b": "edital-iff-tecnico-administrativa-2026",
+      "hours": 40,
+      "today": "2026-10-29",
+      "expected": {
+        "nivel": "nao_recomendado",
+        "ratio": 2.9,
+        "mensagem": "Pouco conteúdo em comum e a carga combinada não cabe no tempo disponível.",
+        "detalhes": {
+          "disciplinasComuns": [
+            "Língua Portuguesa",
+            "Noções de Legislação"
+          ],
+          "nDisciplinasComuns": 2,
+          "topicosComuns": 15,
+          "exclusivosA": 118,
+          "exclusivosB": 40,
+          "totalA": 133,
+          "totalB": 55,
+          "overlapPct": 25,
+          "cargaUniaoH": 1507,
+          "cargaSomadaH": 1625,
+          "economiaH": 118,
+          "exigidaSemana": 115.9,
+          "horasSemana": 40,
+          "semanasDisponiveis": 13,
+          "provaDefinida": true,
+          "mesesMin": 3
+        }
+      }
+    },
+    {
+      "a": "edt-mqhyvmmq-v1pj6",
       "b": "edital-inss-tecnico-2022",
       "hours": 10,
       "today": "2026-10-29",
@@ -5473,6 +6768,201 @@
     },
     {
       "a": "edital-trt4-analista-judiciaria-2026",
+      "b": "edital-iff-analista-gestao-publica-2026",
+      "hours": 10,
+      "today": "2026-10-29",
+      "expected": {
+        "nivel": "nao_recomendado",
+        "ratio": 20.56,
+        "mensagem": "Pouco conteúdo em comum e a carga combinada não cabe no tempo disponível.",
+        "detalhes": {
+          "disciplinasComuns": [
+            "Língua Portuguesa",
+            "Noções de Legislação",
+            "Direito Administrativo"
+          ],
+          "nDisciplinasComuns": 3,
+          "topicosComuns": 19,
+          "exclusivosA": 209,
+          "exclusivosB": 52,
+          "totalA": 228,
+          "totalB": 71,
+          "overlapPct": 24,
+          "cargaUniaoH": 2673,
+          "cargaSomadaH": 2824,
+          "economiaH": 151,
+          "exigidaSemana": 205.6,
+          "horasSemana": 10,
+          "semanasDisponiveis": 13,
+          "provaDefinida": true,
+          "mesesMin": 3
+        }
+      }
+    },
+    {
+      "a": "edital-trt4-analista-judiciaria-2026",
+      "b": "edital-iff-analista-gestao-publica-2026",
+      "hours": 18,
+      "today": "2026-10-29",
+      "expected": {
+        "nivel": "nao_recomendado",
+        "ratio": 11.42,
+        "mensagem": "Pouco conteúdo em comum e a carga combinada não cabe no tempo disponível.",
+        "detalhes": {
+          "disciplinasComuns": [
+            "Língua Portuguesa",
+            "Noções de Legislação",
+            "Direito Administrativo"
+          ],
+          "nDisciplinasComuns": 3,
+          "topicosComuns": 19,
+          "exclusivosA": 209,
+          "exclusivosB": 52,
+          "totalA": 228,
+          "totalB": 71,
+          "overlapPct": 24,
+          "cargaUniaoH": 2673,
+          "cargaSomadaH": 2824,
+          "economiaH": 151,
+          "exigidaSemana": 205.6,
+          "horasSemana": 18,
+          "semanasDisponiveis": 13,
+          "provaDefinida": true,
+          "mesesMin": 3
+        }
+      }
+    },
+    {
+      "a": "edital-trt4-analista-judiciaria-2026",
+      "b": "edital-iff-analista-gestao-publica-2026",
+      "hours": 40,
+      "today": "2026-10-29",
+      "expected": {
+        "nivel": "nao_recomendado",
+        "ratio": 5.14,
+        "mensagem": "Pouco conteúdo em comum e a carga combinada não cabe no tempo disponível.",
+        "detalhes": {
+          "disciplinasComuns": [
+            "Língua Portuguesa",
+            "Noções de Legislação",
+            "Direito Administrativo"
+          ],
+          "nDisciplinasComuns": 3,
+          "topicosComuns": 19,
+          "exclusivosA": 209,
+          "exclusivosB": 52,
+          "totalA": 228,
+          "totalB": 71,
+          "overlapPct": 24,
+          "cargaUniaoH": 2673,
+          "cargaSomadaH": 2824,
+          "economiaH": 151,
+          "exigidaSemana": 205.6,
+          "horasSemana": 40,
+          "semanasDisponiveis": 13,
+          "provaDefinida": true,
+          "mesesMin": 3
+        }
+      }
+    },
+    {
+      "a": "edital-trt4-analista-judiciaria-2026",
+      "b": "edital-iff-tecnico-administrativa-2026",
+      "hours": 10,
+      "today": "2026-10-29",
+      "expected": {
+        "nivel": "nao_recomendado",
+        "ratio": 19.66,
+        "mensagem": "Pouco conteúdo em comum e a carga combinada não cabe no tempo disponível.",
+        "detalhes": {
+          "disciplinasComuns": [
+            "Língua Portuguesa",
+            "Noções de Legislação"
+          ],
+          "nDisciplinasComuns": 2,
+          "topicosComuns": 15,
+          "exclusivosA": 213,
+          "exclusivosB": 40,
+          "totalA": 228,
+          "totalB": 55,
+          "overlapPct": 25,
+          "cargaUniaoH": 2556,
+          "cargaSomadaH": 2675,
+          "economiaH": 119,
+          "exigidaSemana": 196.6,
+          "horasSemana": 10,
+          "semanasDisponiveis": 13,
+          "provaDefinida": true,
+          "mesesMin": 3
+        }
+      }
+    },
+    {
+      "a": "edital-trt4-analista-judiciaria-2026",
+      "b": "edital-iff-tecnico-administrativa-2026",
+      "hours": 18,
+      "today": "2026-10-29",
+      "expected": {
+        "nivel": "nao_recomendado",
+        "ratio": 10.92,
+        "mensagem": "Pouco conteúdo em comum e a carga combinada não cabe no tempo disponível.",
+        "detalhes": {
+          "disciplinasComuns": [
+            "Língua Portuguesa",
+            "Noções de Legislação"
+          ],
+          "nDisciplinasComuns": 2,
+          "topicosComuns": 15,
+          "exclusivosA": 213,
+          "exclusivosB": 40,
+          "totalA": 228,
+          "totalB": 55,
+          "overlapPct": 25,
+          "cargaUniaoH": 2556,
+          "cargaSomadaH": 2675,
+          "economiaH": 119,
+          "exigidaSemana": 196.6,
+          "horasSemana": 18,
+          "semanasDisponiveis": 13,
+          "provaDefinida": true,
+          "mesesMin": 3
+        }
+      }
+    },
+    {
+      "a": "edital-trt4-analista-judiciaria-2026",
+      "b": "edital-iff-tecnico-administrativa-2026",
+      "hours": 40,
+      "today": "2026-10-29",
+      "expected": {
+        "nivel": "nao_recomendado",
+        "ratio": 4.92,
+        "mensagem": "Pouco conteúdo em comum e a carga combinada não cabe no tempo disponível.",
+        "detalhes": {
+          "disciplinasComuns": [
+            "Língua Portuguesa",
+            "Noções de Legislação"
+          ],
+          "nDisciplinasComuns": 2,
+          "topicosComuns": 15,
+          "exclusivosA": 213,
+          "exclusivosB": 40,
+          "totalA": 228,
+          "totalB": 55,
+          "overlapPct": 25,
+          "cargaUniaoH": 2556,
+          "cargaSomadaH": 2675,
+          "economiaH": 119,
+          "exigidaSemana": 196.6,
+          "horasSemana": 40,
+          "semanasDisponiveis": 13,
+          "provaDefinida": true,
+          "mesesMin": 3
+        }
+      }
+    },
+    {
+      "a": "edital-trt4-analista-judiciaria-2026",
       "b": "edital-inss-tecnico-2022",
       "hours": 10,
       "today": "2026-10-29",
@@ -5669,6 +7159,696 @@
           "semanasDisponiveis": 13,
           "provaDefinida": true,
           "mesesMin": 3
+        }
+      }
+    },
+    {
+      "a": "edital-iff-analista-gestao-publica-2026",
+      "b": "edital-iff-analista-gestao-publica-2026",
+      "hours": 10,
+      "today": "2026-10-29",
+      "expected": {
+        "nivel": "moderada",
+        "ratio": 2.41,
+        "mensagem": "Dá para conciliar aproveitando o conteúdo comum, mas fica no limite — priorize o que cai nos dois.",
+        "detalhes": {
+          "disciplinasComuns": [
+            "Língua Portuguesa",
+            "Legislação",
+            "Administração Pública, Políticas Públicas e Governança",
+            "Administração Geral, Estratégia, Processos e Projetos",
+            "Orçamento e Finanças Públicas (AFO)",
+            "Licitações, Contratos e Direito Administrativo"
+          ],
+          "nDisciplinasComuns": 6,
+          "topicosComuns": 71,
+          "exclusivosA": 0,
+          "exclusivosB": 0,
+          "totalA": 71,
+          "totalB": 71,
+          "overlapPct": 100,
+          "cargaUniaoH": 626,
+          "cargaSomadaH": 1253,
+          "economiaH": 627,
+          "exigidaSemana": 24.1,
+          "horasSemana": 10,
+          "semanasDisponiveis": 26,
+          "provaDefinida": true,
+          "mesesMin": 6
+        }
+      }
+    },
+    {
+      "a": "edital-iff-analista-gestao-publica-2026",
+      "b": "edital-iff-analista-gestao-publica-2026",
+      "hours": 18,
+      "today": "2026-10-29",
+      "expected": {
+        "nivel": "moderada",
+        "ratio": 1.34,
+        "mensagem": "Dá para conciliar aproveitando o conteúdo comum, mas fica no limite — priorize o que cai nos dois.",
+        "detalhes": {
+          "disciplinasComuns": [
+            "Língua Portuguesa",
+            "Legislação",
+            "Administração Pública, Políticas Públicas e Governança",
+            "Administração Geral, Estratégia, Processos e Projetos",
+            "Orçamento e Finanças Públicas (AFO)",
+            "Licitações, Contratos e Direito Administrativo"
+          ],
+          "nDisciplinasComuns": 6,
+          "topicosComuns": 71,
+          "exclusivosA": 0,
+          "exclusivosB": 0,
+          "totalA": 71,
+          "totalB": 71,
+          "overlapPct": 100,
+          "cargaUniaoH": 626,
+          "cargaSomadaH": 1253,
+          "economiaH": 627,
+          "exigidaSemana": 24.1,
+          "horasSemana": 18,
+          "semanasDisponiveis": 26,
+          "provaDefinida": true,
+          "mesesMin": 6
+        }
+      }
+    },
+    {
+      "a": "edital-iff-analista-gestao-publica-2026",
+      "b": "edital-iff-analista-gestao-publica-2026",
+      "hours": 40,
+      "today": "2026-10-29",
+      "expected": {
+        "nivel": "alta",
+        "ratio": 0.6,
+        "mensagem": "Muito conteúdo em comum e a carga cabe na sua rotina — dá para conciliar com folga.",
+        "detalhes": {
+          "disciplinasComuns": [
+            "Língua Portuguesa",
+            "Legislação",
+            "Administração Pública, Políticas Públicas e Governança",
+            "Administração Geral, Estratégia, Processos e Projetos",
+            "Orçamento e Finanças Públicas (AFO)",
+            "Licitações, Contratos e Direito Administrativo"
+          ],
+          "nDisciplinasComuns": 6,
+          "topicosComuns": 71,
+          "exclusivosA": 0,
+          "exclusivosB": 0,
+          "totalA": 71,
+          "totalB": 71,
+          "overlapPct": 100,
+          "cargaUniaoH": 626,
+          "cargaSomadaH": 1253,
+          "economiaH": 627,
+          "exigidaSemana": 24.1,
+          "horasSemana": 40,
+          "semanasDisponiveis": 26,
+          "provaDefinida": true,
+          "mesesMin": 6
+        }
+      }
+    },
+    {
+      "a": "edital-iff-analista-gestao-publica-2026",
+      "b": "edital-iff-tecnico-administrativa-2026",
+      "hours": 10,
+      "today": "2026-10-29",
+      "expected": {
+        "nivel": "moderada",
+        "ratio": 2.96,
+        "mensagem": "Dá para conciliar aproveitando o conteúdo comum, mas fica no limite — priorize o que cai nos dois.",
+        "detalhes": {
+          "disciplinasComuns": [
+            "Língua Portuguesa",
+            "Legislação"
+          ],
+          "nDisciplinasComuns": 2,
+          "topicosComuns": 40,
+          "exclusivosA": 31,
+          "exclusivosB": 15,
+          "totalA": 71,
+          "totalB": 55,
+          "overlapPct": 70,
+          "cargaUniaoH": 769,
+          "cargaSomadaH": 1103,
+          "economiaH": 334,
+          "exigidaSemana": 29.6,
+          "horasSemana": 10,
+          "semanasDisponiveis": 26,
+          "provaDefinida": true,
+          "mesesMin": 6
+        }
+      }
+    },
+    {
+      "a": "edital-iff-analista-gestao-publica-2026",
+      "b": "edital-iff-tecnico-administrativa-2026",
+      "hours": 18,
+      "today": "2026-10-29",
+      "expected": {
+        "nivel": "moderada",
+        "ratio": 1.64,
+        "mensagem": "Dá para conciliar aproveitando o conteúdo comum, mas fica no limite — priorize o que cai nos dois.",
+        "detalhes": {
+          "disciplinasComuns": [
+            "Língua Portuguesa",
+            "Legislação"
+          ],
+          "nDisciplinasComuns": 2,
+          "topicosComuns": 40,
+          "exclusivosA": 31,
+          "exclusivosB": 15,
+          "totalA": 71,
+          "totalB": 55,
+          "overlapPct": 70,
+          "cargaUniaoH": 769,
+          "cargaSomadaH": 1103,
+          "economiaH": 334,
+          "exigidaSemana": 29.6,
+          "horasSemana": 18,
+          "semanasDisponiveis": 26,
+          "provaDefinida": true,
+          "mesesMin": 6
+        }
+      }
+    },
+    {
+      "a": "edital-iff-analista-gestao-publica-2026",
+      "b": "edital-iff-tecnico-administrativa-2026",
+      "hours": 40,
+      "today": "2026-10-29",
+      "expected": {
+        "nivel": "alta",
+        "ratio": 0.74,
+        "mensagem": "Muito conteúdo em comum e a carga cabe na sua rotina — dá para conciliar com folga.",
+        "detalhes": {
+          "disciplinasComuns": [
+            "Língua Portuguesa",
+            "Legislação"
+          ],
+          "nDisciplinasComuns": 2,
+          "topicosComuns": 40,
+          "exclusivosA": 31,
+          "exclusivosB": 15,
+          "totalA": 71,
+          "totalB": 55,
+          "overlapPct": 70,
+          "cargaUniaoH": 769,
+          "cargaSomadaH": 1103,
+          "economiaH": 334,
+          "exigidaSemana": 29.6,
+          "horasSemana": 40,
+          "semanasDisponiveis": 26,
+          "provaDefinida": true,
+          "mesesMin": 6
+        }
+      }
+    },
+    {
+      "a": "edital-iff-analista-gestao-publica-2026",
+      "b": "edital-inss-tecnico-2022",
+      "hours": 10,
+      "today": "2026-10-29",
+      "expected": {
+        "nivel": "nao_recomendado",
+        "ratio": 4.52,
+        "mensagem": "Pouco conteúdo em comum e a carga combinada não cabe no tempo disponível.",
+        "detalhes": {
+          "disciplinasComuns": [
+            "Língua Portuguesa"
+          ],
+          "nDisciplinasComuns": 1,
+          "topicosComuns": 9,
+          "exclusivosA": 62,
+          "exclusivosB": 48,
+          "totalA": 71,
+          "totalB": 57,
+          "overlapPct": 14,
+          "cargaUniaoH": 1175,
+          "cargaSomadaH": 1264,
+          "economiaH": 89,
+          "exigidaSemana": 45.2,
+          "horasSemana": 10,
+          "semanasDisponiveis": 26,
+          "provaDefinida": true,
+          "mesesMin": 6
+        }
+      }
+    },
+    {
+      "a": "edital-iff-analista-gestao-publica-2026",
+      "b": "edital-inss-tecnico-2022",
+      "hours": 18,
+      "today": "2026-10-29",
+      "expected": {
+        "nivel": "nao_recomendado",
+        "ratio": 2.51,
+        "mensagem": "Pouco conteúdo em comum e a carga combinada não cabe no tempo disponível.",
+        "detalhes": {
+          "disciplinasComuns": [
+            "Língua Portuguesa"
+          ],
+          "nDisciplinasComuns": 1,
+          "topicosComuns": 9,
+          "exclusivosA": 62,
+          "exclusivosB": 48,
+          "totalA": 71,
+          "totalB": 57,
+          "overlapPct": 14,
+          "cargaUniaoH": 1175,
+          "cargaSomadaH": 1264,
+          "economiaH": 89,
+          "exigidaSemana": 45.2,
+          "horasSemana": 18,
+          "semanasDisponiveis": 26,
+          "provaDefinida": true,
+          "mesesMin": 6
+        }
+      }
+    },
+    {
+      "a": "edital-iff-analista-gestao-publica-2026",
+      "b": "edital-inss-tecnico-2022",
+      "hours": 40,
+      "today": "2026-10-29",
+      "expected": {
+        "nivel": "baixa",
+        "ratio": 1.13,
+        "mensagem": "Conciliar exige cortar conteúdo e aumentar as horas por semana.",
+        "detalhes": {
+          "disciplinasComuns": [
+            "Língua Portuguesa"
+          ],
+          "nDisciplinasComuns": 1,
+          "topicosComuns": 9,
+          "exclusivosA": 62,
+          "exclusivosB": 48,
+          "totalA": 71,
+          "totalB": 57,
+          "overlapPct": 14,
+          "cargaUniaoH": 1175,
+          "cargaSomadaH": 1264,
+          "economiaH": 89,
+          "exigidaSemana": 45.2,
+          "horasSemana": 40,
+          "semanasDisponiveis": 26,
+          "provaDefinida": true,
+          "mesesMin": 6
+        }
+      }
+    },
+    {
+      "a": "edital-iff-analista-gestao-publica-2026",
+      "b": "edital-ifrj-assistente-administracao-2022",
+      "hours": 10,
+      "today": "2026-10-29",
+      "expected": {
+        "nivel": "nao_recomendado",
+        "ratio": 3.97,
+        "mensagem": "Pouco conteúdo em comum e a carga combinada não cabe no tempo disponível.",
+        "detalhes": {
+          "disciplinasComuns": [
+            "Língua Portuguesa",
+            "Legislação"
+          ],
+          "nDisciplinasComuns": 2,
+          "topicosComuns": 13,
+          "exclusivosA": 58,
+          "exclusivosB": 38,
+          "totalA": 71,
+          "totalB": 51,
+          "overlapPct": 26,
+          "cargaUniaoH": 1031,
+          "cargaSomadaH": 1174,
+          "economiaH": 143,
+          "exigidaSemana": 39.7,
+          "horasSemana": 10,
+          "semanasDisponiveis": 26,
+          "provaDefinida": true,
+          "mesesMin": 6
+        }
+      }
+    },
+    {
+      "a": "edital-iff-analista-gestao-publica-2026",
+      "b": "edital-ifrj-assistente-administracao-2022",
+      "hours": 18,
+      "today": "2026-10-29",
+      "expected": {
+        "nivel": "nao_recomendado",
+        "ratio": 2.21,
+        "mensagem": "Pouco conteúdo em comum e a carga combinada não cabe no tempo disponível.",
+        "detalhes": {
+          "disciplinasComuns": [
+            "Língua Portuguesa",
+            "Legislação"
+          ],
+          "nDisciplinasComuns": 2,
+          "topicosComuns": 13,
+          "exclusivosA": 58,
+          "exclusivosB": 38,
+          "totalA": 71,
+          "totalB": 51,
+          "overlapPct": 26,
+          "cargaUniaoH": 1031,
+          "cargaSomadaH": 1174,
+          "economiaH": 143,
+          "exigidaSemana": 39.7,
+          "horasSemana": 18,
+          "semanasDisponiveis": 26,
+          "provaDefinida": true,
+          "mesesMin": 6
+        }
+      }
+    },
+    {
+      "a": "edital-iff-analista-gestao-publica-2026",
+      "b": "edital-ifrj-assistente-administracao-2022",
+      "hours": 40,
+      "today": "2026-10-29",
+      "expected": {
+        "nivel": "moderada",
+        "ratio": 0.99,
+        "mensagem": "Dá para conciliar aproveitando o conteúdo comum, mas fica no limite — priorize o que cai nos dois.",
+        "detalhes": {
+          "disciplinasComuns": [
+            "Língua Portuguesa",
+            "Legislação"
+          ],
+          "nDisciplinasComuns": 2,
+          "topicosComuns": 13,
+          "exclusivosA": 58,
+          "exclusivosB": 38,
+          "totalA": 71,
+          "totalB": 51,
+          "overlapPct": 26,
+          "cargaUniaoH": 1031,
+          "cargaSomadaH": 1174,
+          "economiaH": 143,
+          "exigidaSemana": 39.7,
+          "horasSemana": 40,
+          "semanasDisponiveis": 26,
+          "provaDefinida": true,
+          "mesesMin": 6
+        }
+      }
+    },
+    {
+      "a": "edital-iff-tecnico-administrativa-2026",
+      "b": "edital-iff-tecnico-administrativa-2026",
+      "hours": 10,
+      "today": "2026-10-29",
+      "expected": {
+        "nivel": "moderada",
+        "ratio": 1.83,
+        "mensagem": "Dá para conciliar aproveitando o conteúdo comum, mas fica no limite — priorize o que cai nos dois.",
+        "detalhes": {
+          "disciplinasComuns": [
+            "Língua Portuguesa",
+            "Legislação",
+            "Administração Pública, Rotinas e Melhoria Institucional",
+            "Gestão de Documentos, Processos e Pessoas",
+            "Materiais, Patrimônio e Logística",
+            "Orçamento Público, Compras e Contratos"
+          ],
+          "nDisciplinasComuns": 6,
+          "topicosComuns": 55,
+          "exclusivosA": 0,
+          "exclusivosB": 0,
+          "totalA": 55,
+          "totalB": 55,
+          "overlapPct": 100,
+          "cargaUniaoH": 477,
+          "cargaSomadaH": 954,
+          "economiaH": 477,
+          "exigidaSemana": 18.3,
+          "horasSemana": 10,
+          "semanasDisponiveis": 26,
+          "provaDefinida": true,
+          "mesesMin": 6
+        }
+      }
+    },
+    {
+      "a": "edital-iff-tecnico-administrativa-2026",
+      "b": "edital-iff-tecnico-administrativa-2026",
+      "hours": 18,
+      "today": "2026-10-29",
+      "expected": {
+        "nivel": "alta",
+        "ratio": 1.02,
+        "mensagem": "Muito conteúdo em comum e a carga cabe na sua rotina — dá para conciliar com folga.",
+        "detalhes": {
+          "disciplinasComuns": [
+            "Língua Portuguesa",
+            "Legislação",
+            "Administração Pública, Rotinas e Melhoria Institucional",
+            "Gestão de Documentos, Processos e Pessoas",
+            "Materiais, Patrimônio e Logística",
+            "Orçamento Público, Compras e Contratos"
+          ],
+          "nDisciplinasComuns": 6,
+          "topicosComuns": 55,
+          "exclusivosA": 0,
+          "exclusivosB": 0,
+          "totalA": 55,
+          "totalB": 55,
+          "overlapPct": 100,
+          "cargaUniaoH": 477,
+          "cargaSomadaH": 954,
+          "economiaH": 477,
+          "exigidaSemana": 18.3,
+          "horasSemana": 18,
+          "semanasDisponiveis": 26,
+          "provaDefinida": true,
+          "mesesMin": 6
+        }
+      }
+    },
+    {
+      "a": "edital-iff-tecnico-administrativa-2026",
+      "b": "edital-iff-tecnico-administrativa-2026",
+      "hours": 40,
+      "today": "2026-10-29",
+      "expected": {
+        "nivel": "alta",
+        "ratio": 0.46,
+        "mensagem": "Muito conteúdo em comum e a carga cabe na sua rotina — dá para conciliar com folga.",
+        "detalhes": {
+          "disciplinasComuns": [
+            "Língua Portuguesa",
+            "Legislação",
+            "Administração Pública, Rotinas e Melhoria Institucional",
+            "Gestão de Documentos, Processos e Pessoas",
+            "Materiais, Patrimônio e Logística",
+            "Orçamento Público, Compras e Contratos"
+          ],
+          "nDisciplinasComuns": 6,
+          "topicosComuns": 55,
+          "exclusivosA": 0,
+          "exclusivosB": 0,
+          "totalA": 55,
+          "totalB": 55,
+          "overlapPct": 100,
+          "cargaUniaoH": 477,
+          "cargaSomadaH": 954,
+          "economiaH": 477,
+          "exigidaSemana": 18.3,
+          "horasSemana": 40,
+          "semanasDisponiveis": 26,
+          "provaDefinida": true,
+          "mesesMin": 6
+        }
+      }
+    },
+    {
+      "a": "edital-iff-tecnico-administrativa-2026",
+      "b": "edital-inss-tecnico-2022",
+      "hours": 10,
+      "today": "2026-10-29",
+      "expected": {
+        "nivel": "nao_recomendado",
+        "ratio": 4.02,
+        "mensagem": "Pouco conteúdo em comum e a carga combinada não cabe no tempo disponível.",
+        "detalhes": {
+          "disciplinasComuns": [
+            "Língua Portuguesa"
+          ],
+          "nDisciplinasComuns": 1,
+          "topicosComuns": 7,
+          "exclusivosA": 48,
+          "exclusivosB": 50,
+          "totalA": 55,
+          "totalB": 57,
+          "overlapPct": 14,
+          "cargaUniaoH": 1046,
+          "cargaSomadaH": 1114,
+          "economiaH": 68,
+          "exigidaSemana": 40.2,
+          "horasSemana": 10,
+          "semanasDisponiveis": 26,
+          "provaDefinida": true,
+          "mesesMin": 6
+        }
+      }
+    },
+    {
+      "a": "edital-iff-tecnico-administrativa-2026",
+      "b": "edital-inss-tecnico-2022",
+      "hours": 18,
+      "today": "2026-10-29",
+      "expected": {
+        "nivel": "nao_recomendado",
+        "ratio": 2.23,
+        "mensagem": "Pouco conteúdo em comum e a carga combinada não cabe no tempo disponível.",
+        "detalhes": {
+          "disciplinasComuns": [
+            "Língua Portuguesa"
+          ],
+          "nDisciplinasComuns": 1,
+          "topicosComuns": 7,
+          "exclusivosA": 48,
+          "exclusivosB": 50,
+          "totalA": 55,
+          "totalB": 57,
+          "overlapPct": 14,
+          "cargaUniaoH": 1046,
+          "cargaSomadaH": 1114,
+          "economiaH": 68,
+          "exigidaSemana": 40.2,
+          "horasSemana": 18,
+          "semanasDisponiveis": 26,
+          "provaDefinida": true,
+          "mesesMin": 6
+        }
+      }
+    },
+    {
+      "a": "edital-iff-tecnico-administrativa-2026",
+      "b": "edital-inss-tecnico-2022",
+      "hours": 40,
+      "today": "2026-10-29",
+      "expected": {
+        "nivel": "moderada",
+        "ratio": 1.01,
+        "mensagem": "Dá para conciliar aproveitando o conteúdo comum, mas fica no limite — priorize o que cai nos dois.",
+        "detalhes": {
+          "disciplinasComuns": [
+            "Língua Portuguesa"
+          ],
+          "nDisciplinasComuns": 1,
+          "topicosComuns": 7,
+          "exclusivosA": 48,
+          "exclusivosB": 50,
+          "totalA": 55,
+          "totalB": 57,
+          "overlapPct": 14,
+          "cargaUniaoH": 1046,
+          "cargaSomadaH": 1114,
+          "economiaH": 68,
+          "exigidaSemana": 40.2,
+          "horasSemana": 40,
+          "semanasDisponiveis": 26,
+          "provaDefinida": true,
+          "mesesMin": 6
+        }
+      }
+    },
+    {
+      "a": "edital-iff-tecnico-administrativa-2026",
+      "b": "edital-ifrj-assistente-administracao-2022",
+      "hours": 10,
+      "today": "2026-10-29",
+      "expected": {
+        "nivel": "baixa",
+        "ratio": 3.39,
+        "mensagem": "Conciliar exige cortar conteúdo e aumentar as horas por semana.",
+        "detalhes": {
+          "disciplinasComuns": [
+            "Língua Portuguesa",
+            "Legislação"
+          ],
+          "nDisciplinasComuns": 2,
+          "topicosComuns": 13,
+          "exclusivosA": 42,
+          "exclusivosB": 38,
+          "totalA": 55,
+          "totalB": 51,
+          "overlapPct": 30,
+          "cargaUniaoH": 882,
+          "cargaSomadaH": 1024,
+          "economiaH": 142,
+          "exigidaSemana": 33.9,
+          "horasSemana": 10,
+          "semanasDisponiveis": 26,
+          "provaDefinida": true,
+          "mesesMin": 6
+        }
+      }
+    },
+    {
+      "a": "edital-iff-tecnico-administrativa-2026",
+      "b": "edital-ifrj-assistente-administracao-2022",
+      "hours": 18,
+      "today": "2026-10-29",
+      "expected": {
+        "nivel": "baixa",
+        "ratio": 1.88,
+        "mensagem": "Conciliar exige cortar conteúdo e aumentar as horas por semana.",
+        "detalhes": {
+          "disciplinasComuns": [
+            "Língua Portuguesa",
+            "Legislação"
+          ],
+          "nDisciplinasComuns": 2,
+          "topicosComuns": 13,
+          "exclusivosA": 42,
+          "exclusivosB": 38,
+          "totalA": 55,
+          "totalB": 51,
+          "overlapPct": 30,
+          "cargaUniaoH": 882,
+          "cargaSomadaH": 1024,
+          "economiaH": 142,
+          "exigidaSemana": 33.9,
+          "horasSemana": 18,
+          "semanasDisponiveis": 26,
+          "provaDefinida": true,
+          "mesesMin": 6
+        }
+      }
+    },
+    {
+      "a": "edital-iff-tecnico-administrativa-2026",
+      "b": "edital-ifrj-assistente-administracao-2022",
+      "hours": 40,
+      "today": "2026-10-29",
+      "expected": {
+        "nivel": "alta",
+        "ratio": 0.85,
+        "mensagem": "Muito conteúdo em comum e a carga cabe na sua rotina — dá para conciliar com folga.",
+        "detalhes": {
+          "disciplinasComuns": [
+            "Língua Portuguesa",
+            "Legislação"
+          ],
+          "nDisciplinasComuns": 2,
+          "topicosComuns": 13,
+          "exclusivosA": 42,
+          "exclusivosB": 38,
+          "totalA": 55,
+          "totalB": 51,
+          "overlapPct": 30,
+          "cargaUniaoH": 882,
+          "cargaSomadaH": 1024,
+          "economiaH": 142,
+          "exigidaSemana": 33.9,
+          "horasSemana": 40,
+          "semanasDisponiveis": 26,
+          "provaDefinida": true,
+          "mesesMin": 6
         }
       }
     },

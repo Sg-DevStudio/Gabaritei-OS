@@ -5194,6 +5194,667 @@ window.CadernoTEC = {
         ],
         "cobertura": "relacionado"
       }
+    },
+    "TrilhaVinculosIFFAnalista": {
+      "POR-01": {
+        "nome": "Compreensão e interpretação de texto",
+        "assuntos": [
+          "348"
+        ],
+        "cobertura": "assunto"
+      },
+      "POR-02": {
+        "nome": "Tipologia e gêneros textuais",
+        "assuntos": [
+          "3818"
+        ],
+        "cobertura": "assunto"
+      },
+      "POR-04": {
+        "nome": "Significação de palavras e expressões; relações de sinonímia e antonímia",
+        "assuntos": [
+          "338"
+        ],
+        "cobertura": "assunto"
+      },
+      "POR-05": {
+        "nome": "Figuras de linguagem",
+        "assuntos": [
+          "346"
+        ],
+        "cobertura": "assunto"
+      },
+      "POR-06": {
+        "nome": "Ortografia oficial",
+        "assuntos": [
+          "5629"
+        ],
+        "cobertura": "assunto"
+      },
+      "POR-07": {
+        "nome": "Acentuação gráfica",
+        "assuntos": [
+          "5628"
+        ],
+        "cobertura": "assunto"
+      },
+      "POR-09": {
+        "nome": "Morfologia: classes de palavras variáveis e invariáveis e seus empregos no texto",
+        "assuntos": [
+          "303"
+        ],
+        "cobertura": "assunto"
+      },
+      "POR-10": {
+        "nome": "Locuções verbais (perífrases verbais)",
+        "assuntos": [
+          "5641"
+        ],
+        "cobertura": "relacionado"
+      },
+      "POR-12": {
+        "nome": "Sintaxe: período simples e período composto por coordenação e subordinação",
+        "assuntos": [
+          "317"
+        ],
+        "cobertura": "assunto"
+      },
+      "POR-13": {
+        "nome": "Concordância verbal e nominal",
+        "assuntos": [
+          "335"
+        ],
+        "cobertura": "assunto"
+      },
+      "POR-14": {
+        "nome": "Regência verbal e nominal",
+        "assuntos": [
+          "332"
+        ],
+        "cobertura": "assunto"
+      },
+      "POR-15": {
+        "nome": "Uso da crase",
+        "assuntos": [
+          "333"
+        ],
+        "cobertura": "assunto"
+      },
+      "POR-16": {
+        "nome": "Colocação pronominal",
+        "assuntos": [
+          "330"
+        ],
+        "cobertura": "assunto"
+      },
+      "POR-17": {
+        "nome": "Emprego dos sinais de pontuação e sua função no texto",
+        "assuntos": [
+          "294"
+        ],
+        "cobertura": "assunto"
+      },
+      "POR-18": {
+        "nome": "Elementos de coesão e função textual dos vocábulos",
+        "assuntos": [
+          "344"
+        ],
+        "cobertura": "relacionado"
+      },
+      "LEG-01": {
+        "nome": "CF/88 — Direitos e garantias fundamentais (art. 5º)",
+        "assuntos": [
+          "369"
+        ],
+        "cobertura": "assunto"
+      },
+      "LEG-02": {
+        "nome": "CF/88 — Da Administração Pública (arts. 37 a 41)",
+        "assuntos": [
+          "385"
+        ],
+        "cobertura": "assunto"
+      },
+      "LEG-03": {
+        "nome": "CF/88 — Educação, cultura e desporto (arts. 205 a 217); ciência, tecnologia e inovação (arts. 218 a 219-B)",
+        "assuntos": [
+          "467"
+        ],
+        "cobertura": "relacionado"
+      },
+      "LEG-04": {
+        "nome": "Lei nº 8.112/1990 — Provimento, vacância, remoção, redistribuição e substituição (arts. 5º a 39)",
+        "assuntos": [
+          "1133",
+          "1135"
+        ],
+        "cobertura": "relacionado"
+      },
+      "LEG-05": {
+        "nome": "Lei nº 8.112/1990 — Direitos e vantagens (arts. 40 a 115)",
+        "assuntos": [
+          "540"
+        ],
+        "cobertura": "relacionado"
+      },
+      "LEG-06": {
+        "nome": "Lei nº 8.112/1990 — Regime disciplinar (arts. 116 a 142)",
+        "assuntos": [
+          "1141"
+        ],
+        "cobertura": "assunto"
+      },
+      "LEG-07": {
+        "nome": "Lei nº 8.112/1990 — Processo administrativo disciplinar (arts. 143 a 182)",
+        "assuntos": [
+          "1142"
+        ],
+        "cobertura": "assunto"
+      },
+      "LEG-11": {
+        "nome": "Lei nº 9.784/1999 — Processo administrativo no âmbito da Administração Pública Federal",
+        "assuntos": [
+          "549"
+        ],
+        "cobertura": "assunto"
+      },
+      "LEG-12": {
+        "nome": "Lei nº 8.429/1992 (alterada pela Lei nº 14.230/2021) — Lei de Improbidade Administrativa",
+        "assuntos": [
+          "14844"
+        ],
+        "cobertura": "assunto"
+      },
+      "LEG-13": {
+        "nome": "Lei nº 12.527/2011 (Lei de Acesso à Informação) e Lei nº 13.709/2018 (LGPD)",
+        "assuntos": [
+          "4552"
+        ],
+        "cobertura": "relacionado"
+      },
+      "LEG-14": {
+        "nome": "Lei nº 14.133/2021 — Disposições gerais, Modalidades de licitação e Contratação direta",
+        "assuntos": [
+          "9622"
+        ],
+        "cobertura": "relacionado"
+      },
+      "LEG-16": {
+        "nome": "Estatuto da Pessoa com Deficiência (Lei nº 13.146/2015) e Acessibilidade (Leis nº 10.048/2000, 10.098/2000 e Decreto nº 5.296/2004)",
+        "assuntos": [
+          "5975",
+          "4959",
+          "5978"
+        ],
+        "cobertura": "assunto"
+      },
+      "APU-01": {
+        "nome": "Fundamentos da Administração Pública, modelos de Estado (patrimonial, burocrático, bem-estar, regulador) e Nova Administração Pública",
+        "assuntos": [
+          "6180",
+          "6182"
+        ],
+        "cobertura": "relacionado"
+      },
+      "APU-03": {
+        "nome": "Governança pública, governabilidade, redes políticas, intermediação de interesses, Referencial do TCU (3ª ed.) e Accountability",
+        "assuntos": [
+          "6173",
+          "2148",
+          "2150"
+        ],
+        "cobertura": "relacionado"
+      },
+      "APU-06": {
+        "nome": "Gestão por resultados na produção de serviços públicos",
+        "assuntos": [
+          "2159"
+        ],
+        "cobertura": "relacionado"
+      },
+      "APU-09": {
+        "nome": "Mudanças institucionais: conselhos, OS, OSCIP, agências reguladoras, agências executivas e consórcios públicos",
+        "assuntos": [
+          "614",
+          "5781"
+        ],
+        "cobertura": "relacionado"
+      },
+      "ADM-01": {
+        "nome": "Administração Geral e Pública: funções da administração (PODC), Administração por Objetivos e racionalização do trabalho",
+        "assuntos": [
+          "3032",
+          "3161",
+          "2147"
+        ],
+        "cobertura": "relacionado"
+      },
+      "ADM-02": {
+        "nome": "Planejamento e gestão estratégica, visão de futuro e planejamento estratégico governamental (diagnósticos e PES)",
+        "assuntos": [
+          "1974",
+          "5632"
+        ],
+        "cobertura": "relacionado"
+      },
+      "ADM-03": {
+        "nome": "Controle estratégico e gestão de desempenho",
+        "assuntos": [
+          "1892"
+        ],
+        "cobertura": "relacionado"
+      },
+      "ADM-04": {
+        "nome": "Gestão de processos / gestão por processos e mapeamento de processos",
+        "assuntos": [
+          "1896"
+        ],
+        "cobertura": "assunto"
+      },
+      "ADM-05": {
+        "nome": "Gestão de pessoas: cultura, aprendizagem e mudança organizacional",
+        "assuntos": [
+          "1461",
+          "3251"
+        ],
+        "cobertura": "relacionado"
+      },
+      "ADM-06": {
+        "nome": "Comunicação organizacional (interna e externa), relacionamento interpessoal, trabalho em equipe, mediação e gestão de conflitos",
+        "assuntos": [
+          "2167"
+        ],
+        "cobertura": "relacionado"
+      },
+      "ADM-07": {
+        "nome": "Gestão de projetos",
+        "assuntos": [
+          "2184",
+          "2183"
+        ],
+        "cobertura": "relacionado"
+      },
+      "ADM-08": {
+        "nome": "Sistemas e gestão da informação no setor público: suporte decisório, inteligência organizacional, transparência e organização de dados",
+        "assuntos": [
+          "3020"
+        ],
+        "cobertura": "relacionado"
+      },
+      "ADM-09": {
+        "nome": "Temas emergentes em Gestão Pública: sustentabilidade, gestão ambiental, terceiro setor, responsabilidade social, qualidade, inovação e empreendedorismo",
+        "assuntos": [
+          "4227",
+          "2791"
+        ],
+        "cobertura": "relacionado"
+      },
+      "AFO-01": {
+        "nome": "Orçamento Público: conceitos, princípios orçamentários e ciclo orçamentário",
+        "assuntos": [
+          "4226",
+          "1473"
+        ],
+        "cobertura": "relacionado"
+      },
+      "AFO-02": {
+        "nome": "Técnicas orçamentárias: orçamento-programa e orçamento base-zero",
+        "assuntos": [
+          "4226"
+        ],
+        "cobertura": "relacionado"
+      },
+      "AFO-04": {
+        "nome": "Receita pública e Despesa pública",
+        "assuntos": [
+          "1486",
+          "1493"
+        ],
+        "cobertura": "assunto"
+      },
+      "AFO-06": {
+        "nome": "Lei Complementar nº 101/2000 — Lei de Responsabilidade Fiscal (LRF)",
+        "assuntos": [
+          "1521"
+        ],
+        "cobertura": "assunto"
+      },
+      "DAD-01": {
+        "nome": "Compras na Administração Pública: modalidades, dispensa, inexigibilidade (Lei nº 14.133/2021) e Pregão Eletrônico (Decreto nº 10.024/2019)",
+        "assuntos": [
+          "9622"
+        ],
+        "cobertura": "relacionado"
+      },
+      "DAD-02": {
+        "nome": "Planejamento da contratação: Fase preparatória, Termo de Referência e Projeto Básico",
+        "assuntos": [
+          "9622"
+        ],
+        "cobertura": "relacionado"
+      },
+      "DAD-03": {
+        "nome": "Gestão e fiscalização de contratos administrativos (Lei nº 14.133/2021)",
+        "assuntos": [
+          "9623"
+        ],
+        "cobertura": "assunto"
+      },
+      "DAD-04": {
+        "nome": "Atos administrativos: conceito, requisitos, atributos, classificação e espécies",
+        "assuntos": [
+          "500"
+        ],
+        "cobertura": "assunto"
+      },
+      "DAD-05": {
+        "nome": "Agentes públicos: espécies, classificação, cargo, emprego e função públicos; deveres, direitos e responsabilidades",
+        "assuntos": [
+          "537"
+        ],
+        "cobertura": "assunto"
+      },
+      "DAD-06": {
+        "nome": "Poderes administrativos (hierárquico, disciplinar, regulamentar, de polícia) e uso e abuso do poder",
+        "assuntos": [
+          "515",
+          "1187"
+        ],
+        "cobertura": "assunto"
+      },
+      "DAD-07": {
+        "nome": "Controle na Administração Pública",
+        "assuntos": [
+          "527"
+        ],
+        "cobertura": "assunto"
+      }
+    },
+    "TrilhaVinculosIFFTecnico": {
+      "POR-01": {
+        "nome": "Compreensão e interpretação de texto",
+        "assuntos": [
+          "348"
+        ],
+        "cobertura": "assunto"
+      },
+      "POR-02": {
+        "nome": "Tipologia e gêneros textuais",
+        "assuntos": [
+          "3818"
+        ],
+        "cobertura": "assunto"
+      },
+      "POR-04": {
+        "nome": "Significação de palavras e expressões; relações de sinonímia e antonímia",
+        "assuntos": [
+          "338"
+        ],
+        "cobertura": "assunto"
+      },
+      "POR-05": {
+        "nome": "Figuras de linguagem",
+        "assuntos": [
+          "346"
+        ],
+        "cobertura": "assunto"
+      },
+      "POR-06": {
+        "nome": "Ortografia oficial",
+        "assuntos": [
+          "5629"
+        ],
+        "cobertura": "assunto"
+      },
+      "POR-07": {
+        "nome": "Acentuação gráfica",
+        "assuntos": [
+          "5628"
+        ],
+        "cobertura": "assunto"
+      },
+      "POR-09": {
+        "nome": "Morfologia: classes de palavras variáveis e invariáveis e seus empregos no texto",
+        "assuntos": [
+          "303"
+        ],
+        "cobertura": "assunto"
+      },
+      "POR-10": {
+        "nome": "Locuções verbais (perífrases verbais)",
+        "assuntos": [
+          "5641"
+        ],
+        "cobertura": "relacionado"
+      },
+      "POR-12": {
+        "nome": "Sintaxe: período simples e período composto por coordenação e subordinação",
+        "assuntos": [
+          "317"
+        ],
+        "cobertura": "assunto"
+      },
+      "POR-13": {
+        "nome": "Concordância verbal e nominal",
+        "assuntos": [
+          "335"
+        ],
+        "cobertura": "assunto"
+      },
+      "POR-14": {
+        "nome": "Regência verbal e nominal",
+        "assuntos": [
+          "332"
+        ],
+        "cobertura": "assunto"
+      },
+      "POR-15": {
+        "nome": "Uso da crase",
+        "assuntos": [
+          "333"
+        ],
+        "cobertura": "assunto"
+      },
+      "POR-16": {
+        "nome": "Colocação pronominal",
+        "assuntos": [
+          "330"
+        ],
+        "cobertura": "assunto"
+      },
+      "POR-17": {
+        "nome": "Emprego dos sinais de pontuação e sua função no texto",
+        "assuntos": [
+          "294"
+        ],
+        "cobertura": "assunto"
+      },
+      "POR-18": {
+        "nome": "Elementos de coesão e função textual dos vocábulos",
+        "assuntos": [
+          "344"
+        ],
+        "cobertura": "relacionado"
+      },
+      "LEG-01": {
+        "nome": "CF/88 — Direitos e garantias fundamentais (art. 5º)",
+        "assuntos": [
+          "369"
+        ],
+        "cobertura": "assunto"
+      },
+      "LEG-02": {
+        "nome": "CF/88 — Da Administração Pública (arts. 37 a 41)",
+        "assuntos": [
+          "385"
+        ],
+        "cobertura": "assunto"
+      },
+      "LEG-03": {
+        "nome": "CF/88 — Educação, cultura e desporto (arts. 205 a 217); ciência, tecnologia e inovação (arts. 218 a 219-B)",
+        "assuntos": [
+          "467"
+        ],
+        "cobertura": "relacionado"
+      },
+      "LEG-04": {
+        "nome": "Lei nº 8.112/1990 — Provimento, vacância, remoção, redistribuição e substituição (arts. 5º a 39)",
+        "assuntos": [
+          "1133",
+          "1135"
+        ],
+        "cobertura": "relacionado"
+      },
+      "LEG-05": {
+        "nome": "Lei nº 8.112/1990 — Direitos e vantagens (arts. 40 a 115)",
+        "assuntos": [
+          "540"
+        ],
+        "cobertura": "relacionado"
+      },
+      "LEG-06": {
+        "nome": "Lei nº 8.112/1990 — Regime disciplinar (arts. 116 a 142)",
+        "assuntos": [
+          "1141"
+        ],
+        "cobertura": "assunto"
+      },
+      "LEG-07": {
+        "nome": "Lei nº 8.112/1990 — Processo administrativo disciplinar (arts. 143 a 182)",
+        "assuntos": [
+          "1142"
+        ],
+        "cobertura": "assunto"
+      },
+      "LEG-11": {
+        "nome": "Lei nº 9.784/1999 — Processo administrativo no âmbito da Administração Pública Federal",
+        "assuntos": [
+          "549"
+        ],
+        "cobertura": "assunto"
+      },
+      "LEG-12": {
+        "nome": "Lei nº 8.429/1992 (alterada pela Lei nº 14.230/2021) — Lei de Improbidade Administrativa",
+        "assuntos": [
+          "14844"
+        ],
+        "cobertura": "assunto"
+      },
+      "LEG-13": {
+        "nome": "Lei nº 12.527/2011 (Lei de Acesso à Informação) e Lei nº 13.709/2018 (LGPD)",
+        "assuntos": [
+          "4552"
+        ],
+        "cobertura": "relacionado"
+      },
+      "LEG-14": {
+        "nome": "Lei nº 14.133/2021 — Disposições gerais, Modalidades de licitação e Contratação direta",
+        "assuntos": [
+          "9622"
+        ],
+        "cobertura": "relacionado"
+      },
+      "LEG-16": {
+        "nome": "Estatuto da Pessoa com Deficiência (Lei nº 13.146/2015) e Acessibilidade (Leis nº 10.048/2000, 10.098/2000 e Decreto nº 5.296/2004)",
+        "assuntos": [
+          "5975",
+          "4959",
+          "5978"
+        ],
+        "cobertura": "assunto"
+      },
+      "ADM-01": {
+        "nome": "Princípios da Administração Pública e organização administrativa das instituições federais de ensino",
+        "assuntos": [
+          "498",
+          "5781"
+        ],
+        "cobertura": "relacionado"
+      },
+      "ADM-02": {
+        "nome": "Organização dos serviços e rotinas administrativas",
+        "assuntos": [
+          "3032",
+          "4639"
+        ],
+        "cobertura": "relacionado"
+      },
+      "ADM-03": {
+        "nome": "Planejamento e acompanhamento de projetos: etapas, atividades, prazos, recursos e resultados",
+        "assuntos": [
+          "2184",
+          "2183"
+        ],
+        "cobertura": "relacionado"
+      },
+      "ADM-04": {
+        "nome": "Mapeamento e padronização de rotinas; identificação de problemas e aperfeiçoamento dos serviços institucionais",
+        "assuntos": [
+          "1896",
+          "4227"
+        ],
+        "cobertura": "relacionado"
+      },
+      "ADM-05": {
+        "nome": "Qualidade no atendimento ao público, eficiência e uso de ferramentas digitais",
+        "assuntos": [
+          "2159"
+        ],
+        "cobertura": "relacionado"
+      },
+      "GDP-02": {
+        "nome": "Instrução e acompanhamento de processos, comunicação administrativa e sistemas institucionais",
+        "assuntos": [
+          "549"
+        ],
+        "cobertura": "relacionado"
+      },
+      "GDP-03": {
+        "nome": "Apoio à gestão de pessoas: rotinas de pessoal, registros funcionais, frequência e movimentação de servidores",
+        "assuntos": [
+          "1133",
+          "1135"
+        ],
+        "cobertura": "relacionado"
+      },
+      "GDP-04": {
+        "nome": "Capacitação, desenvolvimento de pessoas e relações de trabalho (trabalho em equipe e gestão de conflitos)",
+        "assuntos": [
+          "1890",
+          "1891"
+        ],
+        "cobertura": "relacionado"
+      },
+      "ORC-01": {
+        "nome": "Noções de orçamento público: receitas e despesas públicas",
+        "assuntos": [
+          "4226",
+          "1486",
+          "1493"
+        ],
+        "cobertura": "assunto"
+      },
+      "ORC-02": {
+        "nome": "Execução orçamentária e financeira: empenho, liquidação, pagamento, acompanhamento e registros",
+        "assuntos": [
+          "1493"
+        ],
+        "cobertura": "relacionado"
+      },
+      "ORC-03": {
+        "nome": "Compras públicas: planejamento das contratações e procedimentos de aquisição (Lei nº 14.133/2021)",
+        "assuntos": [
+          "9622"
+        ],
+        "cobertura": "relacionado"
+      },
+      "ORC-04": {
+        "nome": "Contratos administrativos: acompanhamento da execução contratual e recebimento de materiais e serviços (Lei nº 14.133/2021)",
+        "assuntos": [
+          "9623"
+        ],
+        "cobertura": "relacionado"
+      }
     }
   },
   "revisaoCorrespondenciasEm": "2026-11-05"

@@ -40,8 +40,10 @@
   const ehTJSP = s => /tjsp/.test(normal(s.plano && s.plano.concurso)) && /escrevente/.test(normal(s.plano.concurso)) && /2026/.test(s.plano.concurso) && origemCompativel(s,'edt-mqifhb2v-yh9ym');
   const ehTRT4 = s => /trt4/.test(normal(s.plano && s.plano.concurso)) && /tecnico/.test(normal(s.plano.concurso)) && /administrativ/.test(normal(s.plano.concurso)) && !/policia/.test(normal(s.plano.concurso)) && /2026/.test(s.plano.concurso) && origemCompativel(s,'edt-mqhyvmmq-v1pj6');
   const ehTRT4Analista = s => /trt4/.test(normal(s.plano && s.plano.concurso)) && /analistajudiciarioareajudiciaria(?:edital)?2026$/.test(normal(s.plano.concurso)) && origemCompativel(s,'edital-trt4-analista-judiciaria-2026');
-  const bancasCaderno = s => ehTRT4(s) || ehTRT4Analista(s) ? '92' : ehTJSP(s) ? '252,982,102' : '982,92';
-  const rotuloBancas = s => ehTRT4(s) || ehTRT4Analista(s) ? 'FCC' : ehTJSP(s) ? 'Vunesp + AOCP + FGV' : 'AOCP + FCC';
+  const ehIFFAnalista = s => /iff/.test(normal(s.plano && s.plano.concurso)) && /analistaemeducacao.*gestaopublica/.test(normal(s.plano.concurso)) && /2026/.test(s.plano.concurso) && origemCompativel(s,'edital-iff-analista-gestao-publica-2026');
+  const ehIFFTecnico = s => /iff/.test(normal(s.plano && s.plano.concurso)) && /tecnicoemeducacao.*administrativa/.test(normal(s.plano.concurso)) && /2026/.test(s.plano.concurso) && origemCompativel(s,'edital-iff-tecnico-administrativa-2026');
+  const bancasCaderno = s => ehIFFAnalista(s) || ehIFFTecnico(s) ? '982' : ehTRT4(s) || ehTRT4Analista(s) ? '92' : ehTJSP(s) ? '252,982,102' : '982,92';
+  const rotuloBancas = s => ehIFFAnalista(s) || ehIFFTecnico(s) ? 'Instituto AOCP' : ehTRT4(s) || ehTRT4Analista(s) ? 'FCC' : ehTJSP(s) ? 'Vunesp + AOCP + FGV' : 'AOCP + FCC';
   function rotuloFiltroGran(state,t) {
     const ls=t.vinculos && t.vinculos.links || [];
     if(ls.some(l=>l.semResultadosNoRecorte)) return 'Sem questões no recorte selecionado';
@@ -64,7 +66,7 @@
     return '';
   }
   function grupos(state) {
-    const caderno = ehTRT4Analista(state) ? 'TrilhaVinculosTRT4Analista' : ehTRT4(state) ? 'TrilhaVinculosTRT4' : ehTJSP(state) ? 'TrilhaVinculosTJSP' : ehTrf2(state) ? 'TrilhaVinculosTRF2' : '';
+    const caderno = ehIFFAnalista(state) ? 'TrilhaVinculosIFFAnalista' : ehIFFTecnico(state) ? 'TrilhaVinculosIFFTecnico' : ehTRT4Analista(state) ? 'TrilhaVinculosTRT4Analista' : ehTRT4(state) ? 'TrilhaVinculosTRT4' : ehTJSP(state) ? 'TrilhaVinculosTJSP' : ehTrf2(state) ? 'TrilhaVinculosTRF2' : '';
     const vinculos = Object.entries(window[caderno] || {});
     const mapa = state.plano && state.plano.mapaEdital || {};
     return (state.disciplinas || []).filter(d => !d.removidoDoEdital).map(d => ({ nome: d.nome, topicos: (d.topicos || []).filter(t => !t.removidoDoEdital).map(t => {
@@ -144,7 +146,7 @@
       '<section class="card caderno-intro"><strong>Como usar</strong><p>Abra as questões de cada subtópico. Em <b>Editar caderno</b>, adicione links do NotebookLM ou de outras plataformas.</p><p>Passe o mouse nas logos para identificar a plataforma e o recorte. No celular, toque na logo para abrir. TEC e Qconcursos abrem por assunto; banca, período e outros critérios podem ser ajustados na plataforma.</p>' +
       (state.cadernoConsulta ? '<p>Para salvar seus links, inicie este plano.</p>' : '') + '</section>' +
       '<div class="card caderno-controles"><input id="trilha-busca" type="search" aria-label="Buscar disciplina ou subtópico" placeholder="Buscar disciplina ou subtópico…">' +
-      (ehTrf2(state) || ehTJSP(state) || ehTRT4(state) || ehTRT4Analista(state) ? '<span class="caderno-banca-fixa">Gran: <strong>' + rotuloBancas(state) + '</strong> · TEC e Qconcursos: por assunto</span>' : '') +
+      (ehTrf2(state) || ehTJSP(state) || ehTRT4(state) || ehTRT4Analista(state) || ehIFFAnalista(state) || ehIFFTecnico(state) ? '<span class="caderno-banca-fixa">Gran: <strong>' + rotuloBancas(state) + '</strong> · TEC e Qconcursos: por assunto</span>' : '') +
       '<button type="button" id="caderno-editar" class="botao-mini botao-secundario" aria-pressed="' + (edicaoPlano === chaveCaderno(state) && !!edicaoPlano) + '">' + (edicaoPlano === chaveCaderno(state) && edicaoPlano ? 'Concluir edição' : 'Editar caderno') + '</button><button type="button" id="caderno-imprimir" class="botao-mini botao-quieto">Imprimir / PDF</button></div>' +
       '<div id="trilha-grupos">' + gs.map((g,i) => '<details class="card trilha-grupo" id="caderno-disc-' + i + '"' + ((disciplinasAbertas.get(chaveCaderno(state)) || new Set()).has(i) ? ' open' : '') + '><summary class="caderno-sec-head"><div><small>' + String(i+1).padStart(2,'0') + ' / ' + gs.length + (g.tipo ? ' · ' + esc(g.tipo) : '') + '</small><h2>' + esc(g.nome) + ' <span class="caderno-contagem">(' + g.topicos.length + ' subtópicos)</span></h2></div></summary><p class="sub">Escolha o subtópico e resolva quantas questões quiser.</p>' + g.topicos.map(t => {
         const ls = links(state,t);
@@ -253,7 +255,7 @@
       const fallback = { chave: chavePlano, alternativas: [chavePlano], nome: topicoNome || topicoId, vinculos: null, qconcursos: null, tec: null };
       encontrados = [fallback];
     }
-    const temBancaFixa = state && state.plano && (ehTrf2(state) || ehTJSP(state) || ehTRT4(state) || ehTRT4Analista(state));
+    const temBancaFixa = state && state.plano && (ehTrf2(state) || ehTJSP(state) || ehTRT4(state) || ehTRT4Analista(state) || ehIFFAnalista(state) || ehIFFTecnico(state));
     const bancas = temBancaFixa ? rotuloBancas(state) : '';
     return {
       rotuloBancas: bancas,

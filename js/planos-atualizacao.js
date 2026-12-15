@@ -27,6 +27,7 @@
     if (/trf3/.test(n)) return 'assets/carreiras/logo-trf3.png';
     if (/ufrj/.test(n)) return 'assets/carreiras/logo-ufrj.png';
     if (/ifrj/.test(n)) return 'assets/carreiras/capa-ifrj-assistente.svg';
+    if (/iff|fluminense/.test(n)) return 'assets/carreiras/logo-iff.png';
     if (/inss/.test(n)) return 'assets/carreiras/capa-inss-tecnico.png';
     return '';
   }

@@ -2,14 +2,14 @@
 const fs = require('node:fs'), vm = require('node:vm'), path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const c = vm.createContext({window:{}, URL});
-for (const file of ['data/catalogo-editais.js','data/edital-tjsp-2026.js','data/edital-trt4-2026.js','data/edital-trt4-analista-2026.js','data/trilha-vinculos-trf2.js','data/caderno-tjsp.js','data/caderno-trt4.js','data/caderno-trt4-analista.js','data/caderno-tec.js','data/caderno-qconcursos.js'])
+for (const file of ['data/catalogo-editais.js','data/edital-tjsp-2026.js','data/edital-trt4-2026.js','data/edital-trt4-analista-2026.js','data/edital-iff-analista-2026.js','data/edital-iff-tecnico-2026.js','data/trilha-vinculos-trf2.js','data/caderno-tjsp.js','data/caderno-trt4.js','data/caderno-trt4-analista.js','data/caderno-iff-analista.js','data/caderno-iff-tecnico.js','data/caderno-tec.js','data/caderno-qconcursos.js'])
   vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),c);
 const w=c.window, normal=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
 function topicLinks(base,map,topic){
   const matches=Object.entries(map).filter(([,v])=>normal(v.nome)===normal(topic.nome));
   if(matches.length!==1)return [];
   const [id,v]=matches[0], key=Object.keys(w).find(k=>/^TrilhaVinculos/.test(k)&&w[k]===map);
-  const banca=/trt4/i.test(base.titulo)?'92':/tjsp/i.test(base.titulo)?'252,982,102':'982,92';
+  const banca=/iff/i.test(base.titulo)?'982':/trt4/i.test(base.titulo)?'92':/tjsp/i.test(base.titulo)?'252,982,102':'982,92';
   const links=(v.links||[]).map((l,i)=>{const u=new URL(l.url);u.searchParams.set('banca',banca);return {id:'gran-'+i,url:u.href,name:'Gran Questões',note:l.aviso||(!l.exact?'Categoria ampla':'' )};});
   const q=w.CadernoQconcursos.cadernos[key]?.[id],category=q&&normal(q.nome)===normal(topic.nome)&&w.CadernoQconcursos.categorias[q.categoria];
   if(category)links.push({id:'qconcursos',url:category.url,name:'Qconcursos',note:'Todas as bancas e anos. '+(q.cobertura==='assunto'?'':'Recorte relacionado: confira o conteúdo contemplado.')});
@@ -25,13 +25,15 @@ const notebooks=[
   [(w.CATALOGO_EDITAIS_BASE||[]).find(p=>p.id==='carreira-trf2-tjaa-2024'),w.TrilhaVinculosTRF2],
   [w.CadernoTJSPBase,w.TrilhaVinculosTJSP],
   [w.CadernoTRT4Base,w.TrilhaVinculosTRT4],
-  [w.CadernoTRT4AnalistaBase,w.TrilhaVinculosTRT4Analista]
+  [w.CadernoTRT4AnalistaBase,w.TrilhaVinculosTRT4Analista],
+  [w.CadernoIFFAnalistaBase,w.TrilhaVinculosIFFAnalista],
+  [w.CadernoIFFTecnicoBase,w.TrilhaVinculosIFFTecnico]
 ];
 const sources=[...notebooks,...(w.CATALOGO_EDITAIS_BASE||[]).filter(b=>!notebooks.some(([n])=>n.id===b.id)).map(b=>[b,{}])];
 const plans=sources.map(([base,map])=>{
   if(!base)throw Error('Plano ausente na fonte');
   const full=(w.CATALOGO_EDITAIS_BASE||[]).find(p=>p.id===base.id)||base;
-  const photoFallback=/trf2/i.test(base.titulo)?'assets/carreiras/logo-trf2.png':/tjsp/i.test(base.titulo)?'assets/carreiras/logo-tjsp.jpg':/trt4/i.test(base.titulo)?'assets/carreiras/logo-trt4.jpg':'';
+  const photoFallback=/trf2/i.test(base.titulo)?'assets/carreiras/logo-trf2.png':/tjsp/i.test(base.titulo)?'assets/carreiras/logo-tjsp.jpg':/trt4/i.test(base.titulo)?'assets/carreiras/logo-trt4.jpg':/iff/i.test(base.titulo)?'assets/carreiras/logo-iff.png':'';
   const webBase={...full,...base,foto:photoFallback||full.foto||base.foto||''};
   let logoAsset='';const photo=webBase.foto;
   if(photo){

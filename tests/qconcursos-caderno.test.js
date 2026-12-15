@@ -2,7 +2,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
 function carregar(){
  const c=vm.createContext({window:{},URL});
- for(const f of ['data/catalogo-editais.js','data/trilha-vinculos-trf2.js','data/caderno-tjsp.js','data/caderno-trt4.js','data/caderno-trt4-analista.js','data/caderno-qconcursos.js','js/trilha.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'..',f),'utf8'),c);
+ for(const f of ['data/catalogo-editais.js','data/trilha-vinculos-trf2.js','data/caderno-tjsp.js','data/caderno-trt4.js','data/caderno-trt4-analista.js','data/caderno-iff-analista.js','data/caderno-iff-tecnico.js','data/caderno-qconcursos.js','js/trilha.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'..',f),'utf8'),c);
  return c.window;
 }
 const w=carregar(),base=w.CATALOGO_EDITAIS_BASE.find(e=>e.id==='carreira-trf2-tjaa-2024');
@@ -44,7 +44,7 @@ test('edições diferentes e tópicos sem correspondência não recebem filtros 
  assert(primeiro.includes('Qconcursos: filtro deste subtópico ainda não verificado'));assert(!urls(primeiro).some(u=>u.hostname==='www.qconcursos.com'));
 });
 test('cada caderno conserva suas disciplinas, tópicos e dados ao renderizar duas plataformas',()=>{
- const bases=[base,w.CadernoTJSPBase,w.CadernoTRT4Base,w.CadernoTRT4AnalistaBase];
+ const bases=[base,w.CadernoTJSPBase,w.CadernoTRT4Base,w.CadernoTRT4AnalistaBase,w.CadernoIFFAnalistaBase,w.CadernoIFFTecnicoBase];
  for(const b of bases){const s={plano:{concurso:b.titulo,origemEditalId:b.id},disciplinas:b.disciplinas,links:[]},antes=JSON.stringify(s),html=w.Trilha.render(s);
   assert.equal((html.match(/class="trilha-topico"/g)||[]).length,b.disciplinas.flatMap(d=>d.topicos).length);assert.equal(JSON.stringify(s),antes);
   assert(urls(html).some(u=>u.hostname==='www.qconcursos.com'));assert(urls(html).some(u=>u.hostname==='questoes.grancursosonline.com.br'));

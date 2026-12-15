@@ -1,0 +1,1523 @@
+{
+  "verificadoEm": "2026-12-15",
+  "fonte": "https://rota-api.grancursosonline.com.br/open/assuntos/arvore",
+  "criterio": "Nome, hierarquia e acervo geral conferidos por categoria na árvore oficial do Gran. Não atesta contagens positivas em todos os recortes combinados de banca (Instituto AOCP), nível e anos.",
+  "resumo": {
+    "disciplinas": 6,
+    "topicos": 71,
+    "especifico": 68,
+    "amplo": 0,
+    "parcial": 3,
+    "pendente": 0
+  },
+  "vinculos": [
+    {
+      "disciplinaId": "POR",
+      "disciplina": "Língua Portuguesa",
+      "topicoId": "POR-01",
+      "topico": "Compreensão e interpretação de texto",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "403701",
+          "nome": "Interpretação de Texto",
+          "pai": 403587,
+          "questoesCatalogo": 254926
+        }
+      ]
+    },
+    {
+      "disciplinaId": "POR",
+      "disciplina": "Língua Portuguesa",
+      "topicoId": "POR-02",
+      "topico": "Tipologia e gêneros textuais",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "403703",
+          "nome": "Tipologias e Gêneros Textuais",
+          "pai": 403701,
+          "questoesCatalogo": 18355
+        }
+      ]
+    },
+    {
+      "disciplinaId": "POR",
+      "disciplina": "Língua Portuguesa",
+      "topicoId": "POR-03",
+      "topico": "Elementos de comunicação e variação linguística",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "419168",
+          "nome": "Elementos da comunicação",
+          "pai": 403701,
+          "questoesCatalogo": 409
+        },
+        {
+          "id": "403705",
+          "nome": "Variação Linguística",
+          "pai": 403701,
+          "questoesCatalogo": 913
+        }
+      ]
+    },
+    {
+      "disciplinaId": "POR",
+      "disciplina": "Língua Portuguesa",
+      "topicoId": "POR-04",
+      "topico": "Significação de palavras e expressões; relações de sinonímia e antonímia",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "409314",
+          "nome": "Semântica (significação das palavras)",
+          "pai": 403701,
+          "questoesCatalogo": 16368
+        }
+      ]
+    },
+    {
+      "disciplinaId": "POR",
+      "disciplina": "Língua Portuguesa",
+      "topicoId": "POR-05",
+      "topico": "Figuras de linguagem",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "409484",
+          "nome": "Figuras de linguagem",
+          "pai": 403709,
+          "questoesCatalogo": 8274
+        }
+      ]
+    },
+    {
+      "disciplinaId": "POR",
+      "disciplina": "Língua Portuguesa",
+      "topicoId": "POR-06",
+      "topico": "Ortografia oficial",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "419321",
+          "nome": "Ortografia",
+          "pai": 403613,
+          "questoesCatalogo": 22809
+        }
+      ]
+    },
+    {
+      "disciplinaId": "POR",
+      "disciplina": "Língua Portuguesa",
+      "topicoId": "POR-07",
+      "topico": "Acentuação gráfica",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "403612",
+          "nome": "Acentuação gráfica",
+          "pai": 419321,
+          "questoesCatalogo": 12384
+        }
+      ]
+    },
+    {
+      "disciplinaId": "POR",
+      "disciplina": "Língua Portuguesa",
+      "topicoId": "POR-08",
+      "topico": "Formação de palavras",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "403619",
+          "nome": "Formação das Palavras",
+          "pai": 403617,
+          "questoesCatalogo": 5051
+        }
+      ]
+    },
+    {
+      "disciplinaId": "POR",
+      "disciplina": "Língua Portuguesa",
+      "topicoId": "POR-09",
+      "topico": "Morfologia: classes de palavras variáveis e invariáveis e seus empregos no texto",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "419336",
+          "nome": "Classes de palavras (classes gramaticais)",
+          "pai": 403587,
+          "questoesCatalogo": 68229
+        }
+      ]
+    },
+    {
+      "disciplinaId": "POR",
+      "disciplina": "Língua Portuguesa",
+      "topicoId": "POR-10",
+      "topico": "Locuções verbais (perífrases verbais)",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "403639",
+          "nome": "Locuções e perífrases verbais",
+          "pai": 403628,
+          "questoesCatalogo": 396
+        }
+      ]
+    },
+    {
+      "disciplinaId": "POR",
+      "disciplina": "Língua Portuguesa",
+      "topicoId": "POR-11",
+      "topico": "Funções do “que” e do “se”",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "403677",
+          "nome": "Funções morfossintáticas da palavra QUE",
+          "pai": 403651,
+          "questoesCatalogo": 3888
+        },
+        {
+          "id": "403676",
+          "nome": "Funções morfossintáticas da palavra SE",
+          "pai": 403651,
+          "questoesCatalogo": 2266
+        }
+      ]
+    },
+    {
+      "disciplinaId": "POR",
+      "disciplina": "Língua Portuguesa",
+      "topicoId": "POR-12",
+      "topico": "Sintaxe: período simples e período composto por coordenação e subordinação",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "403652",
+          "nome": "Análise sintática",
+          "pai": 403651,
+          "questoesCatalogo": 19005
+        },
+        {
+          "id": "419436",
+          "nome": "A sintaxe do período composto",
+          "pai": 403651,
+          "questoesCatalogo": 10371
+        }
+      ]
+    },
+    {
+      "disciplinaId": "POR",
+      "disciplina": "Língua Portuguesa",
+      "topicoId": "POR-13",
+      "topico": "Concordância verbal e nominal",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "409455",
+          "nome": "Concordância verbal e nominal (sintaxe de concordância)",
+          "pai": 403651,
+          "questoesCatalogo": 17784
+        }
+      ]
+    },
+    {
+      "disciplinaId": "POR",
+      "disciplina": "Língua Portuguesa",
+      "topicoId": "POR-14",
+      "topico": "Regência verbal e nominal",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "409479",
+          "nome": "Sintaxe de regência",
+          "pai": 403651,
+          "questoesCatalogo": 9267
+        }
+      ]
+    },
+    {
+      "disciplinaId": "POR",
+      "disciplina": "Língua Portuguesa",
+      "topicoId": "POR-15",
+      "topico": "Uso da crase",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "403682",
+          "nome": "Emprego do sinal indicativo de crase",
+          "pai": 403651,
+          "questoesCatalogo": 14948
+        }
+      ]
+    },
+    {
+      "disciplinaId": "POR",
+      "disciplina": "Língua Portuguesa",
+      "topicoId": "POR-16",
+      "topico": "Colocação pronominal",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "409184",
+          "nome": "Colocação dos pronomes oblíquos átonos",
+          "pai": 403650,
+          "questoesCatalogo": 2001
+        }
+      ]
+    },
+    {
+      "disciplinaId": "POR",
+      "disciplina": "Língua Portuguesa",
+      "topicoId": "POR-17",
+      "topico": "Emprego dos sinais de pontuação e sua função no texto",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "403666",
+          "nome": "Pontuação",
+          "pai": 403651,
+          "questoesCatalogo": 25182
+        }
+      ]
+    },
+    {
+      "disciplinaId": "POR",
+      "disciplina": "Língua Portuguesa",
+      "topicoId": "POR-18",
+      "topico": "Elementos de coesão e função textual dos vocábulos",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "409551",
+          "nome": "Mecanismos de coesão textual",
+          "pai": 403711,
+          "questoesCatalogo": 10026
+        },
+        {
+          "id": "419307",
+          "nome": "Função textual dos vocábulos",
+          "pai": 409314,
+          "questoesCatalogo": 2722
+        }
+      ]
+    },
+    {
+      "disciplinaId": "POR",
+      "disciplina": "Língua Portuguesa",
+      "topicoId": "POR-19",
+      "topico": "Redação de correspondências oficiais",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "406881",
+          "nome": "Redação Oficial",
+          "pai": null,
+          "questoesCatalogo": 17073
+        }
+      ]
+    },
+    {
+      "disciplinaId": "LEG",
+      "disciplina": "Legislação",
+      "topicoId": "LEG-01",
+      "topico": "CF/88 — Direitos e garantias fundamentais (art. 5º)",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "405219",
+          "nome": "Direitos e deveres individuais e coletivos ou direitos e deveres individuais e coletivos; direito à vida, à liberdade, à igualdade,  à  segurança  e  à  propriedade (artigo 5º da CF)",
+          "pai": 405217,
+          "questoesCatalogo": 12972
+        }
+      ]
+    },
+    {
+      "disciplinaId": "LEG",
+      "disciplina": "Legislação",
+      "topicoId": "LEG-02",
+      "topico": "CF/88 — Da Administração Pública (arts. 37 a 41)",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "405240",
+          "nome": "Administração Pública (artigos 37 a 43 da CF)",
+          "pai": 405231,
+          "questoesCatalogo": 15609
+        }
+      ]
+    },
+    {
+      "disciplinaId": "LEG",
+      "disciplina": "Legislação",
+      "topicoId": "LEG-03",
+      "topico": "CF/88 — Educação, cultura e desporto (arts. 205 a 217); ciência, tecnologia e inovação (arts. 218 a 219-B)",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "405311",
+          "nome": "Da educação (artigos 205 a 214 da CF)",
+          "pai": 405306,
+          "questoesCatalogo": 3357
+        },
+        {
+          "id": "405312",
+          "nome": "Da cultura (artigos 215 a 216-A da CF)",
+          "pai": 405306,
+          "questoesCatalogo": 379
+        },
+        {
+          "id": "405313",
+          "nome": "Do desporto (artigo 217 da CF)",
+          "pai": 405306,
+          "questoesCatalogo": 102
+        },
+        {
+          "id": "405314",
+          "nome": "Da ciência, tecnologia e inovação ou ciência e tecnologia (artigos 218 a 219-B da CF)",
+          "pai": 405306,
+          "questoesCatalogo": 156
+        }
+      ]
+    },
+    {
+      "disciplinaId": "LEG",
+      "disciplina": "Legislação",
+      "topicoId": "LEG-04",
+      "topico": "Lei nº 8.112/1990 — Provimento, vacância, remoção, redistribuição e substituição (arts. 5º a 39)",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "404502",
+          "nome": "Título II - Do Provimento, Vacância, Remoção, Redistribuição e Substituição",
+          "pai": 404430,
+          "questoesCatalogo": 2627
+        }
+      ]
+    },
+    {
+      "disciplinaId": "LEG",
+      "disciplina": "Legislação",
+      "topicoId": "LEG-05",
+      "topico": "Lei nº 8.112/1990 — Direitos e vantagens (arts. 40 a 115)",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "404504",
+          "nome": "Título III - Dos Direitos e Vantagens",
+          "pai": 404430,
+          "questoesCatalogo": 2393
+        }
+      ]
+    },
+    {
+      "disciplinaId": "LEG",
+      "disciplina": "Legislação",
+      "topicoId": "LEG-06",
+      "topico": "Lei nº 8.112/1990 — Regime disciplinar (arts. 116 a 142)",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "404513",
+          "nome": "Título IV - Do Regime Disciplinar",
+          "pai": 404430,
+          "questoesCatalogo": 2782
+        }
+      ]
+    },
+    {
+      "disciplinaId": "LEG",
+      "disciplina": "Legislação",
+      "topicoId": "LEG-07",
+      "topico": "Lei nº 8.112/1990 — Processo administrativo disciplinar (arts. 143 a 182)",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "404519",
+          "nome": "Título V - Do Processo Administrativo Disciplinar",
+          "pai": 404430,
+          "questoesCatalogo": 910
+        }
+      ]
+    },
+    {
+      "disciplinaId": "LEG",
+      "disciplina": "Legislação",
+      "topicoId": "LEG-08",
+      "topico": "Lei nº 11.091/2005 — Plano de Carreira dos Cargos Técnico-Administrativos em Educação (PCCTAE)",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "400211",
+          "nome": "Lei nº 11.091/2005 - Dispõe sobre a estruturação do Plano de Carreira dos Cargos Técnico-Administrativos em Educação, no âmbito das Instituições Federais de Ensino vinculadas ao Ministério da Educação, e dá outras providências.",
+          "pai": 395699,
+          "questoesCatalogo": 603
+        }
+      ]
+    },
+    {
+      "disciplinaId": "LEG",
+      "disciplina": "Legislação",
+      "topicoId": "LEG-09",
+      "topico": "Lei nº 11.892/2008 — Rede Federal de Educação Profissional, Científica e Tecnológica e Institutos Federais",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "395965",
+          "nome": "Lei nº 11.892/2008 - Institui a Rede Federal de Educação Profissional, Científica e Tecnológica, cria os Institutos Federais de Educação, Ciência e Tecnologia, e dá outras providências.",
+          "pai": 395699,
+          "questoesCatalogo": 578
+        }
+      ]
+    },
+    {
+      "disciplinaId": "LEG",
+      "disciplina": "Legislação",
+      "topicoId": "LEG-10",
+      "topico": "LDB (Lei nº 9.394/1996) — Educação Profissional e Tecnológica (arts. 39 a 42) e Educação Superior (arts. 43 a 57)",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "430196",
+          "nome": "Da Educação Profissional e Tecnológica",
+          "pai": 430189,
+          "questoesCatalogo": 157
+        },
+        {
+          "id": "430197",
+          "nome": "Da Educação Superior",
+          "pai": 430189,
+          "questoesCatalogo": 267
+        }
+      ]
+    },
+    {
+      "disciplinaId": "LEG",
+      "disciplina": "Legislação",
+      "topicoId": "LEG-11",
+      "topico": "Lei nº 9.784/1999 — Processo administrativo no âmbito da Administração Pública Federal",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "404427",
+          "nome": "Processo Administrativo - Lei 9.784/99",
+          "pai": 404335,
+          "questoesCatalogo": 7366
+        }
+      ]
+    },
+    {
+      "disciplinaId": "LEG",
+      "disciplina": "Legislação",
+      "topicoId": "LEG-12",
+      "topico": "Lei nº 8.429/1992 (alterada pela Lei nº 14.230/2021) — Lei de Improbidade Administrativa",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "404431",
+          "nome": "Improbidade Administrativa - Lei 8.429/92 e suas alterações",
+          "pai": 404335,
+          "questoesCatalogo": 10811
+        }
+      ]
+    },
+    {
+      "disciplinaId": "LEG",
+      "disciplina": "Legislação",
+      "topicoId": "LEG-13",
+      "topico": "Lei nº 12.527/2011 (Lei de Acesso à Informação) e Lei nº 13.709/2018 (LGPD)",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "422277",
+          "nome": "Lei nº 12.527/2011 - Lei de Acesso à Informação",
+          "pai": 404533,
+          "questoesCatalogo": 6485
+        },
+        {
+          "id": "404802",
+          "nome": "Lei nº 13.709/2018 - Lei Geral de Proteção de Dados Pessoais (LGPD)",
+          "pai": 395770,
+          "questoesCatalogo": 4956
+        }
+      ]
+    },
+    {
+      "disciplinaId": "LEG",
+      "disciplina": "Legislação",
+      "topicoId": "LEG-14",
+      "topico": "Lei nº 14.133/2021 — Disposições gerais, Modalidades de licitação e Contratação direta",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "433219",
+          "nome": "Disposições Preliminares",
+          "pai": 429796,
+          "questoesCatalogo": 2162
+        },
+        {
+          "id": "433270",
+          "nome": "Disposições Gerais",
+          "pai": 429796,
+          "questoesCatalogo": 209
+        },
+        {
+          "id": "433228",
+          "nome": "Das Modalidades de Licitação",
+          "pai": 433226,
+          "questoesCatalogo": 1632
+        },
+        {
+          "id": "433241",
+          "nome": "Da Contratação Direta",
+          "pai": 433224,
+          "questoesCatalogo": 1466
+        }
+      ]
+    },
+    {
+      "disciplinaId": "LEG",
+      "disciplina": "Legislação",
+      "topicoId": "LEG-15",
+      "topico": "Decreto nº 1.171/1994 (Código de Ética) e Decreto nº 6.029/2007 (Sistema de Gestão da Ética)",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "404062",
+          "nome": "Decreto nº 1.171/94 - Código de Ética Profissional do Servidor Público Civil do Poder Executivo Federal",
+          "pai": 398088,
+          "questoesCatalogo": 8110
+        },
+        {
+          "id": "416552",
+          "nome": "Sistema de Gestão da Ética do Poder Executivo Federal - Decreto nº 6.029 de 2007",
+          "pai": 2538,
+          "questoesCatalogo": 165
+        }
+      ]
+    },
+    {
+      "disciplinaId": "LEG",
+      "disciplina": "Legislação",
+      "topicoId": "LEG-16",
+      "topico": "Estatuto da Pessoa com Deficiência (Lei nº 13.146/2015) e Acessibilidade (Leis nº 10.048/2000, 10.098/2000 e Decreto nº 5.296/2004)",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "433274",
+          "nome": "Lei nº 13.146/2015 - Estatuto da Pessoa com Deficiência",
+          "pai": null,
+          "questoesCatalogo": 6246
+        },
+        {
+          "id": "291373",
+          "nome": "Lei nº 10.048/2000 - Dá prioridade de atendimento às pessoas que especifica, e dá outras providências.",
+          "pai": 395701,
+          "questoesCatalogo": 170
+        },
+        {
+          "id": "395332",
+          "nome": "Lei nº 10.098/2000 -  Estabelece normas gerais e critérios básicos para a promoção da acessibilidade das pessoas portadoras de deficiência ou com mobilidade reduzida, e dá outras providências",
+          "pai": 395701,
+          "questoesCatalogo": 509
+        },
+        {
+          "id": "418882",
+          "nome": "Decreto nº 5.296/2004 - Regulamenta as Leis nos 10.048/2000, que dá Prioridade de Atendimento às Pessoas que Especifica, e 10.098/2000.",
+          "pai": 418540,
+          "questoesCatalogo": 176
+        }
+      ]
+    },
+    {
+      "disciplinaId": "LEG",
+      "disciplina": "Legislação",
+      "topicoId": "LEG-17",
+      "topico": "Libras — Lei nº 10.436/2002 e Decreto nº 5.626/2005",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "430231",
+          "nome": "Lei nº 10.436/2002 - Dispõe sobre a Língua Brasileira de Sinais - Libras e dá outras providências.",
+          "pai": 395701,
+          "questoesCatalogo": 356
+        },
+        {
+          "id": "418845",
+          "nome": "Decreto nº 5.626/2005 - dispõe sobre o uso e a difusão da LIBRAS nas instituições públicas.",
+          "pai": 418540,
+          "questoesCatalogo": 407
+        }
+      ]
+    },
+    {
+      "disciplinaId": "LEG",
+      "disciplina": "Legislação",
+      "topicoId": "LEG-18",
+      "topico": "Reserva de vagas nas instituições federais de ensino — Lei nº 12.711/2012 (alterada pela Lei nº 14.723/2023)",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "399632",
+          "nome": "Lei nº 12.711/2012 - Dispõe sobre o ingresso nas universidades federais e nas instituições federais de ensino técnico de nível médio e dá outras providências.",
+          "pai": 395770,
+          "questoesCatalogo": 110
+        },
+        {
+          "id": "433660",
+          "nome": "Lei nº14.723/2023 - Altera a Lei nº 12.711, de 29 de agosto de 2012, para dispor sobre o programa especial para o acesso às instituições federais de educação superior e de ensino técnico de nível médio de estudantes pretos, pardos, indígenas e quilombolas",
+          "pai": 429784,
+          "questoesCatalogo": 15
+        }
+      ]
+    },
+    {
+      "disciplinaId": "LEG",
+      "disciplina": "Legislação",
+      "topicoId": "LEG-19",
+      "topico": "Estatuto da Criança e do Adolescente (ECA) — Lei nº 8.069/1990",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "406376",
+          "nome": "Lei nº 8.069/1990 - Estatuto da Criança e do Adolescente / ECA",
+          "pai": null,
+          "questoesCatalogo": 22068
+        }
+      ]
+    },
+    {
+      "disciplinaId": "LEG",
+      "disciplina": "Legislação",
+      "topicoId": "LEG-20",
+      "topico": "SINAES (Lei nº 10.861/2004) e regulação da educação superior (Decreto nº 9.235/2017)",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "395563",
+          "nome": "Lei nº 10.861/2004 - Institui o Sistema Nacional de Avaliação da Educação Superior - SINAES",
+          "pai": 395701,
+          "questoesCatalogo": 147
+        },
+        {
+          "id": "419001",
+          "nome": "Decreto nº 9.235/2017 - Dispõe sobre o exercício das funções de regulação, supervisão e avaliação das instituições de educação superior e dos cursos superiores de graduação e de pós-graduação no sistema federal de ensino.",
+          "pai": 418540,
+          "questoesCatalogo": 52
+        }
+      ]
+    },
+    {
+      "disciplinaId": "APU",
+      "disciplina": "Administração Pública, Políticas Públicas e Governança",
+      "topicoId": "APU-01",
+      "topico": "Fundamentos da Administração Pública, modelos de Estado (patrimonial, burocrático, bem-estar, regulador) e Nova Administração Pública",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "403725",
+          "nome": "Evolução dos Modelos/Paradigmas de Gestão",
+          "pai": 403716,
+          "questoesCatalogo": 2478
+        },
+        {
+          "id": "426176",
+          "nome": "Reformas, Histórico e Evolução Administrativa",
+          "pai": 403716,
+          "questoesCatalogo": 1491
+        },
+        {
+          "id": "404545",
+          "nome": "Estado, Governo e Administração Pública",
+          "pai": 403716,
+          "questoesCatalogo": 2616
+        }
+      ]
+    },
+    {
+      "disciplinaId": "APU",
+      "disciplina": "Administração Pública, Políticas Públicas e Governança",
+      "topicoId": "APU-02",
+      "topico": "Políticas públicas: ciclo, indicadores, avaliação e fatores ligados à corrupção e à qualidade das políticas",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "426501",
+          "nome": "Gestão de Políticas Públicas",
+          "pai": 403716,
+          "questoesCatalogo": 2339
+        }
+      ]
+    },
+    {
+      "disciplinaId": "APU",
+      "disciplina": "Administração Pública, Políticas Públicas e Governança",
+      "topicoId": "APU-03",
+      "topico": "Governança pública, governabilidade, redes políticas, intermediação de interesses, Referencial do TCU (3ª ed.) e Accountability",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "403748",
+          "nome": "Governança, Governabilidade e Accountability",
+          "pai": 403716,
+          "questoesCatalogo": 2060
+        },
+        {
+          "id": "403755",
+          "nome": "Comunicação na Gestão Pública e Gestão de Redes Organizacionais",
+          "pai": 403716,
+          "questoesCatalogo": 411
+        },
+        {
+          "id": "426442",
+          "nome": "Intermediação de Interesses",
+          "pai": 426438,
+          "questoesCatalogo": 150
+        }
+      ]
+    },
+    {
+      "disciplinaId": "APU",
+      "disciplina": "Administração Pública, Políticas Públicas e Governança",
+      "topicoId": "APU-04",
+      "topico": "Fundamentos constitucionais da Gestão Pública e gestão de instituições públicas de ensino (PPP e tecnologias educacionais)",
+      "tipo": "parcial",
+      "motivo": "O item 3 do Anexo III reúne fundamentos constitucionais (já tratados em LEG-02/LEG-03) com gestão de instituições de ensino, PPP e tecnologias educacionais.",
+      "assuntos": [
+        {
+          "id": "405507",
+          "nome": "Projeto Político-Pedagógico (PPP)",
+          "pai": 405517,
+          "questoesCatalogo": 9432
+        },
+        {
+          "id": "405596",
+          "nome": "Tecnologias Educacionais",
+          "pai": 405487,
+          "questoesCatalogo": 3743
+        },
+        {
+          "id": "405497",
+          "nome": "Gestão Democrática",
+          "pai": 405488,
+          "questoesCatalogo": 4555
+        }
+      ]
+    },
+    {
+      "disciplinaId": "APU",
+      "disciplina": "Administração Pública, Políticas Públicas e Governança",
+      "topicoId": "APU-05",
+      "topico": "Processos participativos de gestão pública (conselhos, orçamento participativo, parcerias), Governo Aberto e Governo Digital",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "426531",
+          "nome": "Relações entre Políticas Públicas, Democracia, Participação Social, Governança, Descentralização e Gestão Local",
+          "pai": 426501,
+          "questoesCatalogo": 160
+        },
+        {
+          "id": "411849",
+          "nome": "Orçamento Participativo",
+          "pai": 411844,
+          "questoesCatalogo": 149
+        },
+        {
+          "id": "403749",
+          "nome": "Governo Eletrônico",
+          "pai": 403716,
+          "questoesCatalogo": 422
+        },
+        {
+          "id": "429785",
+          "nome": "Lei nº 14.129/2021 - Dispõe sobre princípios, regras e instrumentos para o Governo Digital e para o aumento da eficiência pública e altera a Lei nº 7.116, de 29 de agosto de 1983, a Lei nº 12.527, de 18 de novembro de 2011 (Lei de Acesso à Informação)",
+          "pai": 429784,
+          "questoesCatalogo": 179
+        }
+      ]
+    },
+    {
+      "disciplinaId": "APU",
+      "disciplina": "Administração Pública, Políticas Públicas e Governança",
+      "topicoId": "APU-06",
+      "topico": "Gestão por resultados na produção de serviços públicos",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "403774",
+          "nome": "Gestão por Resultados nos Serviços Públicos",
+          "pai": 403716,
+          "questoesCatalogo": 800
+        }
+      ]
+    },
+    {
+      "disciplinaId": "APU",
+      "disciplina": "Administração Pública, Políticas Públicas e Governança",
+      "topicoId": "APU-07",
+      "topico": "Inovação no setor público e Marco Legal de Ciência, Tecnologia e Inovação — Lei nº 13.243/2016",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "401538",
+          "nome": "Lei nº 13.243/2016 - Dispõe sobre estímulos ao desenvolvimento científico, à pesquisa, à capacitação científica e tecnológica e à inovação e altera a Lei no 10.973, de 2 de dezembro de 2004, a Lei no 6.815, de 19 de agosto de 1980, a Lei no 8.666, de 21 d",
+          "pai": 400383,
+          "questoesCatalogo": 77
+        },
+        {
+          "id": "425579",
+          "nome": "Criatividade e Inovação Organizacional",
+          "pai": 425568,
+          "questoesCatalogo": 281
+        }
+      ]
+    },
+    {
+      "disciplinaId": "APU",
+      "disciplina": "Administração Pública, Políticas Públicas e Governança",
+      "topicoId": "APU-08",
+      "topico": "Gestão de riscos no setor público (identificação, avaliação, tratamento) e IN Conjunta MP/CGU nº 01/2016",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "425816",
+          "nome": "Gestão de riscos",
+          "pai": 425813,
+          "questoesCatalogo": 197
+        }
+      ]
+    },
+    {
+      "disciplinaId": "APU",
+      "disciplina": "Administração Pública, Políticas Públicas e Governança",
+      "topicoId": "APU-09",
+      "topico": "Mudanças institucionais: conselhos, OS, OSCIP, agências reguladoras, agências executivas e consórcios públicos",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "407914",
+          "nome": "Organizações Sociais (OS  - Lei 9637/98)",
+          "pai": 404352,
+          "questoesCatalogo": 398
+        },
+        {
+          "id": "407920",
+          "nome": "Organizações da Sociedade Civil de Interesse Público (OSCIP - Lei 9790/98)",
+          "pai": 404352,
+          "questoesCatalogo": 334
+        },
+        {
+          "id": "404348",
+          "nome": "Agências Reguladoras",
+          "pai": 407854,
+          "questoesCatalogo": 761
+        },
+        {
+          "id": "404349",
+          "nome": "Agências Executivas",
+          "pai": 407854,
+          "questoesCatalogo": 137
+        },
+        {
+          "id": "404353",
+          "nome": "Consórcios Públicos (Lei 11.107/2005)",
+          "pai": 404342,
+          "questoesCatalogo": 780
+        }
+      ]
+    },
+    {
+      "disciplinaId": "ADM",
+      "disciplina": "Administração Geral, Estratégia, Processos e Projetos",
+      "topicoId": "ADM-01",
+      "topico": "Administração Geral e Pública: funções da administração (PODC), Administração por Objetivos e racionalização do trabalho",
+      "tipo": "parcial",
+      "motivo": "O Gran não possui filtro isolado de Racionalização do Trabalho em Administração Geral; o recorte cobre PODC, APO e convergências Adm. Geral/Pública.",
+      "assuntos": [
+        {
+          "id": "404674",
+          "nome": "Processo organizacional (PODC)",
+          "pai": 404572,
+          "questoesCatalogo": 6560
+        },
+        {
+          "id": "404581",
+          "nome": "Administração por objetivos (APO)",
+          "pai": 404579,
+          "questoesCatalogo": 263
+        },
+        {
+          "id": "417386",
+          "nome": "Convergências e Diferenças entre Gestão Pública e a Privada",
+          "pai": 403716,
+          "questoesCatalogo": 268
+        }
+      ]
+    },
+    {
+      "disciplinaId": "ADM",
+      "disciplina": "Administração Geral, Estratégia, Processos e Projetos",
+      "topicoId": "ADM-02",
+      "topico": "Planejamento e gestão estratégica, visão de futuro e planejamento estratégico governamental (diagnósticos e PES)",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "404609",
+          "nome": "Planejamento Estratégico",
+          "pai": 425402,
+          "questoesCatalogo": 1747
+        },
+        {
+          "id": "403777",
+          "nome": "Planejamento e Gestão Estratégica",
+          "pai": 403716,
+          "questoesCatalogo": 1160
+        },
+        {
+          "id": "425423",
+          "nome": "Planejamento Estratégico Situacional - PES",
+          "pai": 404608,
+          "questoesCatalogo": 54
+        }
+      ]
+    },
+    {
+      "disciplinaId": "ADM",
+      "disciplina": "Administração Geral, Estratégia, Processos e Projetos",
+      "topicoId": "ADM-03",
+      "topico": "Controle estratégico e gestão de desempenho",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "404618",
+          "nome": "Controle Estratégico",
+          "pai": 404608,
+          "questoesCatalogo": 403
+        },
+        {
+          "id": "404668",
+          "nome": "Avaliação do Desempenho",
+          "pai": 404659,
+          "questoesCatalogo": 2611
+        },
+        {
+          "id": "417298",
+          "nome": "Indicadores de desempenho",
+          "pai": 425538,
+          "questoesCatalogo": 945
+        }
+      ]
+    },
+    {
+      "disciplinaId": "ADM",
+      "disciplina": "Administração Geral, Estratégia, Processos e Projetos",
+      "topicoId": "ADM-04",
+      "topico": "Gestão de processos / gestão por processos e mapeamento de processos",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "404626",
+          "nome": "Gestão de processos",
+          "pai": 404571,
+          "questoesCatalogo": 3902
+        },
+        {
+          "id": "403775",
+          "nome": "Gestão de Processos",
+          "pai": 403716,
+          "questoesCatalogo": 750
+        }
+      ]
+    },
+    {
+      "disciplinaId": "ADM",
+      "disciplina": "Administração Geral, Estratégia, Processos e Projetos",
+      "topicoId": "ADM-05",
+      "topico": "Gestão de pessoas: cultura, aprendizagem e mudança organizacional",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "404659",
+          "nome": "Gestão de Pessoas",
+          "pai": 404571,
+          "questoesCatalogo": 13968
+        },
+        {
+          "id": "404617",
+          "nome": "Cultura organizacional",
+          "pai": 404571,
+          "questoesCatalogo": 2228
+        },
+        {
+          "id": "425643",
+          "nome": "Aprendizagem Organizacional",
+          "pai": 425641,
+          "questoesCatalogo": 421
+        },
+        {
+          "id": "425568",
+          "nome": "Gestão de Mudanças",
+          "pai": 404571,
+          "questoesCatalogo": 884
+        }
+      ]
+    },
+    {
+      "disciplinaId": "ADM",
+      "disciplina": "Administração Geral, Estratégia, Processos e Projetos",
+      "topicoId": "ADM-06",
+      "topico": "Comunicação organizacional (interna e externa), relacionamento interpessoal, trabalho em equipe, mediação e gestão de conflitos",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "425506",
+          "nome": "Comunicação",
+          "pai": 404571,
+          "questoesCatalogo": 2995
+        },
+        {
+          "id": "404669",
+          "nome": "Trabalho em Equipe",
+          "pai": 404571,
+          "questoesCatalogo": 3614
+        },
+        {
+          "id": "404663",
+          "nome": "Gestão de Conflitos",
+          "pai": 404571,
+          "questoesCatalogo": 1241
+        }
+      ]
+    },
+    {
+      "disciplinaId": "ADM",
+      "disciplina": "Administração Geral, Estratégia, Processos e Projetos",
+      "topicoId": "ADM-07",
+      "topico": "Gestão de projetos",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "404636",
+          "nome": "Gestão de Projetos",
+          "pai": 404571,
+          "questoesCatalogo": 4774
+        }
+      ]
+    },
+    {
+      "disciplinaId": "ADM",
+      "disciplina": "Administração Geral, Estratégia, Processos e Projetos",
+      "topicoId": "ADM-08",
+      "topico": "Sistemas e gestão da informação no setor público: suporte decisório, inteligência organizacional, transparência e organização de dados",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "425812",
+          "nome": "Sistemas de Gestão e de Informação",
+          "pai": 404571,
+          "questoesCatalogo": 271
+        },
+        {
+          "id": "425640",
+          "nome": "Conceitos de Dados, Informação e Conhecimento",
+          "pai": 417254,
+          "questoesCatalogo": 104
+        },
+        {
+          "id": "404631",
+          "nome": "Processo Decisório",
+          "pai": 404571,
+          "questoesCatalogo": 2325
+        }
+      ]
+    },
+    {
+      "disciplinaId": "ADM",
+      "disciplina": "Administração Geral, Estratégia, Processos e Projetos",
+      "topicoId": "ADM-09",
+      "topico": "Temas emergentes em Gestão Pública: sustentabilidade, gestão ambiental, terceiro setor, responsabilidade social, qualidade, inovação e empreendedorismo",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "417247",
+          "nome": "Gestão da Qualidade",
+          "pai": 404571,
+          "questoesCatalogo": 5066
+        },
+        {
+          "id": "417324",
+          "nome": "Gestão da Inovação e Empreendedorismo",
+          "pai": 404571,
+          "questoesCatalogo": 385
+        },
+        {
+          "id": "403767",
+          "nome": "Empreendedorismo na Gestão Pública",
+          "pai": 403716,
+          "questoesCatalogo": 383
+        },
+        {
+          "id": "403475",
+          "nome": "Desenvolvimento Sustentável",
+          "pai": 61,
+          "questoesCatalogo": 1818
+        },
+        {
+          "id": "403398",
+          "nome": "Gestão Ambiental",
+          "pai": 1100,
+          "questoesCatalogo": 2667
+        },
+        {
+          "id": "404352",
+          "nome": "Entidades Paraestatais e o Terceiro Setor",
+          "pai": 404342,
+          "questoesCatalogo": 1683
+        }
+      ]
+    },
+    {
+      "disciplinaId": "ADM",
+      "disciplina": "Administração Geral, Estratégia, Processos e Projetos",
+      "topicoId": "ADM-10",
+      "topico": "Direito Público, Democracia, Ética e Cidadania; Homem, Cultura e Sociedade; Código de Ética do Profissional de Administração",
+      "tipo": "parcial",
+      "motivo": "O tema Homem, Cultura e Sociedade é interdisciplinar sem categoria específica na árvore de Administração do Gran.",
+      "assuntos": [
+        {
+          "id": "430282",
+          "nome": "Código de Ética do Administrador",
+          "pai": 404571,
+          "questoesCatalogo": 69
+        },
+        {
+          "id": "398176",
+          "nome": "Democracia e cidadania na sociedade contemporânea",
+          "pai": 1230,
+          "questoesCatalogo": 251
+        }
+      ]
+    },
+    {
+      "disciplinaId": "AFO",
+      "disciplina": "Orçamento e Finanças Públicas (AFO)",
+      "topicoId": "AFO-01",
+      "topico": "Orçamento Público: conceitos, princípios orçamentários e ciclo orçamentário",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "405630",
+          "nome": "Orçamento Público",
+          "pai": 405626,
+          "questoesCatalogo": 2910
+        },
+        {
+          "id": "405640",
+          "nome": "Princípios Orçamentários",
+          "pai": 405626,
+          "questoesCatalogo": 4208
+        },
+        {
+          "id": "405637",
+          "nome": "Ciclo ou Processo Orçamentário",
+          "pai": 405626,
+          "questoesCatalogo": 2750
+        }
+      ]
+    },
+    {
+      "disciplinaId": "AFO",
+      "disciplina": "Orçamento e Finanças Públicas (AFO)",
+      "topicoId": "AFO-02",
+      "topico": "Técnicas orçamentárias: orçamento-programa e orçamento base-zero",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "411848",
+          "nome": "Orçamento-Programa ou Moderno",
+          "pai": 411844,
+          "questoesCatalogo": 634
+        },
+        {
+          "id": "411847",
+          "nome": "Orçamento de Base Zero ou por Estratégia",
+          "pai": 411844,
+          "questoesCatalogo": 280
+        }
+      ]
+    },
+    {
+      "disciplinaId": "AFO",
+      "disciplina": "Orçamento e Finanças Públicas (AFO)",
+      "topicoId": "AFO-03",
+      "topico": "Regimes contábeis e Patrimônio Público",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "412213",
+          "nome": "Regimes Contábeis",
+          "pai": 412174,
+          "questoesCatalogo": 716
+        },
+        {
+          "id": "405710",
+          "nome": "Patrimônio Público",
+          "pai": 412174,
+          "questoesCatalogo": 1434
+        }
+      ]
+    },
+    {
+      "disciplinaId": "AFO",
+      "disciplina": "Orçamento e Finanças Públicas (AFO)",
+      "topicoId": "AFO-04",
+      "topico": "Receita pública e Despesa pública",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "405642",
+          "nome": "Receita Pública",
+          "pai": 405626,
+          "questoesCatalogo": 5160
+        },
+        {
+          "id": "405648",
+          "nome": "Despesa Pública",
+          "pai": 405626,
+          "questoesCatalogo": 8146
+        }
+      ]
+    },
+    {
+      "disciplinaId": "AFO",
+      "disciplina": "Orçamento e Finanças Públicas (AFO)",
+      "topicoId": "AFO-05",
+      "topico": "Lei nº 4.320/1964 — Normas Gerais de Direito Financeiro",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "412033",
+          "nome": "Lei nº 4.320/64 - Normas Gerais de Direito Financeiro",
+          "pai": 405626,
+          "questoesCatalogo": 1443
+        }
+      ]
+    },
+    {
+      "disciplinaId": "AFO",
+      "disciplina": "Orçamento e Finanças Públicas (AFO)",
+      "topicoId": "AFO-06",
+      "topico": "Lei Complementar nº 101/2000 — Lei de Responsabilidade Fiscal (LRF)",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "405659",
+          "nome": "Lei Complementar nº 101/2000 (Lei de Responsabilidade Fiscal - LRF)",
+          "pai": 405626,
+          "questoesCatalogo": 11656
+        }
+      ]
+    },
+    {
+      "disciplinaId": "DAD",
+      "disciplina": "Licitações, Contratos e Direito Administrativo",
+      "topicoId": "DAD-01",
+      "topico": "Compras na Administração Pública: modalidades, dispensa, inexigibilidade (Lei nº 14.133/2021) e Pregão Eletrônico (Decreto nº 10.024/2019)",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "433228",
+          "nome": "Das Modalidades de Licitação",
+          "pai": 433226,
+          "questoesCatalogo": 1632
+        },
+        {
+          "id": "433241",
+          "nome": "Da Contratação Direta",
+          "pai": 433224,
+          "questoesCatalogo": 1466
+        },
+        {
+          "id": "408308",
+          "nome": "Pregão Eletrônico - Decreto n. 10.024/2019 (Revogou Decreto n. 5450/05)",
+          "pai": 404482,
+          "questoesCatalogo": 463
+        }
+      ]
+    },
+    {
+      "disciplinaId": "DAD",
+      "disciplina": "Licitações, Contratos e Direito Administrativo",
+      "topicoId": "DAD-02",
+      "topico": "Planejamento da contratação: Fase preparatória, Termo de Referência e Projeto Básico",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "433227",
+          "nome": "Da Instrução do Processo Licitatório",
+          "pai": 433226,
+          "questoesCatalogo": 492
+        },
+        {
+          "id": "422489",
+          "nome": "Capítulo V - Do projeto básico e do termo de referência",
+          "pai": 422481,
+          "questoesCatalogo": 26
+        },
+        {
+          "id": "416911",
+          "nome": "Termo de Referência ou Projeto Básico",
+          "pai": 416921,
+          "questoesCatalogo": 26
+        }
+      ]
+    },
+    {
+      "disciplinaId": "DAD",
+      "disciplina": "Licitações, Contratos e Direito Administrativo",
+      "topicoId": "DAD-03",
+      "topico": "Gestão e fiscalização de contratos administrativos (Lei nº 14.133/2021)",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "433253",
+          "nome": "Dos Contratos Administrativos",
+          "pai": 429796,
+          "questoesCatalogo": 2666
+        }
+      ]
+    },
+    {
+      "disciplinaId": "DAD",
+      "disciplina": "Licitações, Contratos e Direito Administrativo",
+      "topicoId": "DAD-04",
+      "topico": "Atos administrativos: conceito, requisitos, atributos, classificação e espécies",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "404372",
+          "nome": "Atos Administrativos",
+          "pai": 404335,
+          "questoesCatalogo": 14944
+        }
+      ]
+    },
+    {
+      "disciplinaId": "DAD",
+      "disciplina": "Licitações, Contratos e Direito Administrativo",
+      "topicoId": "DAD-05",
+      "topico": "Agentes públicos: espécies, classificação, cargo, emprego e função públicos; deveres, direitos e responsabilidades",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "404354",
+          "nome": "Agentes Públicos",
+          "pai": 404335,
+          "questoesCatalogo": 9384
+        }
+      ]
+    },
+    {
+      "disciplinaId": "DAD",
+      "disciplina": "Licitações, Contratos e Direito Administrativo",
+      "topicoId": "DAD-06",
+      "topico": "Poderes administrativos (hierárquico, disciplinar, regulamentar, de polícia) e uso e abuso do poder",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "404363",
+          "nome": "Poderes da Administração",
+          "pai": 404335,
+          "questoesCatalogo": 8708
+        }
+      ]
+    },
+    {
+      "disciplinaId": "DAD",
+      "disciplina": "Licitações, Contratos e Direito Administrativo",
+      "topicoId": "DAD-07",
+      "topico": "Controle na Administração Pública",
+      "tipo": "especifico",
+      "motivo": "",
+      "assuntos": [
+        {
+          "id": "404409",
+          "nome": "Controle da Administração",
+          "pai": 404335,
+          "questoesCatalogo": 3420
+        }
+      ]
+    }
+  ]
+}

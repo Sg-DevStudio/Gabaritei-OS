@@ -149,6 +149,8 @@
     if (window.EditalTJSP2026) e = window.EditalTJSP2026.atualizarCatalogo(e);
     if (window.EditalTRT42026) e = window.EditalTRT42026.atualizarCatalogo(e);
     if (window.EditalTRT4Analista2026) e = window.EditalTRT4Analista2026.atualizarCatalogo(e);
+    if (window.EditalIFFAnalista2026) e = window.EditalIFFAnalista2026.atualizarCatalogo(e);
+    if (window.EditalIFFTecnico2026) e = window.EditalIFFTecnico2026.atualizarCatalogo(e);
     const c = corrigirClassificacaoCatalogo(e);
     if (!c.foto && window.PlanosAtualizacao) c.foto = window.PlanosAtualizacao.foto(c);
     if (window.Store && window.Store.normalizarAcentosEdital) window.Store.normalizarAcentosEdital(c);
@@ -13908,6 +13910,12 @@
     }
     if (/trt4.*analistajudiciarioareajudiciaria(?:edital)?2026$/.test(String(titulo).normalize('NFD').replace(/[^a-zA-Z0-9]/g,'').toLowerCase()) && window.CadernoTRT4AnalistaBase && (!origemCaderno || origemCaderno === window.CadernoTRT4AnalistaBase.id)) {
       view.disciplinas = window.CadernoTRT4AnalistaBase.disciplinas;
+    }
+    if (/iff.*analistaemeducacao.*gestaopublica.*2026/.test(String(titulo).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9]/g,'').toLowerCase()) && window.CadernoIFFAnalistaBase && (!origemCaderno || origemCaderno === window.CadernoIFFAnalistaBase.id)) {
+      view.disciplinas = window.CadernoIFFAnalistaBase.disciplinas;
+    }
+    if (/iff.*tecnicoemeducacao.*administrativa.*2026/.test(String(titulo).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9]/g,'').toLowerCase()) && window.CadernoIFFTecnicoBase && (!origemCaderno || origemCaderno === window.CadernoIFFTecnicoBase.id)) {
+      view.disciplinas = window.CadernoIFFTecnicoBase.disciplinas;
     }
     return view;
   }

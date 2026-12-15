@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
-function carregar(){const c=vm.createContext({window:{},URL});for(const f of ['data/catalogo-editais.js','data/trilha-vinculos-trf2.js','data/caderno-tjsp.js','data/caderno-trt4.js','data/caderno-trt4-analista.js','data/caderno-qconcursos.js','data/caderno-tec.js','js/trilha.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'..',f),'utf8'),c);return c.window;}
+function carregar(){const c=vm.createContext({window:{},URL});for(const f of ['data/catalogo-editais.js','data/trilha-vinculos-trf2.js','data/caderno-tjsp.js','data/caderno-trt4.js','data/caderno-trt4-analista.js','data/caderno-iff-analista.js','data/caderno-iff-tecnico.js','data/caderno-qconcursos.js','data/caderno-tec.js','js/trilha.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'..',f),'utf8'),c);return c.window;}
 const w=carregar(),b=w.CATALOGO_EDITAIS_BASE.find(e=>e.id==='carreira-trf2-tjaa-2024');
 const estado=()=>({plano:{concurso:b.titulo,origemEditalId:b.id},disciplinas:[{id:'p',nome:'Português',topicos:[{id:'r',nome:'Regência verbal e nominal e emprego da crase'}]}],links:[]});
 const tecUrls=h=>[...h.matchAll(/href="(https:[^"]+)"/g)].map(m=>new URL(m[1].replaceAll('&amp;','&'))).filter(u=>u.hostname==='www.tecconcursos.com.br');
