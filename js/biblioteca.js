@@ -154,7 +154,10 @@
         );
       await M.marcarPendente(m, editado ? 'edicao' : 'original');
     }
-    await M.sincronizarMaterial(m, persistir);
+    const vinculo = (m.vinculos || [])[0];
+    const plano = (ctx.state.planos || []).find(p => p.id === vinculo?.planoId);
+    const disciplina = plano?.disciplinas?.find(d => d.id === vinculo?.disciplinaId);
+    await M.sincronizarMaterial(m, persistir, disciplina?.nome);
   }
   async function backup(status) {
     const { cliente, pastaId } = await drive();

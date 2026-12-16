@@ -3233,6 +3233,19 @@
       '</div></div></section>';
   }
 
+  function oferecerPdfAoIniciar(assunto) {
+    if (assunto.topicoId === ID_SIM_TIMER || !window.GabariteiMateriais ||
+        window.GabariteiMateriais.materiaisDoTopico(state.materiais || [], assunto.planoId, assunto.disciplinaId, assunto.topicoId).length) return;
+    const modal = abrirModal('<h3>Estudar com PDF?</h3><p>Este assunto ainda não tem PDF vinculado. Quer adicionar um material para estudar na plataforma?</p><div class="modal-acoes"><button type="button" class="botao-quieto" id="timer-pdf-depois">Agora não</button><button type="button" id="timer-pdf-adicionar">Adicionar PDF</button></div>');
+    modal.querySelector('#timer-pdf-depois').onclick = fecharModal;
+    modal.querySelector('#timer-pdf-adicionar').onclick = function () {
+      window.__qiaPdfPendente = assunto;
+      fecharModal();
+      if (location.hash === '#cadernos') render();
+      else location.hash = '#cadernos';
+    };
+  }
+
   function ligarTimer(raiz) {
     const display = raiz.querySelector('#timer-display');
     const arco = raiz.querySelector('#timer-arco');
@@ -3359,12 +3372,14 @@
           }
           prepararAudio();
           pedirPermissaoNotificacao();
+          const assuntoPdf = { planoId: state.planoAtivoId, disciplinaId: selDisc?.value, topicoId: selTop.value };
           window.Timer.iniciar(selTop.value, modoEscolhido, { limiteMin, blocoId: timerBlocoPendente, revisaoId: timerRevisaoPendente });
           timerPreselecao = null;
           timerBlocoPendente = null;
           timerRevisaoPendente = null;
           timerLimitePendente = null;
           render();
+          oferecerPdfAoIniciar(assuntoPdf);
         };
         acoes.innerHTML = '<button id="t-iniciar">Iniciar</button>';
         acoes.querySelector('#t-iniciar').addEventListener('click', iniciarTimer);
@@ -3577,9 +3592,11 @@
           if (limiteEl && limiteEl.value && (!limiteMin || limiteMin < 1 || limiteMin > 720)) { toast('Informe um tempo máximo entre 1 e 720 minutos.', 'erro'); return; }
           prepararAudio();
           pedirPermissaoNotificacao();
+          const assuntoPdf = { planoId: state.planoAtivoId, disciplinaId: selDisc.value, topicoId: selTop.value };
           window.Timer.iniciar(selTop.value, modoEscolhido, { limiteMin: limiteMin });
           timerPreselecao = null;
           desenhar();
+          oferecerPdfAoIniciar(assuntoPdf);
         });
       }
     }

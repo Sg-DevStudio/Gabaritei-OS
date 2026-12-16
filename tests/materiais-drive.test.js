@@ -71,6 +71,16 @@ test('cliente Google Drive cria pasta Gabaritei OS/Materiais, envia, detecta con
   assert.ok(chamadas.every((c) => c.opts.redirect === 'error'));
 });
 
+test('pasta da disciplina é criada dentro de Materiais e reutilizada quando existe', async () => {
+  const chamadas = [];
+  const respostas = [Response.json({ files: [] }), Response.json({ id: 'disc_12345678' }), Response.json({ files: [{ id: 'disc_12345678' }] })];
+  const cliente = M.criarClienteDrive('teste', async (url, opts) => { chamadas.push({ url: new URL(url), opts }); return respostas.shift(); });
+  assert.equal(await cliente.garantirPastaDisciplina('materiais_123', 'Direito Administrativo'), 'disc_12345678');
+  assert.deepEqual(JSON.parse(chamadas[1].opts.body).parents, ['materiais_123']);
+  assert.equal(await cliente.garantirPastaDisciplina('materiais_123', 'Direito Administrativo'), 'disc_12345678');
+  assert.equal(chamadas.length, 3);
+});
+
 test('aplicarMarcacoesNoPdf grava marca-texto, sublinhado, caneta e nota real dentro do arquivo PDF', async () => {
   const PDFLib = carregarPdfLib();
   const baseDoc = await PDFLib.PDFDocument.create();

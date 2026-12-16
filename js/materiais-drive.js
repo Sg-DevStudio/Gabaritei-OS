@@ -271,6 +271,10 @@
       return buscarOuCriarPasta(PASTA_MATERIAIS, raizId);
     }
 
+    async function garantirPastaDisciplina(pastaId, nome) {
+      return nome ? buscarOuCriarPasta(String(nome).trim().slice(0, 120), pastaId) : pastaId;
+    }
+
     async function enviarNovoPdf(dados, nome, folderId, mime = 'application/pdf') {
       const bytes = await paraUint8(dados);
       const boundary = 'gabaritei_' + Date.now().toString(36);
@@ -366,7 +370,7 @@
       return res.files || [];
     }
 
-    return { garantirPasta, enviarNovoPdf, atualizarPdf, baixarPdf, listarPdfsPasta };
+    return { garantirPasta, garantirPastaDisciplina, enviarNovoPdf, atualizarPdf, baixarPdf, listarPdfsPasta };
   }
 
   async function assinaturaPdf(bytes) {
@@ -446,7 +450,7 @@
   async function pendencia(mat) {
     return idbGet('fila:' + mat.id);
   }
-  async function sincronizarMaterial(mat, persistir) {
+  async function sincronizarMaterial(mat, persistir, disciplinaNome) {
     const item = await pendencia(mat);
     if (!item || !driveConectado()) return false;
     if (item.arquivo !== mat.driveFileId || item.versao !== mat.driveModifiedTime)
@@ -456,7 +460,9 @@
     const bytes = await lerPdfLocal(mat.id);
     const base = await lerPdfLocal(mat.id, { base: true });
     if (!bytes || !base) throw new Error('PDF incompleto neste aparelho.');
-    const pasta = pastaId || (await cliente.garantirPasta());
+    const raiz = pastaId || (await cliente.garantirPasta());
+    const pasta = !mat.driveFileId && disciplinaNome
+      ? await cliente.garantirPastaDisciplina(raiz, disciplinaNome) : raiz;
     if (token !== driveTokenCache) return false;
     if (item.tipo === 'original') {
       if (emEnvio.has(mat.id)) return false;

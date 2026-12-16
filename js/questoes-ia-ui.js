@@ -184,7 +184,12 @@
           if (ctx.usuario()?.uid !== uid || !M.driveConectado()) break;
           if (!mat || mat.excluidoEm) continue;
           try {
-            if (await M.sincronizarMaterial(mat, () => ctx.salvarEstado?.()))
+            if (!mat.driveFileId && !await M.pendencia(mat) && await M.lerPdfLocal(mat.id, { base: true }))
+              await M.marcarPendente(mat, 'original');
+            const vinculo = (mat.vinculos || [])[0];
+            const plano = (ctx.planos?.() || []).find(p => p.id === vinculo?.planoId);
+            const disciplina = plano?.disciplinas?.find(d => d.id === vinculo?.disciplinaId);
+            if (await M.sincronizarMaterial(mat, () => ctx.salvarEstado?.(), disciplina?.nome))
               ctx.notificar?.('Sincronizado com o Drive: ' + mat.nome, 'sucesso');
           } catch (err) { ctx.notificar?.(err.message || 'Envio pendente.', 'erro'); }
         }
@@ -241,7 +246,8 @@
           return;
         }
         if (M.driveConectado()) {
-          if (typeof ctx.notificar === 'function') ctx.notificar('Google Drive conectado na pasta Gabaritei OS / Materiais.', 'sucesso');
+          await s.retomarPdfs();
+          atualizarPillDrive();
           return;
         }
         driveBtn.disabled = true;
@@ -268,6 +274,8 @@
     let planoSelecionadoId = s.planoSelecionadoId && planos.some(p => p.id === s.planoSelecionadoId)
       ? s.planoSelecionadoId
       : (planoAtivoId || (planos[0] && planos[0].id || ''));
+    const pdfPendente = window.__qiaPdfPendente;
+    if (pdfPendente && planos.some(p => p.id === pdfPendente.planoId)) planoSelecionadoId = pdfPendente.planoId;
     s.planoSelecionadoId = planoSelecionadoId;
 
     // Modal + PDF (Enviar novo ou Reaproveitar da biblioteca)
@@ -353,9 +361,9 @@
             lista.unshift(mat);
             ctx.salvarEstado();
             locais++;
+            await M.marcarPendente(mat, 'original');
             if (M.driveConectado()) {
-              await M.marcarPendente(mat, 'original');
-              if (navigator.onLine && await M.sincronizarMaterial(mat, () => ctx.salvarEstado())) nuvem++;
+              if (navigator.onLine && await M.sincronizarMaterial(mat, () => ctx.salvarEstado(), alvo.disciplinaNome)) nuvem++;
             }
           } catch (err) { falhas.push(f.name + ' · ' + err.message); }
         }
@@ -875,6 +883,13 @@
 
 
     renderAssuntosPdfs();
+    if (pdfPendente) {
+      window.__qiaPdfPendente = null;
+      const plano = planos.find(p => p.id === pdfPendente.planoId);
+      const disciplina = plano?.disciplinas?.find(d => d.id === pdfPendente.disciplinaId);
+      const topico = disciplina?.topicos?.find(t => t.id === pdfPendente.topicoId);
+      if (topico) abrirModalPdf({ planoId: plano.id, disciplinaId: disciplina.id, disciplinaNome: disciplina.nome, topicoId: topico.id, topicoNome: topico.nome });
+    }
     form.elements.planoId.innerHTML='<option value="">Sem vínculo com plano</option>'+planos.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.nome)+'</option>').join('');
     root.querySelector('#qia-disciplinas').innerHTML=[...new Set(planos.flatMap(p=>(p.disciplinas||[]).map(d=>d.nome)))].map(n=>'<option value="'+esc(n)+'"></option>').join('');
     function aviso(text,erro){s.mensagem=text||'';s.erro=!!erro;if(!ativo()){if(s.refresh)s.refresh();return;}status.hidden=!text;status.textContent=text||'';status.dataset.erro=erro?'true':'false';if(erro&&/cota|quota|429|configurad/i.test(text)){const setup=document.createElement('button');setup.type='button';setup.textContent='Configurar minha IA';setup.onclick=()=>root.querySelector('.qia-chave-dialogo').showModal();status.append(' ',setup);}if(erro&&s.bancoSujo){const retry=document.createElement('button');retry.type='button';retry.textContent='Tentar novamente';retry.onclick=()=>salvar();status.append(' ',retry);}if(erro&&s.foco)resolver();}
