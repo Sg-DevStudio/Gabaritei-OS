@@ -9,6 +9,22 @@ require('../js/materiais-drive.js');
 const M = globalThis.GabariteiMateriais;
 const { loadStore } = require('./helpers/load-store');
 
+test('restaura conexão na mesma sessão e nunca transfere o acesso para outra conta', () => {
+  const dados = new Map();
+  const storage = { getItem: k => dados.get(k) || null, setItem: (k, v) => dados.set(k, v), removeItem: k => dados.delete(k) };
+  const source = fs.readFileSync(path.join(__dirname, '../js/materiais-drive.js'), 'utf8');
+  function criar() { const c = { sessionStorage: storage }; c.globalThis = c; vm.runInNewContext(source, c); return c.GabariteiMateriais; }
+  const primeiro = criar();
+  primeiro.identificarUsuarioDrive('conta-a');
+  primeiro.definirSessaoDrive('token-teste', 'pasta-teste');
+  const recarregado = criar();
+  recarregado.identificarUsuarioDrive('conta-a');
+  assert.equal(recarregado.driveConectado(), true);
+  assert.equal(recarregado.obterSessaoDrive().pastaId, 'pasta-teste');
+  recarregado.identificarUsuarioDrive('conta-b');
+  assert.equal(recarregado.driveConectado(), false);
+});
+
 function carregarPdfLib() {
   if (!globalThis.PDFLib) {
     vm.runInThisContext(fs.readFileSync(path.join(__dirname, '../assets/vendor/pdf-lib-1.17.1.min.js'), 'utf8'));

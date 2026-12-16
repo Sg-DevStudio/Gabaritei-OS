@@ -363,6 +363,8 @@
         status.textContent = 'Comando copiado.';
       }
       if (a === 'versao') {
+        await drive();
+        await M.criarClienteDrive(M.obterSessaoDrive().token).garantirPasta();
         const f = document.createElement('input');
         f.type = 'file';
         f.accept = '.pdf';
@@ -393,6 +395,7 @@
             await M.salvarPdfLocal(novo.id, bytes, { comoBase: true });
             ctx.state.materiais.unshift(novo);
             persistir();
+            await enviar(novo);
             await pintar();
           } catch (e) {
             status.textContent = e.message;
@@ -476,14 +479,19 @@
     const paginas = new Set();
     let inicio = 0,
       tempo = 0;
-    const decorrido = () => tempo + (inicio ? Date.now() - inicio : 0);
+    const v = opcoes.vinculo || vinculo(m);
+    const timerGlobal = () => g.Timer?.estado?.();
+    const mesmoTopico = (e) => !!e && !!v && e.topicoId === v.topicoId && v.planoId === ctx.state.planoAtivoId;
+    const decorrido = () => mesmoTopico(timerGlobal()) ? timerGlobal().estudoMs : tempo + (inicio ? Date.now() - inicio : 0);
     const atualizar = () => {
       const t = Math.floor(decorrido() / 1000);
-      timer.textContent =
-        (inicio ? 'Ⅱ ' : '▶ ') + (t ? Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0') : 'Iniciar');
+      const e = timerGlobal();
+      timer.textContent = (mesmoTopico(e) ? (e.rodando ? 'Ⅱ ' : '▶ ') : (inicio ? 'Ⅱ ' : '▶ ')) +
+        (t ? Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0') : 'Iniciar');
+      timer.title = e && !mesmoTopico(e) ? 'Já existe um cronômetro em outro assunto' : 'Pausar ou retomar o cronômetro';
     };
     const interval = setInterval(atualizar, 1000);
-    const v = opcoes.vinculo || vinculo(m);
+    atualizar();
     function salvar() {
       opcoes.onSalvarEstado?.();
     }
@@ -602,6 +610,16 @@
     }
     acoes(barra, async (a, b) => {
       if (a === 'timer') {
+        const e = timerGlobal();
+        if (e && !mesmoTopico(e)) throw Error('Há um cronômetro em outro assunto. Encerre-o antes de iniciar este estudo.');
+        if (v && v.planoId === ctx.state.planoAtivoId && g.Timer) {
+          if (!e) g.Timer.iniciar(v.topicoId, 'cronometro');
+          else if (e.rodando) g.Timer.pausar();
+          else g.Timer.retomar();
+          paginas.add(st.pagina);
+          atualizar();
+          return;
+        }
         if (inicio) {
           tempo = decorrido();
           inicio = 0;
@@ -612,6 +630,8 @@
         atualizar();
       }
       if (a === 'fim') {
+        const timerAtual = timerGlobal();
+        if (timerAtual && !mesmoTopico(timerAtual)) throw Error('Há um cronômetro em outro assunto. Encerre-o antes de finalizar este estudo.');
         if (!decorrido()) throw Error('Inicie o cronômetro de estudo antes de finalizar.');
         const duracaoMin = Math.max(1, Math.round(decorrido() / 60000));
         const p = [...(paginas.size ? paginas : new Set([st.pagina]))].sort((a, b) => a - b);
@@ -629,11 +649,15 @@
         }
 
         if (typeof ctx.abrirRegistro === 'function') {
-          tempo = decorrido();
-          inicio = 0;
+          if (mesmoTopico(timerAtual)) g.Timer.pausar();
+          else { tempo = decorrido(); inicio = 0; }
           atualizar();
           await fecharComConfirmacao(true);
           if (overlay.isConnected) return;
+          if (mesmoTopico(timerAtual)) {
+            g.Timer.finalizar();
+            g.dispatchEvent(new Event('gabaritei-timer-atualizado'));
+          }
           ctx.abrirRegistro({
             tipo: 'teoria',
             topicoId: topicoValido,
@@ -866,12 +890,12 @@
       }
     });
     function atualizarPagina() {
-      if (inicio) paginas.add(st.pagina);
+      if (inicio || (mesmoTopico(timerGlobal()) && timerGlobal().rodando)) paginas.add(st.pagina);
       barra.querySelector('[data-bib=marcador]').textContent =
         (m.marcadores?.includes(st.pagina) ? '★' : '☆') + ' Página';
       m.ultimaLeitura = agora();
     }
-    return { atualizarPagina, fechar: () => { clearInterval(interval); document.removeEventListener('fullscreenchange', sincronizarTelaCheia); overlay.removeEventListener('pdf-rd-fullscreen-change', sincronizarTelaCheia); }, temTempo: () => decorrido() > 0 };
+    return { atualizarPagina, fechar: () => { clearInterval(interval); document.removeEventListener('fullscreenchange', sincronizarTelaCheia); overlay.removeEventListener('pdf-rd-fullscreen-change', sincronizarTelaCheia); }, temTempo: () => !mesmoTopico(timerGlobal()) && decorrido() > 0 };
   }
 
   function registrarQuestao(b, q, campos) {

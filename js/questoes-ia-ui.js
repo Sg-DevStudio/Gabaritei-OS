@@ -42,12 +42,14 @@
     </dialog>
     <dialog class="estudo-dialogo mat-pdf-dialogo" id="qia-modal-pdf" aria-labelledby="mat-pdf-titulo">
       <h2 id="mat-pdf-titulo">Adicionar PDF ao assunto</h2>
+      <p class="sub" data-mat-timer hidden aria-label="Cronômetro em andamento"></p>
       <p class="sub" data-mat-modal-sub></p>
       <div class="estudo-segmentos mat-modal-tabs" role="tablist">
         <button type="button" data-mat-modal-tab="novo" aria-pressed="true">Enviar novo ao Drive</button>
         <button type="button" data-mat-modal-tab="reusar" aria-pressed="false">Reaproveitar da biblioteca</button>
       </div>
       <form data-mat-form-novo novalidate>
+        <button type="button" class="botao-secundario" data-mat-conectar-pdf hidden>Conectar Google Drive</button>
         <label class="mat-dropzone">
           <input type="file" name="arquivo" multiple accept="application/pdf,.pdf" required>
           <strong>Escolher um ou mais PDFs</strong>
@@ -305,15 +307,38 @@
       alvoModalPdf = alvo;
       modalPdfSub.textContent = alvo.disciplinaNome + ' · ' + alvo.topicoNome;
       formNovoPdf.reset();
+      atualizarConexaoPdf();
       formNovoPdf.elements.nome.disabled = false;
       fileHint.textContent = M && M.driveConectado()
         ? 'Salvo localmente e enviado à pasta Gabaritei OS / Materiais no Google Drive.'
-        : 'Salvo no cache local deste aparelho. Conecte o Google Drive para sincronizar na nuvem.';
+        : 'Conecte o Google Drive antes de escolher e adicionar um PDF.';
       formPdfStatus.textContent = '';
       reusarBusca.value = '';
       atualizarAbasModalPdf('novo');
       modalPdf.showModal();
+      const indicador = modalPdf.querySelector('[data-mat-timer]');
+      const atualizarTempo = () => {
+        const e = window.Timer?.estado();
+        indicador.hidden = !e;
+        if (e) indicador.textContent = (e.rodando ? '⏱ ' : '⏸ ') + window.Timer.formatar(e.modo === 'pomodoro' ? e.pomoRestanteMs : e.decorridoMs);
+      };
+      atualizarTempo();
+      const relogio = setInterval(atualizarTempo, 1000);
+      modalPdf.addEventListener('close', () => clearInterval(relogio), { once: true });
     }
+
+    function atualizarConexaoPdf() {
+      const conectado = !!(uid && M?.driveConectado());
+      formNovoPdf.elements.arquivo.disabled = !conectado;
+      modalPdf.querySelector('[data-mat-submit]').disabled = !conectado;
+      modalPdf.querySelector('[data-mat-conectar-pdf]').hidden = conectado;
+    }
+    modalPdf.querySelector('[data-mat-conectar-pdf]').onclick = async () => {
+      if (!uid) { formPdfStatus.textContent = 'Entre com sua conta Google para conectar o Drive.'; return; }
+      await driveBtn.onclick();
+      atualizarConexaoPdf();
+      if (M.driveConectado()) fileHint.textContent = 'Google Drive conectado. Escolha o PDF.';
+    };
 
     formNovoPdf.elements.arquivo.addEventListener('change', () => {
       const arquivos = [...formNovoPdf.elements.arquivo.files];
@@ -329,12 +354,15 @@
       const alvo = alvoModalPdf;
       const submitBtn = modalPdf.querySelector('[data-mat-submit]');
       if (!alvo || !M || submitBtn.disabled) return;
+      if (!uid || !M.driveConectado()) { formPdfStatus.textContent = 'Conecte o Google Drive antes de adicionar o PDF.'; atualizarConexaoPdf(); return; }
       if (!arquivos.length) { formPdfStatus.textContent = 'Selecione um ou mais PDFs.'; return; }
       submitBtn.disabled = true;
       const falhas = [];
       let repetidos = 0, nuvem = 0, locais = 0;
       const nome = arquivos.length === 1 ? formNovoPdf.elements.nome.value.trim() : '';
       try {
+        const sessao = M.obterSessaoDrive();
+        await M.criarClienteDrive(sessao.token).garantirPasta();
         for (const [i, f] of arquivos.entries()) {
           formPdfStatus.textContent = 'Processando ' + (i + 1) + '/' + arquivos.length + ' · ' + f.name;
           try {
@@ -371,7 +399,8 @@
         const resumo = locais + ' novo(s) · ' + repetidos + ' reaproveitados · ' + nuvem + ' enviados ao Drive.';
         if (falhas.length) formPdfStatus.textContent = resumo + ' Verifique: ' + falhas.join(' | ');
         else { modalPdf.close(); ctx.notificar?.(resumo, 'sucesso'); }
-      } finally { submitBtn.disabled = false; }
+      } catch (err) { formPdfStatus.textContent = err.message || 'Não foi possível verificar a conexão com o Drive.'; }
+      finally { atualizarConexaoPdf(); atualizarPillDrive(); }
     };
 
     function renderListaReusar() {

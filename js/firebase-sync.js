@@ -684,7 +684,7 @@ function iniciar(novasOpcoes) {
     if (envioPendente) { clearTimeout(envioPendente); envioPendente = null; }
     estadoPendenteGravacao = null;
     snapshotPendenteDuranteEnvio = false;
-    if (usuario?.uid !== user?.uid) window.GabariteiMateriais?.definirSessaoDrive('', '');
+    if (usuario?.uid !== user?.uid) window.GabariteiMateriais?.identificarUsuarioDrive(user?.uid || '');
     usuario = user;
     configuracaoIAPessoal = null;
     reconciliadoOk = false; // nova sessão/usuário: exige nova leitura da nuvem

@@ -11,6 +11,8 @@
 
   let dbPromise = null;
   let driveTokenCache = '';
+  let driveUsuario = '';
+  const DRIVE_SESSAO = 'gabaritei.drive.sessao';
   let drivePastaIdCache = '';
 
   function agoraISO() {
@@ -502,6 +504,20 @@
   function definirSessaoDrive(token, pastaId) {
     driveTokenCache = token || '';
     if (pastaId !== undefined) drivePastaIdCache = pastaId || '';
+    try {
+      if (driveTokenCache && driveUsuario) sessionStorage.setItem(DRIVE_SESSAO, JSON.stringify({ uid: driveUsuario, token: driveTokenCache, pasta: drivePastaIdCache, ate: Date.now() + 45 * 60000 }));
+      else sessionStorage.removeItem(DRIVE_SESSAO);
+    } catch (_) { /* A conexão continua ativa nesta página. */ }
+  }
+  function identificarUsuarioDrive(uid) {
+    driveUsuario = uid || '';
+    driveTokenCache = ''; drivePastaIdCache = '';
+    try {
+      const sessao = JSON.parse(sessionStorage.getItem(DRIVE_SESSAO) || 'null');
+      if (sessao && sessao.uid === driveUsuario && sessao.ate > Date.now()) {
+        driveTokenCache = sessao.token || ''; drivePastaIdCache = sessao.pasta || '';
+      } else sessionStorage.removeItem(DRIVE_SESSAO);
+    } catch (_) { /* Sem persistência, será necessário reconectar. */ }
   }
   function obterSessaoDrive() {
     return { token: driveTokenCache, pastaId: drivePastaIdCache };
@@ -618,6 +634,7 @@
     removerPdfLocal,
     criarClienteDrive,
     driveConectado,
+    identificarUsuarioDrive,
     resumoLocal,
     assinaturaPdf,
     relevancia,

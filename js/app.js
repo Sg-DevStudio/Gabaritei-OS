@@ -3236,7 +3236,7 @@
   function oferecerPdfAoIniciar(assunto) {
     if (assunto.topicoId === ID_SIM_TIMER || !window.GabariteiMateriais ||
         window.GabariteiMateriais.materiaisDoTopico(state.materiais || [], assunto.planoId, assunto.disciplinaId, assunto.topicoId).length) return;
-    const modal = abrirModal('<h3>Estudar com PDF?</h3><p>Este assunto ainda não tem PDF vinculado. Quer adicionar um material para estudar na plataforma?</p><div class="modal-acoes"><button type="button" class="botao-quieto" id="timer-pdf-depois">Agora não</button><button type="button" id="timer-pdf-adicionar">Adicionar PDF</button></div>');
+    const modal = abrirModal('<h3>📚 Estudar com PDF?</h3><p>Este assunto ainda não tem PDF vinculado. Quer adicionar um material para estudar na plataforma?</p><div class="modal-acoes"><button type="button" class="botao-quieto" id="timer-pdf-depois">Agora não</button><button type="button" id="timer-pdf-adicionar">Adicionar PDF</button></div>');
     modal.querySelector('#timer-pdf-depois').onclick = fecharModal;
     modal.querySelector('#timer-pdf-adicionar').onclick = function () {
       window.__qiaPdfPendente = assunto;
@@ -14789,6 +14789,23 @@
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') fabFechar(); });
 
   window.Timer.aoAtualizar(tratarTickTimer);
+  window.addEventListener('gabaritei-timer-atualizado', function () { atualizarTituloTimer(window.Timer.estado()); });
+  const timerFlutuante = document.createElement('button');
+  timerFlutuante.type = 'button';
+  timerFlutuante.className = 'timer-flutuante';
+  timerFlutuante.hidden = true;
+  timerFlutuante.onclick = function () { location.hash = '#timer'; };
+  document.body.appendChild(timerFlutuante);
+  function atualizarTimerFlutuante() {
+    const e = window.Timer.estado();
+    timerFlutuante.hidden = !e || location.hash === '#timer' || !!document.querySelector('.pdf-reader-overlay');
+    if (!e) return;
+    const ms = e.modo === 'pomodoro' ? e.pomoRestanteMs : e.decorridoMs;
+    timerFlutuante.textContent = (e.rodando ? '⏱ ' : '⏸ ') + window.Timer.formatar(ms);
+    timerFlutuante.setAttribute('aria-label', 'Abrir cronômetro: ' + window.Timer.formatar(ms) + (e.rodando ? ' em andamento' : ' pausado'));
+  }
+  setInterval(atualizarTimerFlutuante, 1000);
+  atualizarTimerFlutuante();
   window.Timer.aoErroPersistencia(function () {
     toast('O timer continua contando, mas não conseguiu salvar a recuperação neste aparelho. Registre o estudo antes de fechar a página.', 'erro');
   });
