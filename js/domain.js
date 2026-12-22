@@ -1567,14 +1567,22 @@
   }
 
   // ---------- Metas da semana ----------
+  function metaSemanalCicloMin(state) {
+    const plano = state.plano;
+    if (!plano || plano.modoPlanejamento !== 'ciclo') return null;
+    const minutos = plano.metaSemanalCicloMin;
+    return Number.isInteger(minutos) && minutos >= 60 && minutos <= 10080 && minutos % 60 === 0 ? minutos : null;
+  }
+
   function metaSemanal(state, hoje) {
     hoje = hoje || hojeISO();
     const inicio = segundaDaSemana(hoje);
     const fim = addDias(inicio, 7);
     const totais = totaisEstudo(state, inicio, fim);
     const minutos = totais.minutos, qFeitas = totais.qFeitas, qCertas = totais.qCertas;
-    let horasAlvo = 0;
-    if (state.plano && state.plano.ritmos) {
+    const metaCiclo = metaSemanalCicloMin(state);
+    let horasAlvo = metaCiclo === null ? 0 : metaCiclo / 60;
+    if (metaCiclo === null && state.plano && state.plano.ritmos) {
       const r = state.plano.ritmos[state.plano.ritmoAtivo || 'sustentavel'];
       horasAlvo = r ? (r.h_semana || r.h_semana_exigidas || 0) : 0;
     }
@@ -3194,7 +3202,7 @@
     minutosPendentesDisciplina, calcularDataReativacaoPausa, pausaDisciplinaExpirada,
     viabilidadeEdital, simularAjusteAgenda,
     aplicarAjusteAgenda, reativarDisciplina,
-    validarPlano, mesclarPlano, metaSemanal, progressoEdital, progressoDisciplina,
+    validarPlano, mesclarPlano, metaSemanal, metaSemanalCicloMin, progressoEdital, progressoDisciplina,
     heatmapDias, serieSemanal, pioresTopicos,
     horasTeoriaTopico, totalHorasTeoria, totalHorasTeoriaAjustada, esforcoTotalHoras, horasRealizadas, burndownEdital, checkinSemanal,
     conciliarPlanos, mapearAproveitamentoPlano, mesclarEditalNoPlano, ajustePosRevisao, revisaoReforco, revisaoManutencao, combinarEditais, fatorEnfase, fatorDisciplinaCombinada, conquistas,

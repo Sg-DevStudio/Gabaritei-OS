@@ -127,3 +127,51 @@ test('a atualização diária dispara na meia-noite local e se reagenda', () => 
   assert.equal(renders, 1);
   assert.equal(atraso, 24 * 60 * 60 * 1000);
 });
+
+test('meta do ciclo salva pelo modal, persiste e pode voltar para a meta do plano', () => {
+  const st = state();
+  st.plano.modoPlanejamento = 'ciclo';
+  st.plano.ciclo = { volta: 2, blocos: [{ id: 'bloco', disciplinaId: 'D-atual', topicoId: 'T-atual', metaMin: 60, feitoMin: 15 }] };
+  assert.equal(S.salvar(st).ok, true);
+  let saved = S.carregar();
+  const fila = structuredClone(saved.plano.ciclo);
+  const hoje = '2026-10-02';
+  const start = app.indexOf('  function abrirMetasHoje()');
+  const end = app.indexOf('  function perfilMetasHtml()', start);
+  const form = {
+    '#metas-horas-ciclo': { value: '20', valueAsNumber: 20, reportValidity: () => true },
+    '#metas-fechar': {}, '#metas-rotina': {}, '#metas-salvar': {},
+    '#pf-meta-q': { value: '100' }, '#pf-meta-geral': { value: '' }
+  };
+  function abrirMetas(state) {
+    const ctx = { D, state, perfilMetasHtml: () => '', fecharModal() {}, render() {}, toast() {},
+      abrirGerarPlanoComRotina() { assert.fail('o editor de metas deve preservar o plano'); },
+      salvar() { return S.salvar(state).ok; },
+      abrirModal(html) {
+        assert.match(html, /id="metas-horas-ciclo"/);
+        return { querySelector: key => form[key], querySelectorAll: () => [] };
+      }
+    };
+    vm.runInNewContext(app.slice(start, end) + '\nabrirMetasHoje()', ctx);
+  }
+
+  assert.equal(D.metaSemanal(saved, hoje).horasAlvo, 17);
+  abrirMetas(saved);
+  form['#metas-salvar'].onclick();
+  saved = S.carregar();
+  assert.equal(saved.plano.metaSemanalCicloMin, 1200);
+  assert.equal(D.metaSemanal(saved, hoje).horasAlvo, 20);
+  assert.deepEqual(saved.plano.ciclo, fila);
+  S.ativarPlano(saved, 'outro');
+  assert.equal(D.metaSemanal(saved, hoje).horasAlvo, 17);
+  S.ativarPlano(saved, 'atual');
+
+  form['#metas-horas-ciclo'].value = '';
+  abrirMetas(saved);
+  const comMeta = structuredClone(saved);
+  form['#metas-salvar'].onclick();
+  saved = S.carregar();
+  assert.equal(saved.plano.metaSemanalCicloMin, null);
+  assert.equal(D.metaSemanal(S.mesclarEstados(saved, comMeta), hoje).horasAlvo, 17);
+  assert.deepEqual(saved.plano.ciclo, fila);
+});

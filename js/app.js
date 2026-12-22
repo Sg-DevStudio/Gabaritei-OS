@@ -9973,6 +9973,9 @@
     const dicaCard = planoNovoEstaSemana
       ? 'Plano recém-gerado: a semana atual já está toda planejada na agenda. O acompanhamento (e o recálculo automático) começa na próxima segunda.'
       : '';
+    const metaCiclo = D.metaSemanalCicloMin(state);
+    const linhaMetaCiclo = metaCiclo === null ? '' :
+      '<p class="sub">Meta semanal do ciclo: <strong>' + D.formatarMin(metaCiclo) + '</strong></p>';
     return '<div class="card checkin-card checkin-' + sit.classe + '"' + (dicaCard ? ' title="' + esc(dicaCard) + '"' : '') + '>' +
       '<div class="checkin-head"><div class="card-kpi-rotulo">Check-in semanal</div>' +
       '<span class="checkin-badge checkin-badge-' + sit.classe + '">' + sit.icone + ' ' + sit.rotulo + '</span></div>' +
@@ -9982,6 +9985,7 @@
       '<div class="checkin-kpi"><span class="checkin-num checkin-num-prazo" title="Projeção pelo seu ritmo real: aumenta se você atrasa, diminui se adianta tópicos.">' +
       esc(prazoConclusaoTxt(burn)) + '</span>' +
       '<span class="checkin-rotulo">Conclusão estimada (ajusta ao seu ritmo)</span></div></div>' +
+      linhaMetaCiclo +
       semanaAtualLinha +
       checkLinha +
       // O recálculo é AUTOMÁTICO, uma vez por semana (virada de domingo→segunda à
@@ -13617,17 +13621,38 @@
   }
 
   function abrirMetasHoje() {
-    const m = abrirModal('<h3>Metas de estudo</h3>' + perfilMetasHtml() + '<p class="sub">As horas semanais seguem sua rotina no Planejamento.</p><button type="button" class="botao-quieto" id="metas-rotina">Ajustar rotina e horas</button><div class="modal-acoes"><button type="button" id="metas-fechar" class="botao-quieto">Cancelar</button><button type="button" id="metas-salvar">Salvar metas</button></div>');
+    const emCiclo = state.plano && state.plano.modoPlanejamento === 'ciclo';
+    const planoId = state.planoAtivoId;
+    const metaCiclo = D.metaSemanalCicloMin(state);
+    const horasHtml = emCiclo
+      ? '<label for="metas-horas-ciclo">Meta de horas por semana</label>' +
+        '<input id="metas-horas-ciclo" type="number" min="1" max="168" step="1" value="' + (metaCiclo === null ? '' : metaCiclo / 60) + '" aria-describedby="metas-horas-ajuda">' +
+        '<p class="sub" id="metas-horas-ajuda">Deixe em branco para usar a meta do plano. O ciclo segue na ordem atual.</p>'
+      : '<p class="sub">As horas semanais seguem sua rotina no Planejamento.</p>';
+    const m = abrirModal('<h3>Metas de estudo</h3>' + horasHtml + perfilMetasHtml() +
+      '<button type="button" class="botao-quieto" id="metas-rotina">Ajustar rotina e horas</button>' +
+      '<div class="modal-acoes"><button type="button" id="metas-fechar" class="botao-quieto">Cancelar</button><button type="button" id="metas-salvar">Salvar metas</button></div>');
     m.querySelector('#metas-fechar').onclick = fecharModal;
     m.querySelector('#metas-rotina').onclick = function () { fecharModal(); abrirGerarPlanoComRotina(); };
     m.querySelector('#metas-salvar').onclick = function () {
+      const campoHoras = m.querySelector('#metas-horas-ciclo');
+      if (campoHoras) {
+        if (!campoHoras.reportValidity()) return;
+        if (state.planoAtivoId !== planoId || !state.plano || state.plano.modoPlanejamento !== 'ciclo') {
+          toast('Reabra as metas para ajustar o plano atual.', 'erro');
+          return;
+        }
+        const minutos = campoHoras.value === '' ? null : campoHoras.valueAsNumber * 60;
+        if (minutos !== metaCiclo) state.plano.metaSemanalCicloMin = minutos;
+      }
       state.config.metaQuestoesSemana = Math.max(0, Math.min(2000, parseInt(m.querySelector('#pf-meta-q').value,10) || 0));
       const geral = parseInt(m.querySelector('#pf-meta-geral').value,10);
       state.config.metaAcertoPct = geral > 0 && geral <= 100 ? geral : null;
       const mapa = {};
       m.querySelectorAll('[data-meta-disc]').forEach(inp => { const n = parseInt(inp.value,10); if(n>0 && n<=100) mapa[inp.dataset.metaDisc] = n; });
       state.config.metaAcertoDisc = mapa;
-      salvar(); fecharModal(); render(); toast('Metas atualizadas', 'sucesso');
+      if (!salvar()) return;
+      fecharModal(); render(); toast('Metas atualizadas', 'sucesso');
     };
   }
 
