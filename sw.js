@@ -1,6 +1,6 @@
 /* Service worker — cache de estáticos (o app funciona 100% sem ele) */
 const CACHE_PREFIXO = 'gabaritei-os-';
-const CACHE = CACHE_PREFIXO + 'v322-meta-semanal';
+const CACHE = CACHE_PREFIXO + 'v323-materiais-videoaulas';
 // Nome exato da versão anterior: migração sem apagar caches de outras PWAs.
 const CACHE_LEGADO = 'estudos-v172-continuidade-disciplina';
 
@@ -67,14 +67,14 @@ const ESTATICOS = [
   './data/cadernos-exemplos.json',
   './data/ia-config.js?v=20261214-redacoes-ias-livres',
   './js/questoes-ia.js?v=20261119-notebooklm-guia',
-  './js/materiais-drive.js?v=20261216-drive-timer',
+  './js/materiais-drive.js?v=20261222-materiais-videoaulas',
   './assets/vendor/pdf.min.mjs',
   './assets/vendor/pdf.worker.min.mjs',
   './assets/vendor/pdf-lib-1.17.1.min.js',
-  './js/biblioteca.js?v=20261216-drive-timer',
+  './js/biblioteca.js?v=20261222-materiais-videoaulas',
   './js/contagem-prova.js?v=20261212-contagem-marcos',
   './js/pdf-reader-ui.js?v=20261212-home-refino',
-  './js/questoes-ia-ui.js?v=20261216-drive-timer',
+  './js/questoes-ia-ui.js?v=20261222-materiais-videoaulas',
   './js/notebooklm.js?v=20261212-sync-leitor',
   './js/estudo-dialogos.js?v=20261212-leitor-papel',
   './js/redacoes.js?v=20261113-riscar-alternativas',
@@ -115,12 +115,12 @@ const ESTATICOS = [
   './calc/petrobras.html',
   './calc/judiciario-federal.html',
   './js/frases.js?v=20261113-riscar-alternativas',
-  './css/styles.css?v=20261222-meta-semanal',
+  './css/styles.css?v=20261222-materiais-videoaulas',
   './js/domain.js?v=20261222-meta-semanal',
-  './js/store.js?v=20261222-meta-semanal',
+  './js/store.js?v=20261222-materiais-videoaulas',
   './js/sync.js?v=20260718h-seguranca-escala',
   './js/remote-state.js?v=20260718h-seguranca-escala',
-  './js/firebase-sync.js?v=20261222-meta-semanal',
+  './js/firebase-sync.js?v=20261222-materiais-videoaulas',
   './js/timer.js?v=20261113-riscar-alternativas',
   './js/charts.js?v=20261113-riscar-alternativas',
   './data/catalogo-editais.js?v=20261113-riscar-alternativas',
@@ -143,7 +143,7 @@ const ESTATICOS = [
   './js/inicio-layout.js?v=20261212-contagem-marcos',
   './js/profile-photo.js?v=20261113-riscar-alternativas',
   './js/app-status.js?v=20261113-riscar-alternativas',
-  './js/app.js?v=20261222-meta-semanal',
+  './js/app.js?v=20261222-materiais-videoaulas',
   './data/novidades.json',
   './icons/icone.svg',
   './icons/icone-192.png',

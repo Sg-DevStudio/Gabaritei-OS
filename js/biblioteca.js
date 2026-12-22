@@ -73,7 +73,9 @@
     if (!m) throw Error('Material indisponível. Confira a lixeira.');
     fecharToastRetomar();
     if (m.url) {
-      if (/^https:\/\//i.test(m.url)) g.open(m.url, '_blank', 'noopener,noreferrer');
+      const url = M.urlMaterialSegura(m.url);
+      if (!url) throw Error('O material não tem um endereço HTTPS válido.');
+      g.open(url, '_blank', 'noopener,noreferrer');
       return;
     }
     return g.GabariteiPdfReader.abrir({
@@ -301,16 +303,10 @@
             { id: 'url', label: 'Endereço HTTPS', placeholder: 'https://...', tipo: 'url', obrigatorio: true, max: 600 },
             { id: 'nome', label: 'Nome do material', placeholder: 'Ex.: Lei 8.112/1990 atualizada', obrigatorio: true, max: 160 }
           ],
-          validar: (vals) => {
-            try {
-              if (new URL(vals.url).protocol !== 'https:') return 'Use um endereço que comece com https://.';
-            } catch (_) {
-              return 'Informe um endereço HTTPS válido.';
-            }
-          }
+          validar: (vals) => M.urlMaterialSegura(vals.url) ? '' : 'Informe um endereço HTTPS válido, sem credenciais.'
         });
         if (!res) return;
-        ctx.state.materiais.unshift({ ...M.criarMaterial({ nome: res.nome }), url: res.url });
+        ctx.state.materiais.unshift({ ...M.criarMaterial({ nome: res.nome }), url: M.urlMaterialSegura(res.url) });
         lixeira = false;
       }
       if (a === 'origem') {
@@ -982,6 +978,7 @@
     });
   }
   function pendentes() {
+    if (!ctx?.state?.config) return [];
     return (ctx.state.config.praticaPessoal || []).filter(
       (x) => x.planoId === ctx.state.planoAtivoId && (x.erro || x.duvida || x.manual),
     );

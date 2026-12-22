@@ -2710,12 +2710,14 @@
         const restante = Math.max(0, (b.metaMin || 0) - feito);
         const tituloC = (dC ? tagDisc(dC) + ' ' : '') + esc(tC ? tC.nome : (dC ? dC.nome : b.disciplinaId));
         const dataReg = 'data-disc="' + esc(b.disciplinaId) + '"' + (b.topicoId ? ' data-id="' + esc(b.topicoId) + '"' : '') + ' data-dur="' + restante + '"';
+        const faixaRapida = item.atual ? faixaRapidaBlocoCicloHtml(b, tC ? tC.nome : (dC ? dC.nome : '')) : '';
         return '<div class="fila-item fila-checklist' + (item.atual ? ' fila-ciclo-atual' : '') + '" data-fila-disc="' + esc(b.disciplinaId) + '">' +
           '<span class="fila-ciclo-marca" aria-hidden="true">' + (item.atual ? '▶' : '○') + '</span>' +
           '<div class="fila-corpo">' +
           '<div class="fila-info"><div class="fila-titulo">' + tituloC + '</div>' +
           '<div class="fila-sub">' + D.formatarMin(feito) + ' / ' + D.formatarMin(b.metaMin || 0) +
-          '<span class="fila-ciclo-barra"><span style="width:' + pct + '%;background:' + esc(dC ? dC.cor : '#9A9DA3') + '"></span></span></div></div>' +
+          '<span class="fila-ciclo-barra"><span style="width:' + pct + '%;background:' + esc(dC ? dC.cor : '#9A9DA3') + '"></span></span></div>' +
+          faixaRapida + '</div>' +
           '<div class="fila-rodape">' +
           '<span class="etiqueta etiqueta-bloco">' + (item.atual ? 'Ciclo · agora' : 'Ciclo') + '</span>' +
           '<div class="fila-acoes">' +
@@ -3066,6 +3068,70 @@
         }
       });
     });
+    ligarFaixaRapidaBloco(raiz);
+  }
+
+  function faixaRapidaBlocoCicloHtml(bloco, nomeAssunto) {
+    const M = window.GabariteiMateriais;
+    if (!M || !bloco || !bloco.topicoId || !state.planoAtivoId) return '';
+    const materiais = M.materiaisDoTopico(state.materiais || [], state.planoAtivoId, bloco.disciplinaId, bloco.topicoId);
+    const pdf = materiais.find(function (m) { return !m.url; });
+    const video = materiais.find(function (m) { return m.url && M.urlMaterialSegura(m.url); });
+    if (!pdf && !video) return '';
+    const assuntoLabel = nomeAssunto || bloco.topicoId;
+    const partes = [];
+    if (pdf) {
+      const vinc = (pdf.vinculos || []).find(function (v) { return v.planoId === state.planoAtivoId && v.topicoId === bloco.topicoId; });
+      const pag = typeof M.paginaInicialDoVinculo === 'function' ? M.paginaInicialDoVinculo(pdf, vinc) : (pdf.paginaAtual || 1);
+      partes.push(
+        '<button type="button" class="botao-mini bloco-atalho-pdf" data-bloco-abrir-pdf="' + esc(pdf.id) +
+        '" data-bloco-pag="' + pag + '" data-bloco-topico="' + esc(bloco.topicoId) +
+        '" aria-label="Abrir PDF de ' + esc(assuntoLabel) + ' na página ' + pag + '">📄 Abrir PDF · p. ' + pag + '</button>'
+      );
+    }
+    if (video) {
+      const url = M.urlMaterialSegura(video.url);
+      if (url) {
+        partes.push(
+          '<a class="botao-mini botao-secundario bloco-atalho-video" href="' + esc(url) +
+          '" target="_blank" rel="noopener noreferrer" aria-label="Assistir videoaula de ' + esc(assuntoLabel) + ' (abre em nova aba)">Videoaula ↗</a>'
+        );
+      }
+    }
+    partes.push(
+      '<button type="button" class="botao-mini botao-quieto bloco-atalho-questoes" data-bloco-questoes' +
+      ' data-plano-id="' + esc(state.planoAtivoId) + '" data-disc-id="' + esc(bloco.disciplinaId) +
+      '" data-topico-id="' + esc(bloco.topicoId) + '" aria-label="Resolver questões de ' + esc(assuntoLabel) + '">Questões</button>'
+    );
+    return '<div class="bloco-atalhos-rapidos" role="group" aria-label="Acesso rápido ao material do bloco atual">' + partes.join('') + '</div>';
+  }
+
+  function ligarFaixaRapidaBloco(raiz) {
+    if (!raiz) return;
+    raiz.querySelectorAll('[data-bloco-abrir-pdf]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const id = btn.getAttribute('data-bloco-abrir-pdf');
+        const pag = parseInt(btn.getAttribute('data-bloco-pag'), 10) || 1;
+        const topId = btn.getAttribute('data-bloco-topico');
+        const mat = (state.materiais || []).find(function (m) { return m && m.id === id; });
+        if (!mat || !window.Biblioteca?.abrir) return;
+        const vinc = (mat.vinculos || []).find(function (v) { return v.planoId === state.planoAtivoId && v.topicoId === topId; });
+        Promise.resolve(window.Biblioteca.abrir(mat, pag, vinc)).catch(function (err) {
+          toast((err && err.message) || 'Não foi possível abrir o PDF.', 'erro');
+        });
+      });
+    });
+    raiz.querySelectorAll('[data-bloco-questoes]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        window.__qiaQuestoesPendente = {
+          planoId: btn.getAttribute('data-plano-id'),
+          disciplinaId: btn.getAttribute('data-disc-id'),
+          topicoId: btn.getAttribute('data-topico-id')
+        };
+        if (location.hash === '#cadernos') render();
+        else location.hash = '#cadernos';
+      });
+    });
   }
 
   // ---------------- TELA: Timer ----------------
@@ -3235,7 +3301,7 @@
 
   function oferecerPdfAoIniciar(assunto) {
     if (assunto.topicoId === ID_SIM_TIMER || !window.GabariteiMateriais ||
-        window.GabariteiMateriais.materiaisDoTopico(state.materiais || [], assunto.planoId, assunto.disciplinaId, assunto.topicoId).length) return;
+        window.GabariteiMateriais.materiaisDoTopico(state.materiais || [], assunto.planoId, assunto.disciplinaId, assunto.topicoId).some(material => !material.url)) return;
     const modal = abrirModal('<h3>📚 Estudar com PDF?</h3><p>Este assunto ainda não tem PDF vinculado. Quer adicionar um material para estudar na plataforma?</p><div class="modal-acoes"><button type="button" class="botao-quieto" id="timer-pdf-depois">Agora não</button><button type="button" id="timer-pdf-adicionar">Adicionar PDF</button></div>');
     modal.querySelector('#timer-pdf-depois').onclick = fecharModal;
     modal.querySelector('#timer-pdf-adicionar').onclick = function () {
@@ -12022,6 +12088,7 @@
         (t ? '<span class="ciclo-seq-sep" aria-hidden="true">·</span><span class="ciclo-bloco-topico" title="' + esc(t.nome) + '">🎯 ' + esc(t.nome) + '</span>' : '') +
         '</div>' +
         '<div class="ciclo-barra"><span style="width:' + pct + '%;background:' + esc(cor) + '"></span></div>' +
+        (ehAtual ? faixaRapidaBlocoCicloHtml(b, t ? t.nome : nomeDisc) : '') +
         '</div>' +
         '<div class="ciclo-bloco-acoes">' +
         '<button type="button" class="ciclo-btn-timer' + (ehAtual ? ' destaque' : '') + '" data-ciclo-timer="' + esc(b.id) + '" aria-label="Iniciar cronômetro de ' + esc(nomeDisc) + '" title="Iniciar cronômetro nesta disciplina"><svg class="ciclo-timer-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 2h6M12 14l3-3M12 6a8 8 0 1 0 8 8 8 8 0 0 0-8-8Zm6.5-1.5 1.5 1.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="ciclo-btn-timer-txt">Estudar</span></button>' +
@@ -12611,6 +12678,7 @@
     raiz.querySelectorAll('[data-ciclo-remover]').forEach(function (b) {
       b.addEventListener('click', function () { removerBlocoCiclo(b.getAttribute('data-ciclo-remover')); });
     });
+    ligarFaixaRapidaBloco(raiz);
 
     // arrastar para reordenar (desktop); ▲▼ cobrem mobile/acessibilidade
     raiz.querySelectorAll('[data-ciclo-bloco]').forEach(function (el) {

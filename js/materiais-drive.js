@@ -147,21 +147,186 @@
     };
   }
 
+  function urlMaterialSegura(valor) {
+    if (typeof valor !== 'string' || !/^https:\/\//i.test(valor.trim())) return '';
+    try {
+      const url = new URL(valor.trim());
+      return url.protocol === 'https:' && !url.username && !url.password ? url.href : '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  const COBERTURAS_VIDEO = new Set(['parcial', 'modulo']);
+
+  function limparRecorte(valor) {
+    return typeof valor === 'string' ? valor.trim().slice(0, 220) : '';
+  }
+
+  function limparSubtopicos(lista) {
+    if (!Array.isArray(lista)) return [];
+    const out = [];
+    for (const item of lista) {
+      if (!item || typeof item !== 'object') continue;
+      const titulo = String(item.titulo || '').trim().slice(0, 80);
+      const pagina = Math.round(Number(item.pagina) || 0);
+      if (titulo && pagina >= 1 && pagina <= 99999) out.push({ titulo, pagina });
+      if (out.length >= 12) break;
+    }
+    return out;
+  }
+
+  function limparAulasExtras(lista) {
+    if (!Array.isArray(lista)) return [];
+    const out = [];
+    for (const item of lista) {
+      if (!item || typeof item !== 'object') continue;
+      const titulo = String(item.titulo || '').trim().slice(0, 140);
+      const url = urlMaterialSegura(item.url);
+      if (titulo && url) out.push({ titulo, url });
+      if (out.length >= 12) break;
+    }
+    return out;
+  }
+
+  function extrairSubtopicosPaginas(texto) {
+    if (typeof texto !== 'string' || !texto.trim()) return [];
+    const out = [];
+    const partes = texto.split(/\s*;\s*/);
+    for (const parte of partes) {
+      const m = parte.trim().match(/^(.+?)\s*\(p\.?\s*(\d{1,5})\)\s*$/i);
+      if (m) {
+        const titulo = m[1].trim().slice(0, 80);
+        const pagina = parseInt(m[2], 10);
+        if (titulo && pagina >= 1) out.push({ titulo, pagina });
+      }
+      if (out.length >= 12) break;
+    }
+    return out;
+  }
+
+  function paginaInicialDoVinculo(material, vinculo) {
+    const leitura = vinculo?.leitura || material;
+    const pagLida = Math.round(Number(leitura?.paginaAtual) || 0);
+    const lidas = Array.isArray(leitura?.paginasLidas) ? leitura.paginasLidas.length : 0;
+    if (pagLida > 1 || (pagLida >= 1 && lidas > 0)) return pagLida;
+    const subs = limparSubtopicos(vinculo?.subtopicos);
+    if (subs.length) return subs[0].pagina;
+    const rec = String(vinculo?.recorte || '');
+    const m = rec.match(/\bp\.?\s*(\d{1,5})\b/i);
+    if (m) return Math.max(1, parseInt(m[1], 10));
+    return 1;
+  }
+
+  function normalizarNomePdf(nome) {
+    return String(nome || '')
+      .replace(/\.pdf$/i, '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
   function vincularMaterial(material, vinculo) {
     if (!material || !vinculo || !vinculo.planoId || !vinculo.topicoId) return material;
     if (!Array.isArray(material.vinculos)) material.vinculos = [];
-    const existe = material.vinculos.some(
+    const existente = material.vinculos.find(
       (v) => v && v.planoId === String(vinculo.planoId) && v.topicoId === String(vinculo.topicoId),
     );
-    if (!existe) {
+    const videoaula = vinculo.tipo === 'videoaula' && !!urlMaterialSegura(material.url);
+    const cobertura = videoaula && COBERTURAS_VIDEO.has(vinculo.cobertura) ? vinculo.cobertura : '';
+    const recorte = limparRecorte(vinculo.recorte);
+    const editalRef = typeof vinculo.editalRef === 'string' ? vinculo.editalRef.trim().slice(0, 120) : '';
+    const subtopicos = !videoaula ? limparSubtopicos(vinculo.subtopicos) : [];
+    const aulasExtras = videoaula ? limparAulasExtras(vinculo.aulasExtras) : [];
+    if (!existente) {
       material.vinculos.push({
         planoId: String(vinculo.planoId),
         disciplinaId: String(vinculo.disciplinaId || ''),
         topicoId: String(vinculo.topicoId),
+        ...(videoaula ? { tipo: 'videoaula' } : {}),
+        ...(cobertura ? { cobertura } : {}),
+        ...(recorte ? { recorte } : {}),
+        ...(editalRef ? { editalRef } : {}),
+        ...(subtopicos.length ? { subtopicos } : {}),
+        ...(aulasExtras.length ? { aulasExtras } : {}),
       });
       material.atualizadoEm = agoraISO();
+    } else {
+      let alterou = false;
+      if (videoaula && existente.tipo !== 'videoaula') {
+        existente.tipo = 'videoaula';
+        alterou = true;
+      }
+      if (videoaula && vinculo.cobertura !== undefined) {
+        if (cobertura && existente.cobertura !== cobertura) {
+          existente.cobertura = cobertura;
+          alterou = true;
+        } else if (!cobertura && existente.cobertura) {
+          delete existente.cobertura;
+          alterou = true;
+        }
+      }
+      if (recorte && existente.recorte !== recorte) {
+        existente.recorte = recorte;
+        alterou = true;
+      }
+      if (editalRef && existente.editalRef !== editalRef) {
+        existente.editalRef = editalRef;
+        alterou = true;
+      }
+      if (subtopicos.length) {
+        existente.subtopicos = subtopicos;
+        alterou = true;
+      }
+      if (aulasExtras.length) {
+        existente.aulasExtras = aulasExtras;
+        alterou = true;
+      }
+      if (alterou) material.atualizadoEm = agoraISO();
     }
     return material;
+  }
+
+  function vincularDoDrive(lista, arquivoDrive, vinculo) {
+    if (!Array.isArray(lista)) throw new Error('Lista de materiais inválida.');
+    const fileId = String(arquivoDrive?.id || '').trim();
+    if (!FILE_ID_RE.test(fileId)) throw new Error('Identificador de arquivo do Drive inválido.');
+    const nomeLimpo = String(arquivoDrive?.name || arquivoDrive?.nome || 'Material.pdf').trim().slice(0, 160);
+    const nomeChave = normalizarNomePdf(nomeLimpo);
+    const existente = lista.find(
+      (m) =>
+        m &&
+        !m.excluidoEm &&
+        !m.url &&
+        (m.driveFileId === fileId ||
+          m.driveOriginalId === fileId ||
+          (!m.driveFileId && nomeChave && normalizarNomePdf(m.nome) === nomeChave)),
+    );
+    const tamanho = Math.max(0, Math.round(Number(arquivoDrive?.size ?? arquivoDrive?.tamanhoBytes) || 0));
+    const paginas = Math.max(0, Math.round(Number(arquivoDrive?.totalPaginas) || 0));
+    const modificado = String(arquivoDrive?.modifiedTime || arquivoDrive?.driveModifiedTime || '');
+    if (existente) {
+      if (!existente.driveFileId) existente.driveFileId = fileId;
+      if (!existente.driveOriginalId) existente.driveOriginalId = fileId;
+      if (modificado && !existente.driveModifiedTime) existente.driveModifiedTime = modificado;
+      if (tamanho && !existente.tamanhoBytes) existente.tamanhoBytes = tamanho;
+      if (paginas && !existente.totalPaginas) existente.totalPaginas = paginas;
+      vincularMaterial(existente, vinculo);
+      return { material: existente, reutilizado: true };
+    }
+    const material = criarMaterial({
+      nome: nomeLimpo.replace(/\.pdf$/i, '') || nomeLimpo,
+      totalPaginas: paginas,
+      tamanhoBytes: tamanho,
+      driveFileId: fileId,
+      driveModifiedTime: modificado,
+    });
+    material.driveOriginalId = fileId;
+    vincularMaterial(material, vinculo);
+    lista.unshift(material);
+    return { material, reutilizado: false };
   }
 
   function desvincularMaterial(material, vinculo) {
@@ -352,7 +517,9 @@
         const erro = new Error(
           resp.status === 401
             ? 'Sua sess\u00e3o do Google Drive expirou. Conecte novamente.'
-            : 'N\u00e3o foi poss\u00edvel baixar o PDF do Google Drive.',
+            : resp.status === 403 || resp.status === 404
+              ? 'Este PDF n\u00e3o est\u00e1 acess\u00edvel pela permiss\u00e3o atual do Google Drive. Envie-o pelo Gabaritei para liberar a leitura integrada.'
+              : 'N\u00e3o foi poss\u00edvel baixar o PDF do Google Drive.',
         );
         erro.status = resp.status;
         throw erro;
@@ -372,7 +539,41 @@
       return res.files || [];
     }
 
-    return { garantirPasta, garantirPastaDisciplina, enviarNovoPdf, atualizarPdf, baixarPdf, listarPdfsPasta };
+    async function listarPdfsArvore(folderId) {
+      const vistos = new Map();
+      const adicionar = (itens, pasta) => {
+        for (const f of itens || []) {
+          if (f && f.id && !vistos.has(f.id)) vistos.set(f.id, { ...f, pasta });
+        }
+      };
+      adicionar(await listarPdfsPasta(folderId), '');
+      const qSub =
+        "'" + folderId + "' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false";
+      const paramsSub = new URLSearchParams({
+        q: qSub,
+        fields: 'files(id,name)',
+        orderBy: 'name',
+        pageSize: '50',
+      });
+      const subs = (await chamarJson(DRIVE_API + '/files?' + paramsSub)).files || [];
+      for (const sub of subs) {
+        if (!sub || !sub.id) continue;
+        adicionar(await listarPdfsPasta(sub.id), sub.name || '');
+      }
+      return Array.from(vistos.values()).sort((a, b) =>
+        String(b.modifiedTime || '').localeCompare(String(a.modifiedTime || '')),
+      );
+    }
+
+    return {
+      garantirPasta,
+      garantirPastaDisciplina,
+      enviarNovoPdf,
+      atualizarPdf,
+      baixarPdf,
+      listarPdfsPasta,
+      listarPdfsArvore,
+    };
   }
 
   async function assinaturaPdf(bytes) {
@@ -623,7 +824,11 @@
     PASTA_MATERIAIS,
     novoId,
     criarMaterial,
+    urlMaterialSegura,
+    extrairSubtopicosPaginas,
+    paginaInicialDoVinculo,
     vincularMaterial,
+    vincularDoDrive,
     desvincularMaterial,
     contarPlanosVinculados,
     materiaisDoTopico,

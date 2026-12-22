@@ -56,6 +56,39 @@ test('vincula e reutiliza o mesmo PDF em múltiplos planos sem duplicar e acompa
   assert.equal(M.contarPlanosVinculados(mat), 1);
 });
 
+test('endereços de materiais aceitam HTTPS sem credenciais', () => {
+  assert.equal(M.urlMaterialSegura(' https://aulas.example/tema?q=1#video '), 'https://aulas.example/tema?q=1#video');
+  for (const url of ['http://aulas.example/tema', 'https:aulas.example', '/tema', 'javascript:alert(1)',
+    'data:text/plain,aula', 'https://usuario@aulas.example/tema', 'https://:segredo@aulas.example']) {
+    assert.equal(M.urlMaterialSegura(url), '');
+  }
+});
+
+test('classifica uma videoaula no vínculo do assunto e preserva o link antigo nos demais', () => {
+  const S = loadStore();
+  const estado = S.estadoVazio();
+  const material = { ...M.criarMaterial({ id: 'aula-1', nome: 'Aula' }), url: 'https://aulas.example/tema', favorito: true };
+  const original = { planoId: 'plano-a', disciplinaId: 'disc-a', topicoId: 'assunto-a' };
+  const novo = { planoId: 'plano-b', disciplinaId: 'disc-b', topicoId: 'assunto-b' };
+  M.vincularMaterial(material, original);
+  M.vincularMaterial(material, novo);
+  const backupAntigo = structuredClone(material);
+  for (let i = 0; i < 2; i++) M.vincularMaterial(material, { ...novo, tipo: 'videoaula' });
+
+  estado.materiais.push(material);
+  assert.equal(S.salvar(estado).ok, true);
+  const salvo = S.carregar().materiais[0];
+  assert.equal(salvo.url, backupAntigo.url);
+  assert.equal(salvo.favorito, true);
+  assert.equal(salvo.vinculos.length, 2);
+  assert.deepEqual(salvo.vinculos[0], backupAntigo.vinculos[0]);
+  assert.equal(salvo.vinculos[1].tipo, 'videoaula');
+
+  M.desvincularMaterial(salvo, novo);
+  assert.deepEqual(salvo.vinculos, [backupAntigo.vinculos[0]]);
+  assert.equal(salvo.url, backupAntigo.url);
+});
+
 test('cliente Google Drive cria pasta Gabaritei OS/Materiais, envia, detecta conflito e atualiza PDF', async () => {
   const chamadas = [];
   const respostas = [
@@ -234,4 +267,127 @@ test('backup no Drive transmite JSON e mantém PDFs com o tipo correto', async (
     return Response.json({ id: 'backup' });
   });
   await cliente.enviarNovoPdf(new TextEncoder().encode('{}'), 'estudo.json', 'pasta', 'application/json');
+});
+
+test('listarPdfsArvore inclui subpastas de disciplinas e deduplica por ID sem ampliar permissões', async () => {
+  const respostas = [
+    Response.json({ files: [{ id: 'pdf_raiz_1234', name: 'Raiz.pdf', size: '100', modifiedTime: '2026-12-20T10:00:00Z' }] }),
+    Response.json({ files: [{ id: 'sub_por_1234', name: 'Língua Portuguesa' }] }),
+    Response.json({
+      files: [
+        { id: 'pdf_por_5678', name: 'Aula 04.pdf', size: '200', modifiedTime: '2026-12-22T09:00:00Z' },
+        { id: 'pdf_raiz_1234', name: 'Raiz.pdf', size: '100', modifiedTime: '2026-12-20T10:00:00Z' },
+      ],
+    }),
+  ];
+  const cliente = M.criarClienteDrive('token-teste', async () => respostas.shift());
+  const lista = await cliente.listarPdfsArvore('pasta_materiais_1');
+  assert.equal(lista.length, 2);
+  assert.equal(lista[0].id, 'pdf_por_5678');
+  assert.equal(lista[0].pasta, 'Língua Portuguesa');
+  assert.equal(lista[1].id, 'pdf_raiz_1234');
+  assert.equal(lista[1].pasta, '');
+});
+
+test('vincularDoDrive evita duplicação por ID ou nome local sem Drive e preserva recorte e cobertura', () => {
+  const S = loadStore();
+  const estado = S.estadoVazio();
+  const localExistente = M.criarMaterial({
+    id: 'mat_local_1',
+    nome: 'Gran - Classes gramaticais',
+    totalPaginas: 125,
+    planoId: 'pln-1',
+    disciplinaId: 'POR',
+    topicoId: 'POR-05',
+  });
+  estado.materiais.push(localExistente);
+
+  // 1) Reconcilia PDF existente sem driveFileId pelo nome sem criar duplicata
+  const r1 = M.vincularDoDrive(
+    estado.materiais,
+    { id: '1FT-j-VP7s6_kyvGAUl6X00diOYQUob-v', name: 'Gran - Classes gramaticais.pdf', size: 123456 },
+    { planoId: 'pln-1', disciplinaId: 'POR', topicoId: 'POR-05' },
+  );
+  assert.equal(r1.reutilizado, true);
+  assert.equal(estado.materiais.length, 1);
+  assert.equal(estado.materiais[0].driveFileId, '1FT-j-VP7s6_kyvGAUl6X00diOYQUob-v');
+
+  // 2) Vincula novo PDF do Drive com recorte de páginas e reutiliza pelo driveFileId em segundo tópico
+  const r2 = M.vincularDoDrive(
+    estado.materiais,
+    { id: '1mElZ4pA3ZX2B4BJEaurZNw_Why9w16Q5', name: 'Aula 02 - Atos Administrativos.pdf', size: 2223112, totalPaginas: 101 },
+    { planoId: 'pln-1', disciplinaId: 'ADM', topicoId: 'ADM-04', recorte: 'p. 32–41 · Anulação, revogação e convalidação' },
+  );
+  assert.equal(r2.reutilizado, false);
+  assert.equal(estado.materiais.length, 2);
+  const r3 = M.vincularDoDrive(
+    estado.materiais,
+    { id: '1mElZ4pA3ZX2B4BJEaurZNw_Why9w16Q5', name: 'Aula 02 - Atos Administrativos.pdf' },
+    { planoId: 'pln-1', disciplinaId: 'ADM', topicoId: 'ADM-03' },
+  );
+  assert.equal(r3.reutilizado, true);
+  assert.equal(estado.materiais.length, 2);
+  assert.equal(r3.material.vinculos.length, 2);
+  assert.equal(r3.material.vinculos[0].recorte, 'p. 32–41 · Anulação, revogação e convalidação');
+
+  // 3) Cobertura de videoaula ('modulo' / 'parcial') e recorte persistem no Store
+  const mod = { ...M.criarMaterial({ id: 'vid-mod', nome: 'Introdução II (13 aulas)' }), url: 'https://www.grancursosonline.com.br/aula' };
+  M.vincularMaterial(mod, { planoId: 'pln-1', disciplinaId: 'ADM', topicoId: 'ADM-01', tipo: 'videoaula', cobertura: 'modulo', recorte: '13 aulas' });
+  estado.materiais.push(mod);
+  assert.equal(S.salvar(estado).ok, true);
+  const carregado = S.carregar();
+  const modSalvo = carregado.materiais.find((x) => x.id === 'vid-mod');
+  assert.equal(modSalvo.vinculos[0].cobertura, 'modulo');
+  assert.equal(modSalvo.vinculos[0].recorte, '13 aulas');
+});
+
+test('baixarPdf orienta claramente quando arquivo do Drive não está acessível sob drive.file', async () => {
+  const cliente = M.criarClienteDrive('token-teste', async () => new Response('', { status: 404 }));
+  await assert.rejects(
+    cliente.baixarPdf('1YuUUehkXAxmLHyxBX77NlEh704YhEuk1'),
+    /permissão atual do Google Drive/i,
+  );
+});
+
+test('extrairSubtopicosPaginas e paginaInicialDoVinculo preservam recortes, edital e aulas complementares', () => {
+  const subs = M.extrairSubtopicosPaginas('7.1. Anulação (p.32); 7.2. Revogação (p.34); 7.3. Convalidação (p.35)');
+  assert.deepEqual(subs, [
+    { titulo: '7.1. Anulação', pagina: 32 },
+    { titulo: '7.2. Revogação', pagina: 34 },
+    { titulo: '7.3. Convalidação', pagina: 35 },
+  ]);
+  const pdf = M.criarMaterial({ nome: 'Aula 02 - Atos', totalPaginas: 101 });
+  M.vincularMaterial(pdf, {
+    planoId: 'pln-1',
+    disciplinaId: 'ADM',
+    topicoId: 'ADM-04',
+    editalRef: 'TRF2-421: Dir. Adm. 3 | IFF-GP: DAD-04',
+    subtopicos: subs,
+  });
+  assert.equal(M.paginaInicialDoVinculo(pdf, pdf.vinculos[0]), 32);
+  M.registrarLeitura(pdf, 41, 101);
+  assert.equal(M.paginaInicialDoVinculo(pdf, pdf.vinculos[0]), 41);
+
+  const aula = { ...M.criarMaterial({ nome: 'Aula 72 — Orações Coordenadas' }), url: 'https://www.grancursosonline.com.br/a72' };
+  M.vincularMaterial(aula, {
+    planoId: 'pln-1',
+    disciplinaId: 'POR',
+    topicoId: 'POR-07',
+    tipo: 'videoaula',
+    aulasExtras: [
+      { titulo: 'Aula 73 — Coordenadas II', url: 'https://www.grancursosonline.com.br/a73' },
+      { titulo: 'Insegura', url: 'javascript:alert(1)' },
+    ],
+  });
+  assert.equal(aula.vinculos[0].aulasExtras.length, 1);
+  assert.equal(aula.vinculos[0].aulasExtras[0].titulo, 'Aula 73 — Coordenadas II');
+});
+
+test('card de PDF em Materiais permanece limpo sem chips de subtópicos e preserva página inicial', () => {
+  const uiSource = fs.readFileSync(path.join(__dirname, '../js/questoes-ia-ui.js'), 'utf8');
+  const cssSource = fs.readFileSync(path.join(__dirname, '../css/styles.css'), 'utf8');
+  assert.doesNotMatch(uiSource, /mat-subtopicos-chips|mat-subtopico-chip|mat-pdf-recorte/);
+  assert.doesNotMatch(cssSource, /\.mat-subtopicos-chips|\.mat-subtopico-chip|\.mat-pdf-recorte/);
+  assert.match(uiSource, /paginaInicialDoVinculo/);
+  assert.match(uiSource, /data-mat-abrir-pag="/);
 });
