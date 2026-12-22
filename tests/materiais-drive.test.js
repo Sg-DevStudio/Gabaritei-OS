@@ -669,3 +669,60 @@ test('portal NotebookLM mantém dialog conectado em document.body e interativo s
   assert.match(bibSrc, /QuestoesIAUI\.abrirNotebook/);
   assert.match(readerSrc, /el\.id === 'qia-notebook-pdf'/);
 });
+
+test('grade de PDFs por tópico usa pequenos cadernos lado a lado com lombada, progresso e desvincular separado', () => {
+  const qiaSrc = fs.readFileSync(path.join(__dirname, '../js/questoes-ia-ui.js'), 'utf8');
+  const cssSrc = fs.readFileSync(path.join(__dirname, '../css/styles.css'), 'utf8');
+
+  // Marcação do caderno: lombada, botão principal de abertura, barra de progresso e botão de desvincular irmão (não aninhado)
+  assert.match(qiaSrc, /<article class="mat-media-card mat-media-pdf mat-pdf-book">/);
+  assert.match(qiaSrc, /<span class="mat-pdf-book-spine" aria-hidden="true"><\/span>/);
+  assert.match(qiaSrc, /class="mat-pdf-book-open"[^>]*data-mat-abrir="[^>]*data-mat-abrir-pag="/);
+  assert.match(qiaSrc, /class="mat-pdf-book-progress/);
+  assert.match(qiaSrc, /<\/button>'\s*\+\s*\r?\n\s*removerVinculo\(mat, 'Desvincular PDF'\)/);
+  assert.match(qiaSrc, /class="card mat-disc-card"[^>]*style="--disc-cor:/);
+
+  // CSS responsivo: grade com auto-fill que não estica poucos itens e acomoda 2 cadernos em 360px
+  assert.match(cssSrc, /\.mat-teoria-col-pdf\s*\{[\s\S]*?display:\s*grid;[\s\S]*?grid-template-columns:\s*repeat\(auto-fill,\s*minmax\(144px,\s*160px\)\)/);
+  assert.match(cssSrc, /@media\s*\(max-width:\s*560px\)\s*\{[\s\S]*?\.mat-teoria-col-pdf\s*\{[\s\S]*?repeat\(auto-fill,\s*minmax\(112px,\s*1fr\)\)/);
+  assert.match(cssSrc, /\.mat-pdf-book-spine\s*\{/);
+  assert.match(cssSrc, /\.mat-pdf-book-open:focus-visible\s*\{/);
+  assert.match(cssSrc, /\.mat-pdf-book \.mat-pdf-unlink:focus-visible\s*\{/);
+});
+
+test('Caderno de questões renderiza vídeo comentado como mini player 16:9 sem iframe em massa e abre modal incorporável', () => {
+  const trilhaSrc = fs.readFileSync(path.join(__dirname, '../js/trilha.js'), 'utf8');
+  const cssSrc = fs.readFileSync(path.join(__dirname, '../css/styles.css'), 'utf8');
+  const ctx = { window: {}, document: {}, URL };
+  ctx.window = ctx;
+  vm.runInNewContext(trilhaSrc, ctx);
+
+  const state = {
+    planoAtivoId: 'p1',
+    plano: { id: 'p1', concurso: 'TRF2 - Técnico Judiciário - Área Administrativa' },
+    disciplinas: [
+      { id: 'POR', nome: 'Língua Portuguesa', topicos: [{ id: 'POR-01', nome: 'Compreensão e interpretação de textos' }] },
+    ],
+    links: [
+      { id: 'l-gran', tipo: 'trilha', topicoChave: 'plano:POR:POR-01', nome: 'Gran', url: 'https://questoes.grancursosonline.com.br/questoes?assunto=123' },
+      { id: 'l-vid', tipo: 'trilha', formato: 'video_comentado', topicoChave: 'plano:POR:POR-01', nome: 'PORTUGUÊS / TREINAMENTO COM QUESTÕES (Décio Terror, 212.8 min) · Décio Terror', url: 'https://www.youtube.com/watch?v=oqlx-bHd8Ps' },
+      { id: 'l-ext', tipo: 'trilha', formato: 'video_comentado', topicoChave: 'plano:POR:POR-01', nome: 'Vídeo externo sem embed', url: 'https://exemplo.org/aula-comentada' },
+    ],
+  };
+
+  const html = ctx.Trilha.render(state);
+  // Não carrega iframes na listagem (evita players em massa e autoplay)
+  assert.doesNotMatch(html, /<iframe/i);
+  // Mini player 16:9 com miniatura YouTube, botão de play e título completo acessível
+  assert.match(html, /class="caderno-video-mini"/);
+  assert.match(html, /https:\/\/i\.ytimg\.com\/vi\/oqlx-bHd8Ps\/mqdefault\.jpg/);
+  assert.match(html, /data-trilha-video-embed="https:\/\/www\.youtube-nocookie\.com\/embed\/oqlx-bHd8Ps\?rel=0&amp;modestbranding=1"/);
+  assert.match(html, /aria-label="Assistir vídeo comentado: PORTUGUÊS \/ TREINAMENTO COM QUESTÕES/);
+  // Vídeo não incorporável vira link seguro 16:9 para abrir fora
+  assert.match(html, /<a class="caderno-video-mini" href="https:\/\/exemplo\.org\/aula-comentada"/);
+  // Botão de editar link preservado
+  assert.match(html, /data-trilha-editar="plano:POR:POR-01" data-link="l-vid"/);
+  // CSS do mini player 16:9 (120x68 desktop e 110x62 <=400px) e plataformas compactas (42x34 / 40x34)
+  assert.match(cssSrc, /\.caderno \.caderno-video-mini\s*\{[\s\S]*?width:\s*120px;[\s\S]*?height:\s*68px;/);
+  assert.match(cssSrc, /@media\s*\(max-width:\s*400px\)\s*\{[\s\S]*?\.caderno \.caderno-video-mini\s*\{[\s\S]*?width:\s*110px;[\s\S]*?height:\s*62px;/);
+});

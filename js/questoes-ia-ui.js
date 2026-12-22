@@ -1092,24 +1092,38 @@
             const nPlanos = M.contarPlanosVinculados(mat);
             const anots = (mat.marcacoes || []).length;
             const pagInicial = typeof M.paginaInicialDoVinculo === 'function' ? M.paginaInicialDoVinculo(mat, vinculo) : (prog.paginaAtual || 1);
+            const pct = prog.totalPaginas ? Math.max(0, Math.min(100, Number(prog.pct) || 0)) : 0;
             const statusLeitura = prog.totalPaginas
               ? (prog.lidas > 0 || prog.paginaAtual > 1
-                ? 'Retomar p. ' + prog.paginaAtual + '/' + prog.totalPaginas + ' (' + prog.pct + '%)'
+                ? 'Retomar p. ' + prog.paginaAtual + '/' + prog.totalPaginas + ' (' + pct + '%)'
                 : (pagInicial > 1
                   ? 'Iniciar p. ' + pagInicial + '/' + prog.totalPaginas
                   : prog.totalPaginas + ' págs.'))
               : (pagInicial > 1 ? 'Abrir p. ' + pagInicial : 'Abrir no leitor');
-            return '<div class="mat-media-card mat-media-pdf">' +
-              '<div class="mat-pdf-chip-wrap"><button type="button" class="mat-pdf-chip" data-disc-id="' + esc(disc.id) + '" data-topico-id="' + esc(top.id) + '" data-plano-id="' + esc(planoAtual.id) + '" data-mat-abrir="' + esc(mat.id) + '" data-mat-abrir-pag="' + pagInicial + '" data-mat-sub="' + esc(disc.nome + ' · ' + top.nome) + '" aria-label="Abrir PDF ' + esc(mat.nome) + ' de ' + esc(top.nome) + '">' +
-                '<span class="mat-pdf-badge">PDF</span><span class="mat-pdf-chip-info"><strong>' + esc(mat.nome) + '</strong><small class="mono">' +
-                statusLeitura +
-                (anots ? ' · ' + anots + (anots === 1 ? ' marcação' : ' marcações') : '') +
-                (nPlanos > 1 ? ' · <span class="mat-reuse-badge">Usado em ' + nPlanos + ' planos</span>' : '') +
-                '</small></span></button>' +
-                (/^https:\/\/notebook\.google\.com\/notebook\/[\w-]+$/.test(mat.notebook?.url || '') ?
-                  '<a class="mat-nb-link" target="_blank" rel="noopener noreferrer" href="' + esc(mat.notebook.url) + '">Caderno ↗</a>' : '') +
-                removerVinculo(mat, 'Desvincular PDF') + '</div>' +
-            '</div>';
+            const extrasMeta = [
+              anots ? anots + (anots === 1 ? ' marcação' : ' marcações') : '',
+              nPlanos > 1 ? '<span class="mat-reuse-badge">Em ' + nPlanos + ' planos</span>' : ''
+            ].filter(Boolean);
+            const nbLinkHtml = /^https:\/\/notebook\.google\.com\/notebook\/[\w-]+$/.test(mat.notebook?.url || '')
+              ? '<a class="mat-nb-link mat-pdf-book-nb" target="_blank" rel="noopener noreferrer" href="' + esc(mat.notebook.url) + '">Caderno ↗</a>'
+              : '';
+            const progCls = pct >= 100 ? ' is-complete' : (pct > 0 ? ' is-started' : '');
+            return '<article class="mat-media-card mat-media-pdf mat-pdf-book">' +
+              '<span class="mat-pdf-book-spine" aria-hidden="true"></span>' +
+              '<div class="mat-pdf-book-surface">' +
+                '<button type="button" class="mat-pdf-book-open" data-disc-id="' + esc(disc.id) + '" data-topico-id="' + esc(top.id) + '" data-plano-id="' + esc(planoAtual.id) + '" data-mat-abrir="' + esc(mat.id) + '" data-mat-abrir-pag="' + pagInicial + '" data-mat-sub="' + esc(disc.nome + ' · ' + top.nome) + '" title="' + esc(mat.nome) + '" aria-label="Abrir PDF ' + esc(mat.nome) + ' de ' + esc(top.nome) + '">' +
+                  '<span class="mat-pdf-book-head"><span class="mat-pdf-badge">PDF</span></span>' +
+                  '<strong class="mat-pdf-book-title">' + esc(mat.nome) + '</strong>' +
+                  '<span class="mat-pdf-book-footer">' +
+                    '<small class="mono mat-pdf-book-status">' + statusLeitura + '</small>' +
+                    (extrasMeta.length ? '<small class="mat-pdf-book-extra">' + extrasMeta.join(' · ') + '</small>' : '') +
+                    '<span class="mat-pdf-book-progress' + progCls + '" aria-hidden="true"><span class="mat-pdf-book-progress-bar" style="width:' + pct + '%"></span></span>' +
+                  '</span>' +
+                '</button>' +
+                removerVinculo(mat, 'Desvincular PDF') +
+                nbLinkHtml +
+              '</div>' +
+            '</article>';
           }).join('');
 
           const renderVideoChip = (mat) => {
@@ -1177,7 +1191,7 @@
 
         const resumoMidia = totalPdfsDisc + (totalPdfsDisc === 1 ? ' PDF' : ' PDFs') +
           (totalVideosDisc > 0 ? ' · ' + totalVideosDisc + (totalVideosDisc === 1 ? ' aula/link' : ' aulas/links') : (totalPdfsDisc === 1 ? ' vinculado' : ' vinculados'));
-        return '<details class="card mat-disc-card" data-mat-disc-id="' + esc(disc.id) + '"' + (expandida ? ' open' : '') + '>' +
+        return '<details class="card mat-disc-card" data-mat-disc-id="' + esc(disc.id) + '" style="--disc-cor:' + esc(cor) + '"' + (expandida ? ' open' : '') + '>' +
           '<summary class="mat-disc-head" style="--disc-cor:' + esc(cor) + '"><span class="mat-disc-bar" aria-hidden="true"></span><div class="mat-disc-head-info"><strong>' + esc(disc.nome) + '</strong><small>' + concluidos + '/' + topicosAll.length + ' tópicos concluídos · ' + resumoMidia + '</small></div><span class="mat-disc-chevron" aria-hidden="true">▸</span></summary>' +
           '<div class="mat-disc-body">' + (rows || '<p class="sub">Sem tópicos cadastrados nesta disciplina.</p>') + '</div></details>';
       }).join('');

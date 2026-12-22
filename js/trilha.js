@@ -6,6 +6,44 @@
   function urlSegura(s) {
     try { const u = new URL(s); return /^https?:$/.test(u.protocol) && !u.username && !u.password ? u.href : ''; } catch (_) { return ''; }
   }
+  function infoVideo(url) {
+    const segura = urlSegura(url);
+    if (!segura) return { provider: '', id: '', thumb: '', embedUrl: '' };
+    try {
+      const u = new URL(segura);
+      const host = u.hostname.replace(/^www\./, '').toLowerCase();
+      let ytId = '';
+      if (host === 'youtu.be') {
+        ytId = (u.pathname.split('/').filter(Boolean)[0] || '').trim();
+      } else if (host === 'youtube.com' || host === 'm.youtube.com' || host === 'music.youtube.com' || host === 'youtube-nocookie.com') {
+        if (u.pathname === '/watch') ytId = (u.searchParams.get('v') || '').trim();
+        else {
+          const m = u.pathname.match(/^\/(?:embed|shorts|live|v)\/([\w-]{11})/);
+          if (m) ytId = m[1];
+        }
+      }
+      if (/^[\w-]{11}$/.test(ytId)) {
+        return {
+          provider: 'youtube',
+          id: ytId,
+          thumb: 'https://i.ytimg.com/vi/' + ytId + '/mqdefault.jpg',
+          embedUrl: 'https://www.youtube-nocookie.com/embed/' + ytId + '?rel=0&modestbranding=1'
+        };
+      }
+      if (host === 'vimeo.com' || host === 'player.vimeo.com') {
+        const mv = u.pathname.match(/\/(?:video\/)?(\d{6,12})/);
+        if (mv) {
+          return {
+            provider: 'vimeo',
+            id: mv[1],
+            thumb: '',
+            embedUrl: 'https://player.vimeo.com/video/' + mv[1]
+          };
+        }
+      }
+    } catch (_) {}
+    return { provider: 'externo', id: '', thumb: '', embedUrl: '' };
+  }
   function provedor(link) {
     if (link.formato === 'video_comentado') return '';
     try {
@@ -137,7 +175,24 @@
     return lista.filter(l => !l.oculto).sort((a, b) => Number(!!b.principal) - Number(!!a.principal));
   }
   function renderAcessos(t, ls) {
-    const html = ls.map(l => '<div class="trilha-link">' + (urlSegura(l.url) ? '<a class="' + classeLink(l) + '" href="' + esc(urlSegura(l.url)) + '" target="_blank" rel="noopener noreferrer" title="' + esc(dicaLink(l)) + '" aria-label="' + esc(dicaLink(l) + ': ' + t.nome) + '">' + conteudoLink(l) + '</a>' : '<span>Link inválido</span>') + '<button class="botao-mini botao-quieto" data-trilha-editar="' + esc(t.chave) + '" data-link="' + esc(l.id) + '">Editar link</button></div>').join('');
+    const html = ls.map(l => {
+      const segura = urlSegura(l.url);
+      let controle = '<span>Link inválido</span>';
+      if (segura && l.formato === 'video_comentado') {
+        const info = infoVideo(segura);
+        const titulo = l.nome || 'Vídeo de questões comentadas';
+        const dica = dicaLink(l) || titulo;
+        const rotuloA11y = 'Assistir vídeo comentado: ' + titulo + ' (' + t.nome + ')';
+        const inner = (info.thumb ? '<img class="caderno-video-thumb" src="' + esc(info.thumb) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">' : '') +
+          '<span class="caderno-video-play" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span>';
+        controle = info.embedUrl
+          ? '<button type="button" class="caderno-video-mini" data-trilha-video-url="' + esc(segura) + '" data-trilha-video-embed="' + esc(info.embedUrl) + '" data-trilha-video-titulo="' + esc(titulo) + '" data-trilha-video-topico="' + esc(t.nome) + '" title="' + esc(dica) + '" aria-label="' + esc(rotuloA11y) + '">' + inner + '</button>'
+          : '<a class="caderno-video-mini" href="' + esc(segura) + '" target="_blank" rel="noopener noreferrer" title="' + esc(dica) + '" aria-label="' + esc(rotuloA11y) + '">' + inner + '</a>';
+      } else if (segura) {
+        controle = '<a class="' + classeLink(l) + '" href="' + esc(segura) + '" target="_blank" rel="noopener noreferrer" title="' + esc(dicaLink(l)) + '" aria-label="' + esc(dicaLink(l) + ': ' + t.nome) + '">' + conteudoLink(l) + '</a>';
+      }
+      return '<div class="trilha-link' + (l.formato === 'video_comentado' ? ' is-video-mini' : '') + '">' + controle + '<button class="botao-mini botao-quieto" data-trilha-editar="' + esc(t.chave) + '" data-link="' + esc(l.id) + '">Editar link</button></div>';
+    }).join('');
     const pendente = t.vinculos && !t.qconcursos && !ls.some(l => provedor(l) === 'qconcursos');
     const pendenteTEC = window.CadernoTEC && t.vinculos && !t.tec && !ls.some(l => provedor(l) === 'tec');
     return html + (pendente ? '<span class="banco-logo-link banco-pendente" role="img" title="Qconcursos: filtro deste subtópico ainda não verificado" aria-label="Qconcursos: filtro deste subtópico ainda não verificado"><img class="qconcursos-logo" src="assets/ferramentas/logo-qconcursos.svg" alt="" aria-hidden="true"></span>' : '') + (pendenteTEC ? '<span class="banco-logo-link banco-pendente" role="img" title="TEC Concursos: filtro deste subtópico ainda não verificado" aria-label="TEC Concursos: filtro deste subtópico ainda não verificado"><img class="tec-logo" src="assets/ferramentas/logo-tec-concursos.png" alt="" aria-hidden="true"></span>' : '');
@@ -190,6 +245,44 @@
     };
     raiz.querySelector('#caderno-imprimir').onclick = () => window.print();
     raiz.querySelectorAll('[data-caderno-ir]').forEach(b => b.onclick = e => { e.preventDefault(); busca.value = ''; filtrar(); const alvo = raiz.querySelector('#caderno-disc-' + b.dataset.cadernoIr); raiz.querySelectorAll('.trilha-grupo').forEach(g => { g.open = g === alvo; }); alvo.hidden = false; alvo.open = true; alvo.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+
+    raiz.querySelectorAll('[data-trilha-video-embed]').forEach(btn => {
+      btn.onclick = function () {
+        const embedUrl = urlSegura(btn.dataset.trilhaVideoEmbed || '');
+        const origUrl = urlSegura(btn.dataset.trilhaVideoUrl || '');
+        const titulo = btn.dataset.trilhaVideoTitulo || 'Vídeo de questões comentadas';
+        const topico = btn.dataset.trilhaVideoTopico || '';
+        if (!embedUrl) {
+          if (origUrl) window.open(origUrl, '_blank', 'noopener,noreferrer');
+          return;
+        }
+        const m = api.abrirModal(
+          '<div class="caderno-video-modal">' +
+            '<div class="caderno-video-modal-head">' +
+              '<div class="caderno-video-modal-info">' +
+                '<h3>' + esc(titulo) + '</h3>' +
+                (topico ? '<p class="sub">' + esc(topico) + '</p>' : '') +
+              '</div>' +
+              '<button type="button" class="modal-x" id="trilha-video-fechar" aria-label="Fechar vídeo">×</button>' +
+            '</div>' +
+            '<div class="caderno-video-frame-wrap">' +
+              '<iframe class="caderno-video-frame" src="' + esc(embedUrl) + '" title="' + esc(titulo) + '" loading="eager" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>' +
+            '</div>' +
+            '<div class="caderno-video-modal-foot">' +
+              '<small>Se houver restrição de incorporação, abra o vídeo original.</small>' +
+              '<div class="caderno-video-modal-acoes">' +
+                (origUrl ? '<a class="botao-mini botao-secundario" href="' + esc(origUrl) + '" target="_blank" rel="noopener noreferrer">Abrir vídeo original ↗</a>' : '') +
+                '<button type="button" class="botao-mini botao-quieto" id="trilha-video-sair">Fechar</button>' +
+              '</div>' +
+            '</div>' +
+          '</div>'
+        );
+        const f1 = m.querySelector('#trilha-video-fechar');
+        const f2 = m.querySelector('#trilha-video-sair');
+        if (f1) f1.onclick = api.fecharModal;
+        if (f2) f2.onclick = api.fecharModal;
+      };
+    });
 
     raiz.querySelectorAll('[data-trilha-editar],[data-trilha-adicionar]').forEach(b => b.onclick = function () {
       if (state.cadernoConsulta) { api.toast('Inicie este plano para salvar seus links pessoais.', 'erro'); return; }
