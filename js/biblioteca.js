@@ -119,7 +119,7 @@
     let bytes = await M.lerPdfLocal(m.id, { base: true });
     if (!bytes && m.driveFileId) {
       const { cliente } = await drive();
-      bytes = await cliente.baixarPdf(m.driveOriginalId || m.driveFileId);
+      bytes = await cliente.baixarBasePdf(m);
       if (m.hash && m.hash !== (await M.assinaturaPdf(bytes)))
         throw Error('O original mudou no Drive. Importe como nova versão.');
       await M.salvarPdfLocal(m.id, bytes, { comoBase: true });
@@ -334,7 +334,7 @@
       if (a === 'limpar') {
         if (!m.driveFileId || (await M.pendencia(m))) throw Error('Sincronize antes de limpar.');
         const { cliente } = await drive();
-        const remoto = await cliente.baixarPdf(m.driveOriginalId || m.driveFileId);
+        const remoto = await cliente.baixarBasePdf(m);
         if ((await M.assinaturaPdf(remoto)) !== (await M.assinaturaPdf(await original(m))))
           throw Error('Original diferente. Cópia local preservada.');
         if (await M.pendencia(m)) throw Error('Envio pendente.');
@@ -1190,7 +1190,12 @@
           alvo.prepend(sugestao);
         }
       }
-      if (ultimo && !document.body.classList.contains('login-gate') && !document.querySelector('.pdf-reader-overlay')) {
+      if (
+        ultimo &&
+        !document.body.classList.contains('login-gate') &&
+        !document.querySelector('.pdf-reader-overlay') &&
+        !document.querySelector('[data-bloco-abrir-pdf]')
+      ) {
         const leitura = vinculo(ultimo)?.leitura || ultimo;
         const pagAtual = Math.max(1, Number(leitura.paginaAtual) || 1);
         const totalPags = Math.max(0, Number(ultimo.totalPaginas || leitura.totalPaginas) || 0);
@@ -1260,14 +1265,14 @@
     abrirBiblioteca: () => biblioteca(),
     abrirErros: () => simulado(),
     abrirBusca: () => busca(),
-    abrirMaterial: (materialId, pagina) => {
+    abrirMaterial: (materialId, pagina, vinculoExato) => {
       if (!ctx) return Promise.resolve();
       const m = ativos().find((item) => item.id === materialId);
       if (!m) {
         ctx.toast('PDF não encontrado na biblioteca.', 'erro');
         return Promise.resolve();
       }
-      return Promise.resolve(abrir(m, pagina)).catch((err) => ctx.toast(err.message, 'erro'));
+      return Promise.resolve(abrir(m, pagina, vinculoExato)).catch((err) => ctx.toast(err.message, 'erro'));
     },
     contarErros: () => pendentes().length,
     async associar(m, url) {

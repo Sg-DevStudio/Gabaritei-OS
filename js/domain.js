@@ -1755,7 +1755,8 @@
     let restante = tudoFeito ? 0 : Math.max(0, esforcoTotal - horasFeitas);
     if (restante <= 0 && !tudoFeito) restante = Math.max(1, Math.round(esforcoTotal * fracPendente));
     const cargaIdeal = Math.round((restante / semanasRestantes) * 10) / 10;
-    const cargaPlanejada = r.h_semana || cargaIdeal;
+    const metaCiclo = metaSemanalCicloMin(state);
+    const cargaPlanejada = metaCiclo === null ? r.h_semana || cargaIdeal : metaCiclo / 60;
     // Ritmo real medido sobre o período ATIVO (da 1ª sessão até hoje), não desde a
     // criação do plano: um plano gerado há semanas mas estudado só agora não deve
     // ter o ritmo diluído por semanas sem estudo (isso estourava a projeção).
@@ -1810,7 +1811,8 @@
       }
     }
     const r = ritmoInfoAtivo(state);
-    const planejado = r ? (r.h_semana || 0) : 0;
+    const metaCiclo = metaSemanalCicloMin(state);
+    const planejado = metaCiclo === null ? (r?.h_semana || 0) : metaCiclo / 60;
     const realizado = Math.round((realizadoMin / 60) * 10) / 10;
     const saldo = Math.round((realizado - planejado) * 10) / 10; // <0 déficit, >0 superávit
 
@@ -2769,6 +2771,53 @@
     };
   }
 
+  // Mant?m as chaves que o hist?rico, o ciclo e os materiais j? usam.
+  function incorporarEdital(disciplinasAtuais, editalAtual, novoEdital) {
+    const disciplinas = structuredClone(disciplinasAtuais);
+    const rotuloA = tituloCurtoConc(editalAtual.titulo);
+    const rotuloB = tituloCurtoConc(novoEdital.titulo);
+    const usadosD = new Set(disciplinas.map(d => d.id));
+    const usadosT = new Set(disciplinas.flatMap(d => (d.topicos || []).map(t => t.id)));
+    function reservarId(base, usados) {
+      let id = base;
+      for (let n = 2; usados.has(id); n++) id = base + '-' + n;
+      usados.add(id);
+      return id;
+    }
+    for (const d of disciplinas) {
+      const original = editalAtual.disciplinas.find(x => x.id === d.id || canonizarDisciplina(x.nome) === canonizarDisciplina(d.nome));
+      if (!original) continue;
+      d.origem = rotuloA;
+      for (const t of d.topicos) {
+        if (original.topicos.some(x => x.id === t.id || normalizarNomeConc(x.nome) === normalizarNomeConc(t.nome))) {
+          t.origem = rotuloA;
+          t.editalOrigemIds = [editalAtual.id];
+        }
+      }
+    }
+    for (const fonte of novoEdital.disciplinas) {
+      let destino = disciplinas.find(d => canonizarDisciplina(d.nome) === canonizarDisciplina(fonte.nome));
+      if (!destino) {
+        destino = { ...structuredClone(fonte), id: reservarId(fonte.id, usadosD), topicos: [] };
+        disciplinas.push(destino);
+      }
+      destino.origem = destino.origem === rotuloA ? rotuloA + ' + ' + rotuloB : rotuloB;
+      for (const t of fonte.topicos) {
+        const existente = destino.topicos.find(x => normalizarNomeConc(x.nome) === normalizarNomeConc(t.nome));
+        if (existente) {
+          existente.origem = existente.origem === rotuloA ? rotuloA + ' + ' + rotuloB : rotuloB;
+          existente.editalOrigemIds = [...(existente.editalOrigemIds || []), novoEdital.id];
+          continue;
+        }
+        destino.topicos.push({
+          ...structuredClone(t), id: reservarId(t.id, usadosT), origem: rotuloB, editalOrigemIds: [novoEdital.id],
+          status: 'pendente', reaberto: false, orfao: false,
+        });
+      }
+    }
+    return disciplinas;
+  }
+
   // ---------- Conquistas (gamificação leve, derivada dos dados existentes) ----------
   function conquistas(state, hoje) {
     hoje = hoje || hojeISO();
@@ -3205,7 +3254,7 @@
     validarPlano, mesclarPlano, metaSemanal, metaSemanalCicloMin, progressoEdital, progressoDisciplina,
     heatmapDias, serieSemanal, pioresTopicos,
     horasTeoriaTopico, totalHorasTeoria, totalHorasTeoriaAjustada, esforcoTotalHoras, horasRealizadas, burndownEdital, checkinSemanal,
-    conciliarPlanos, mapearAproveitamentoPlano, mesclarEditalNoPlano, ajustePosRevisao, revisaoReforco, revisaoManutencao, combinarEditais, fatorEnfase, fatorDisciplinaCombinada, conquistas,
+    conciliarPlanos, mapearAproveitamentoPlano, mesclarEditalNoPlano, ajustePosRevisao, revisaoReforco, revisaoManutencao, combinarEditais, incorporarEdital, fatorEnfase, fatorDisciplinaCombinada, conquistas,
     duracaoRevisaoMin, distribuirRevisoesPorCapacidade, revisoesPendentesNoDia, minutosRevisaoNoDia,
     duracaoRevisaoConcluidaMin, minutosRevisoesConcluidasNoDia,
     diagnosticoAprendizagem, pontuacaoSimulado, avaliarRecuperacao,

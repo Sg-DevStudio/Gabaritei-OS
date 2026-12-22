@@ -66,7 +66,7 @@
       try {
         if (onNotificar) onNotificar('Baixando PDF do Google Drive\u2026');
         const cliente = M.criarClienteDrive(M.obterSessaoDrive().token);
-        bytes = await cliente.baixarPdf(material.driveOriginalId || material.driveFileId);
+        bytes = await cliente.baixarBasePdf(material);
         if (material.hash && (await M.assinaturaPdf(bytes)) !== material.hash)
           throw Error('O original mudou no Drive. Importe como nova versão.');
         await M.salvarPdfLocal(material.id, bytes, { comoBase: true });
@@ -84,7 +84,7 @@
           const cliente = M.criarClienteDrive(token);
           const pastaId = await cliente.garantirPasta();
           M.definirSessaoDrive(token, pastaId);
-          bytes = await cliente.baixarPdf(material.driveOriginalId || material.driveFileId);
+          bytes = await cliente.baixarBasePdf(material);
           if (material.hash && (await M.assinaturaPdf(bytes)) !== material.hash)
             throw Error('O original mudou no Drive. Importe como nova versão.');
           await M.salvarPdfLocal(material.id, bytes, { comoBase: true });
@@ -105,8 +105,17 @@
 
     const pdfjs = await carregarPdfJs();
     const doc = await pdfjs.getDocument({ data: bytes.slice(), isEvalSupported: false }).promise;
-    let pendente = !!(await M.pendencia(material));
-    let localConfirmado = '';
+    const filaInicial = await M.pendencia(material);
+    let pendente = !!filaInicial;
+    let confirmacao = await M.confirmacaoLocal(material);
+    let falhaLocal = false;
+    let gravaLocal = Promise.resolve();
+    let envioAtual;
+    let autoSaveTimer;
+    if (filaInicial?.rascunho) {
+      material.marcacoes = filaInicial.rascunho.marcacoes;
+      material.marcacoesRemovidas = filaInicial.rascunho.removidas;
+    }
     const totalPaginas = doc.numPages;
     if (!Array.isArray(material.marcacoes)) material.marcacoes = [];
 
@@ -158,8 +167,9 @@
             <span class="pdf-rd-page-label mono" data-rd-page-info>${st.pagina} / ${totalPaginas}</span>
             <button type="button" class="pdf-rd-icon-btn" data-rd-next aria-label="Pr\u00f3xima p\u00e1gina">\u203a</button>
           </div>
-          <button type="button" class="pdf-rd-btn" data-rd-baixar title="Baixar c\u00f3pia do PDF com marca\u00e7\u00f5es">Baixar PDF</button>
-          <button type="button" class="pdf-rd-btn pdf-rd-btn-save" data-rd-salvar></button>
+          <button type="button" class="pdf-rd-btn pdf-rd-mobile-more" data-rd-mobile-more aria-expanded="false">Mais \u25be</button>
+          <button type="button" class="pdf-rd-btn pdf-rd-secondary-action" data-rd-baixar title="Baixar c\u00f3pia do PDF com marca\u00e7\u00f5es">Baixar PDF</button>
+          <button type="button" class="pdf-rd-btn pdf-rd-btn-save pdf-rd-secondary-action" data-rd-salvar></button>
         </div>
       </header>
       <div class="pdf-rd-toolbar">
@@ -214,9 +224,19 @@
       </div>
     `;
 
+    const elementoAnterior = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const fundoInerte = [];
+    Array.from(document.body.children).forEach((el) => {
+      if (el === overlay || el.tagName === 'SCRIPT' || el.tagName === 'STYLE') return;
+      fundoInerte.push({ el, inert: !!el.inert, ariaHidden: el.getAttribute('aria-hidden') });
+      el.inert = true;
+      el.setAttribute('aria-hidden', 'true');
+    });
     document.body.appendChild(overlay);
     overlayAtual = overlay;
     document.body.classList.add('pdf-reader-open');
+    const btnFecharInicial = overlay.querySelector('[data-rd-fechar]');
+    if (btnFecharInicial) btnFecharInicial.focus({ preventScroll: true });
 
     const canvas = overlay.querySelector('[data-rd-canvas]');
     const textLayer = overlay.querySelector('[data-rd-text]');
@@ -463,15 +483,15 @@
       }
       saveBtn.disabled = false;
       if (st.sujo) {
-        saveBtn.textContent = 'Salvar marca\u00e7\u00f5es no PDF';
+        saveBtn.textContent = falhaLocal ? 'Falha local · Tentar salvar' : 'Salvando neste navegador…';
         saveBtn.classList.add('is-dirty');
       } else if (pendente) {
         saveBtn.textContent = 'Pendente · Tentar sincronizar';
-      } else if (material.driveFileId && M.driveConectado()) {
+      } else if (confirmacao && confirmacao.arquivo === material.driveFileId && confirmacao.versao === material.driveModifiedTime) {
         saveBtn.textContent = 'Salvo no Google Drive';
         saveBtn.classList.remove('is-dirty');
       } else {
-        saveBtn.textContent = 'Salvo localmente';
+        saveBtn.textContent = 'Sem alterações pendentes';
         saveBtn.classList.remove('is-dirty');
       }
     }
@@ -605,8 +625,7 @@
         Object.assign({ id: M.novoId('ann'), pagina: st.pagina, criadoEm: new Date().toISOString() }, ann),
       );
       material.atualizadoEm = new Date().toISOString();
-      st.sujo = true;
-      atualizarBotaoSalvar();
+      registrarEdicao();
       desenharAnotacoes();
     }
 
@@ -615,7 +634,7 @@
       material.marcacoes = material.marcacoes.filter((a) => a && a.id !== id);
       if (material.marcacoes.length !== antes) {
         (material.marcacoesRemovidas ||= []).push(id);
-        st.sujo = true;
+        registrarEdicao();
         if (st.notaAbertaId === id) st.notaAbertaId = null;
         atualizarBotaoSalvar();
         desenharAnotacoes();
@@ -661,6 +680,7 @@
         throw e;
       }
 
+      if (seq !== seqRender || !overlay.isConnected) return;
       // Camada de texto selecionável com alinhamento fino por palavra/caractere
       textLayer.innerHTML = '';
       const textContent = await page.getTextContent();
@@ -702,8 +722,21 @@
       if (alvo === st.pagina) return;
       st.pagina = alvo;
       st.notaAbertaId = null;
+      st.desenhando = false;
+      st.tracoAtual = [];
+      apagando = false;
+      fecharEditorNota();
       esconderMenuSelecao();
-      renderizarPagina();
+      global.getSelection()?.removeAllRanges();
+      annotSvg.innerHTML = '';
+      notesLayer.innerHTML = '';
+      textLayer.innerHTML = '';
+      const contexto = canvas.getContext('2d');
+      contexto.save();
+      contexto.setTransform(1, 0, 0, 1, 0, 0);
+      contexto.clearRect(0, 0, canvas.width, canvas.height);
+      contexto.restore();
+      renderizarPagina().catch(e => onNotificar?.(e.message, 'erro'));
     }
 
     // Sele\u00e7\u00e3o de texto (Marca-texto e Sublinhado)
@@ -871,8 +904,7 @@
       (material.marcacoesRemovidas ||= []).push(...idsParaRemover);
       if (removerSet.has(st.notaAbertaId)) st.notaAbertaId = null;
       material.atualizadoEm = new Date().toISOString();
-      st.sujo = true;
-      atualizarBotaoSalvar();
+      registrarEdicao();
       desenharAnotacoes();
       return true;
     }
@@ -925,45 +957,60 @@
       return M.aplicarMarcacoesNoPdf(base, material.marcacoes, lib);
     }
 
-    async function salvarNoPdfEDrive() {
-      if (st.salvando) return;
-      const revisao = JSON.stringify(material.marcacoes);
-      st.salvando = true;
+    function registrarEdicao() {
+      st.sujo = true;
+      falhaLocal = false;
       atualizarBotaoSalvar();
-      try {
-        const editado = await gerarBytesAtualizados();
-        await M.salvarPdfLocal(material.id, editado, { comoBase: false });
-        material.tamanhoBytes = editado.length;
-
-        pendente = !!(material.driveFileId || M.driveConectado());
-        if (pendente) await M.marcarPendente(material, 'edicao');
-        material.atualizadoEm = new Date().toISOString();
-        onSalvarEstado?.();
-        localConfirmado = revisao;
-        if (M.driveConectado() && navigator.onLine) {
-          await M.sincronizarMaterial(material, () => onSalvarEstado?.());
-          pendente = !!(await M.pendencia(material));
+      const rascunho = {
+        marcacoes: structuredClone(material.marcacoes),
+        removidas: [...(material.marcacoesRemovidas || [])],
+      };
+      const gravacao = gravaLocal.catch(() => {}).then(async () => {
+        const guardado = await M.marcarPendente(material, 'edicao', rascunho);
+        pendente = true;
+        if (gravaLocal === gravacao) {
+          st.sujo = false;
+          material.marcacoes = guardado.marcacoes;
+          material.marcacoesRemovidas = guardado.removidas;
+          if (overlay.isConnected) desenharAnotacoes();
         }
-        onNotificar?.(
-          !material.driveFileId && !pendente
-            ? 'PDF salvo somente neste navegador.'
-            : pendente
-              ? 'Salvo neste navegador. Sincronização pendente.'
-              : 'PDF anotado salvo no Drive. Original preservado.',
-          'sucesso',
-        );
-        if (revisao !== JSON.stringify(material.marcacoes)) return;
-        st.sujo = false;
-        material.atualizadoEm = new Date().toISOString();
-        if (typeof onSalvarEstado === 'function') onSalvarEstado();
-      } catch (e) {
-        if (onNotificar)
-          onNotificar(e.message || 'N\u00e3o foi poss\u00edvel salvar as marca\u00e7\u00f5es no PDF.', 'erro');
-      } finally {
-        st.salvando = false;
+        try { onSalvarEstado?.(); } catch (e) { onNotificar?.(e.message, 'erro'); }
         atualizarBotaoSalvar();
-      }
+        clearTimeout(autoSaveTimer);
+        autoSaveTimer = setTimeout(salvarNoPdfEDrive, 450);
+      });
+      gravaLocal = gravacao;
+      gravacao.catch(e => {
+        falhaLocal = true;
+        atualizarBotaoSalvar();
+        onNotificar?.(e.message, 'erro');
+      });
     }
+
+    async function salvarNoPdfEDrive() {
+      if (envioAtual) return envioAtual;
+      clearTimeout(autoSaveTimer);
+      envioAtual = (async () => {
+        try {
+          await gravaLocal;
+          if (!pendente || !navigator.onLine || !M.driveConectado()) return;
+          st.salvando = true;
+          atualizarBotaoSalvar();
+          const enviado = await M.sincronizarMaterial(material, () => onSalvarEstado?.());
+          pendente = !!(await M.pendencia(material));
+          if (enviado && !pendente) confirmacao = await M.confirmacaoLocal(material);
+          if (enviado && pendente) autoSaveTimer = setTimeout(salvarNoPdfEDrive, 450);
+        } catch (e) {
+          onNotificar?.(e.message || 'O envio ao Drive falhou. Confira o rascunho local.', 'erro');
+        } finally {
+          st.salvando = false;
+          atualizarBotaoSalvar();
+        }
+      })();
+      try { await envioAtual; } finally { envioAtual = null; }
+    }
+
+    global.addEventListener('online', salvarNoPdfEDrive);
 
     function protegerSaida(e) {
       if (st.sujo || st.salvando || ferramentas?.temTempo()) {
@@ -978,6 +1025,8 @@
       }
       overlay.classList.remove('pdf-rd-fullscreen');
       global.removeEventListener('beforeunload', protegerSaida);
+      global.removeEventListener('online', salvarNoPdfEDrive);
+      clearTimeout(autoSaveTimer);
       document.removeEventListener('fullscreenchange', sincronizarPainelTelaCheia);
       clearTimeout(fsHideTimer);
       fecharEditorNota();
@@ -986,6 +1035,14 @@
       document.removeEventListener('keydown', onKeyDown);
       if (overlay.isConnected) overlay.remove();
       document.body.classList.remove('pdf-reader-open');
+      fundoInerte.forEach(({ el, inert, ariaHidden }) => {
+        el.inert = inert;
+        if (ariaHidden === null) el.removeAttribute('aria-hidden');
+        else el.setAttribute('aria-hidden', ariaHidden);
+      });
+      if (elementoAnterior && elementoAnterior.isConnected) {
+        try { elementoAnterior.focus({ preventScroll: true }); } catch (_) {}
+      }
       seqRender++;
       ferramentas?.fechar();
       overlayAtual = null;
@@ -994,8 +1051,36 @@
       } catch (_) {}
     }
 
+    function focaveisNoLeitor() {
+      return Array.from(
+        overlay.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'),
+      ).filter((el) => !el.hidden && el.offsetParent !== null);
+    }
+
     function onKeyDown(e) {
       if (document.querySelector('dialog[open]')) return;
+      if (e.key === 'Tab') {
+        const lista = focaveisNoLeitor();
+        if (!lista.length) return;
+        const primeiro = lista[0];
+        const ultimo = lista[lista.length - 1];
+        if (!overlay.contains(document.activeElement)) {
+          e.preventDefault();
+          primeiro.focus({ preventScroll: true });
+          return;
+        }
+        if (e.shiftKey && document.activeElement === primeiro) {
+          e.preventDefault();
+          ultimo.focus({ preventScroll: true });
+          return;
+        }
+        if (!e.shiftKey && document.activeElement === ultimo) {
+          e.preventDefault();
+          primeiro.focus({ preventScroll: true });
+          return;
+        }
+        return;
+      }
       if (e.key === 'Escape') {
         if (noteComposerEl) {
           e.preventDefault();
@@ -1022,7 +1107,7 @@
 
     let confirmandoSaida = false;
     async function fecharComConfirmacao(finalizando) {
-      if (confirmandoSaida || st.salvando) return;
+      if (confirmandoSaida) return;
       confirmandoSaida = true;
       try {
         if (finalizando !== true && ferramentas?.temTempo()) {
@@ -1035,18 +1120,9 @@
           });
           if (!ok) return;
         }
-        if (st.sujo) await salvarNoPdfEDrive();
-        if (st.salvando) return;
-        if (st.sujo) {
-          if (localConfirmado !== JSON.stringify(material.marcacoes)) return;
-          const okPend = await confirmarModal({
-            titulo: 'Manter envio pendente?',
-            texto: 'O Google Drive não confirmou o envio agora, mas suas marcações ficaram salvas neste navegador. Deseja fechar e sincronizar depois?',
-            acao: 'Fechar mesmo assim',
-            cancelar: 'Voltar ao PDF',
-          });
-          if (!okPend) return;
-        }
+        await gravaLocal.catch(() => {});
+        if (st.sujo) return;
+        if (pendente) void salvarNoPdfEDrive();
         fecharAtual();
       } finally {
         confirmandoSaida = false;
@@ -1057,7 +1133,25 @@
     overlay.querySelector('[data-rd-fechar]').onclick = fecharComConfirmacao;
     overlay.querySelector('[data-rd-prev]').onclick = () => irParaPagina(st.pagina - 1);
     overlay.querySelector('[data-rd-next]').onclick = () => irParaPagina(st.pagina + 1);
-    overlay.querySelector('[data-rd-salvar]').onclick = salvarNoPdfEDrive;
+    const btnMobileMore = overlay.querySelector('[data-rd-mobile-more]');
+    if (btnMobileMore) {
+      btnMobileMore.onclick = () => {
+        const aberto = overlay.classList.toggle('is-mobile-more-open');
+        btnMobileMore.setAttribute('aria-expanded', String(aberto));
+        btnMobileMore.textContent = aberto ? 'Menos \u25b4' : 'Mais \u25be';
+      };
+    }
+    overlay.querySelector('[data-rd-salvar]').onclick = async () => {
+      if (falhaLocal) registrarEdicao();
+      if (pendente && !M.driveConectado() && autorizarDrive && navigator.onLine) {
+        try {
+          const token = await autorizarDrive();
+          const pasta = await M.criarClienteDrive(token).garantirPasta();
+          M.definirSessaoDrive(token, pasta);
+        } catch (e) { onNotificar?.(e.message, 'erro'); }
+      }
+      await salvarNoPdfEDrive();
+    };
     overlay.querySelector('[data-rd-baixar]').onclick = async () => {
       try {
         const editado = await gerarBytesAtualizados();
@@ -1075,24 +1169,13 @@
     overlay.querySelector('[data-rd-notebooklm]').onclick = async () => {
       if (typeof onEnviarNotebook !== 'function') return;
       try {
-        if (st.salvando) return;
-        if (st.sujo) await salvarNoPdfEDrive();
+        await gravaLocal;
         if (st.sujo) return;
         const editado = await gerarBytesAtualizados();
         const nome = material.nome.endsWith('.pdf') ? material.nome : material.nome + '.pdf';
-        if (
-          ferramentas?.temTempo() &&
-          !(await confirmarModal({
-            titulo: 'Abrir no NotebookLM?',
-            texto: 'Seu cronômetro de leitura ainda tem tempo acumulado. Deseja sair sem registrar este tempo e enviar o PDF ao NotebookLM?',
-            acao: 'Enviar mesmo assim',
-            cancelar: 'Voltar ao PDF',
-          }))
-        )
-          return;
         const file = new File([editado], nome, { type: 'application/pdf' });
-        fecharAtual();
-        onEnviarNotebook(file);
+        if (document.fullscreenElement === overlay) await document.exitFullscreen();
+        await onEnviarNotebook(file);
       } catch (e) {
         if (onNotificar)
           onNotificar(e.message || 'N\u00e3o foi poss\u00edvel preparar o PDF para o NotebookLM.', 'erro');
@@ -1213,6 +1296,7 @@
     atualizarBotaoSalvar();
     carregarSumarioLateral();
     await renderizarPagina();
+    if (pendente) void salvarNoPdfEDrive();
     } finally {
       abrindoPdf = false;
     }

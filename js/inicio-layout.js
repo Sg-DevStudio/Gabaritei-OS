@@ -81,6 +81,13 @@
       } else corpo.append(nodes[id]);
     }
     if (!visiveis.length) corpo.innerHTML = '<div class="card inicio-layout-vazio"><h2>Sua tela, do seu jeito</h2><p>Todos os cards estão ocultos. Use a personalização para escolher o que ver.</p><a href="#planejamento">Abrir planejamento</a></div>';
+    if (corpo.querySelector('[data-bloco-abrir-pdf]')) {
+      corpo.querySelectorAll('.ultimo-estudo-cta-pdf').forEach(btn => {
+        btn.classList.remove('ultimo-estudo-cta-pdf');
+        btn.textContent = 'Estudar novamente';
+        btn.dataset.suprimidoPdfRedundante = '1';
+      });
+    }
     const tools = document.createElement('div'); tools.className = 'inicio-layout-ferramentas';
     tools.innerHTML = '<button type="button" class="botao-quieto" data-settings-home>Personalizar tela inicial</button>';
     corpo.append(tools);
@@ -267,17 +274,20 @@
         const cardEl = document.createElement('article');
         cardEl.className = 'ultimo-estudo-card';
         cardEl.style.setProperty('--disc-cor', item.cor);
+        const temAbrirPdfNoBloco = !!document.querySelector('[data-bloco-abrir-pdf]');
+        const mostrarCtaPdf = !!(item.pdf && !temAbrirPdfNoBloco);
         cardEl.innerHTML =
           '<div class="ultimo-estudo-corpo">' +
           '<strong class="ultimo-estudo-disc">' + esc(item.disciplinaNome) + '</strong>' +
           '<p class="ultimo-estudo-topico" title="' + esc(item.topicoNome) + '">' + esc(item.topicoNome) + '</p>' +
           '<div class="ultimo-estudo-meta">' + esc(item.meta) + '</div>' +
           '</div>' +
-          '<button type="button" class="ultimo-estudo-cta' + (item.pdf ? ' ultimo-estudo-cta-pdf' : '') + '">' +
-          (item.pdf ? 'Retomar PDF · pág. ' + item.pdf.pagina : 'Estudar novamente') +
+          '<button type="button" class="ultimo-estudo-cta' + (mostrarCtaPdf ? ' ultimo-estudo-cta-pdf' : '') + '">' +
+          (mostrarCtaPdf ? 'Retomar PDF · pág. ' + item.pdf.pagina : 'Estudar novamente') +
           '</button>';
-        cardEl.querySelector('.ultimo-estudo-cta').onclick = () => {
-          if (item.pdf && window.Biblioteca && typeof window.Biblioteca.abrirMaterial === 'function') {
+        const ctaBtn = cardEl.querySelector('.ultimo-estudo-cta');
+        ctaBtn.onclick = () => {
+          if (mostrarCtaPdf && !ctaBtn.dataset.suprimidoPdfRedundante && window.Biblioteca && typeof window.Biblioteca.abrirMaterial === 'function') {
             window.Biblioteca.abrirMaterial(item.pdf.id, item.pdf.pagina);
           } else if (api && typeof api.estudarTopico === 'function') {
             api.estudarTopico(item.topicoId, item.disciplinaId);

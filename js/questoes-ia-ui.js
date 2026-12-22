@@ -780,12 +780,14 @@
         : '';
 
       const cardsExt = [];
+      const cardsVideos = [];
       const provedoresVistos = new Set();
       listaLinks.forEach((lnk, idx) => {
         const prov = T && T.provedor ? T.provedor(lnk) : '';
         const href = T && T.urlSegura ? T.urlSegura(lnk.url) : '';
         if (!href) return;
         if (prov) provedoresVistos.add(prov);
+        const video = lnk.formato === 'video_comentado';
         const titulo = nomePlataforma(prov, lnk.nome);
         let detalhe = 'Pronto';
         if (prov === 'gran') {
@@ -797,10 +799,10 @@
           detalhe = lnk.principal ? 'Link principal' : 'Link salvo';
         }
         const tip = T && T.dicaLink ? T.dicaLink(lnk) : titulo;
-        cardsExt.push(
+        (video ? cardsVideos : cardsExt).push(
           '<div class="mat-q-plat-wrap">' +
             '<a class="mat-q-plat-card" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer" title="' + esc(tip) + '">' +
-              logoPlataforma(prov) +
+              (video ? '<span class="mat-q-logo-badge">VÍDEO ↗</span>' : logoPlataforma(prov)) +
               '<strong>' + esc(titulo) + '</strong>' +
               '<small class="mat-q-status-ok">' + esc(detalhe) + '</small>' +
             '</a>' +
@@ -827,6 +829,7 @@
           '<strong>' + (editandoLink.atual ? 'Editar link' : 'Adicionar link de questões') + '</strong>' +
           '<label>Nome<input name="nome" required maxlength="160" placeholder="Ex.: Gran Questões — Atos" value="' + esc(editandoLink.atual?.nome || '') + '"></label>' +
           '<label>Endereço (URL)<input name="url" type="url" required placeholder="https://…" value="' + esc(editandoLink.atual?.url || '') + '"></label>' +
+          '<label>Tipo de link<select name="formato"><option value="">Plataforma de questões</option><option value="video_comentado"' + (editandoLink.atual?.formato === 'video_comentado' ? ' selected' : '') + '>Vídeo de questões comentadas</option></select></label>' +
           '<label class="mat-q-check-inline"><input type="checkbox" name="principal"' + (editandoLink.atual?.principal ? ' checked' : '') + '> Destacar como link principal</label>' +
           '<p class="sub mat-q-link-erro" data-mat-q-link-erro role="alert" hidden></p>' +
           '<div class="mat-q-link-acoes">' +
@@ -855,6 +858,7 @@
           emptyExt +
           formLinkHtml +
         '</div>' +
+        (cardsVideos.length ? '<div class="mat-q-sec"><span class="mat-q-label">Vídeos de questões comentadas</span><div class="mat-q-plat-grid">' + cardsVideos.join('') + '</div></div>' : '') +
         '<div class="mat-q-sec">' +
           '<span class="mat-q-label">Praticar no Gabaritei</span>' +
           '<div class="mat-q-internas">' +
@@ -910,6 +914,7 @@
               atual: editandoLink.atual,
               nome: linkForm.elements.nome.value,
               url: linkForm.elements.url.value,
+              formato: linkForm.elements.formato.value,
               principal: linkForm.elements.principal.checked
             });
             ctx.salvarEstado?.();
@@ -1081,7 +1086,7 @@
           const videos = materiais.filter(m => !!m.url);
           const removerVinculo = (mat, rotulo) => '<button type="button" class="mat-pdf-unlink" data-mat-desvincular="' + esc(mat.id) + '" data-plano-id="' + esc(planoAtual.id) + '" data-disc-id="' + esc(disc.id) + '" data-topico-id="' + esc(top.id) + '" aria-label="' + rotulo + ': ' + esc(mat.nome) + '" title="Remover vínculo deste assunto">×</button>';
 
-          const editalRefRaw = top.editalRef || materiais.map(m => m.vinculos.find(v => v.planoId === planoAtual.id && v.topicoId === top.id)?.editalRef).find(Boolean) || '';
+          const editalRefRaw = top.editalRef || top.origem || materiais.map(m => m.vinculos.find(v => v.planoId === planoAtual.id && v.topicoId === top.id)?.editalRef).find(Boolean) || '';
           const editalTags = [];
           if (/TRF\s*2/i.test(editalRefRaw)) editalTags.push('TRF2');
           if (/IFF/i.test(editalRefRaw)) editalTags.push('IFF');
@@ -1604,7 +1609,7 @@
     if(window.__qiaAbrirChavePendente){window.__qiaAbrirChavePendente=false;setTimeout(()=>{if(ativo()&&!keyDialog.open)keyDialog.showModal();},0);}
     s.refresh();
     if(!uid){aviso('Os links por edital estão disponíveis. Entre com Google para acessar seus cadernos pessoais.');root.querySelector('#qia-lista').textContent='Entre na sua conta para abrir seus cadernos.';return;}
-    if(!s.listaCarregada){s.listaCarregada=true;try{api().listarCadernosIA().then(items=>{if(atual===s){s.lista=items;lista();}}).catch(e=>{s.listaCarregada=false;aviso(Q.mensagemErro(e),true);lista();});}catch(e){s.listaCarregada=false;aviso(e.message,true);lista();}}
+    if(!s.listaCarregada){s.listaCarregada=true;if(window.FirebaseSync&&typeof window.FirebaseSync.listarCadernosIA==='function'){try{api().listarCadernosIA().then(items=>{if(atual===s){s.lista=items;lista();}}).catch(e=>{s.listaCarregada=false;if(s.aba==='meus')aviso(Q.mensagemErro(e),true);lista();});}catch(e){s.listaCarregada=false;if(s.aba==='meus')aviso(e.message,true);lista();}}else{lista();}}
   }
   window.QuestoesIAUI={render,mount,abrirConfigIA:()=>{const dlg=document.querySelector('.qia-chave-dialogo');if(dlg&&dlg.isConnected){if(!dlg.open)dlg.showModal();return;}window.__qiaAbrirChavePendente=true;location.hash='#cadernos';},setUsuario:uid=>{if(atual&&atual.uid!==uid){if(atual.retomarPdfs)window.removeEventListener("online",atual.retomarPdfs);if(atual.fullscreenListener)document.removeEventListener('fullscreenchange',atual.fullscreenListener);if(atual.retryOnline)window.removeEventListener('online',atual.retryOnline);if(atual.iaConectadaListener)window.removeEventListener('gabaritei-ia-conectada',atual.iaConectadaListener);atual=null;}},ocupado:()=>!!(atual&&(atual.ocupado||atual.sujo))};
   window.addEventListener('beforeunload',e=>{if(atual&&(atual.ocupado||atual.sujo)){e.preventDefault();e.returnValue='';}});

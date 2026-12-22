@@ -7783,6 +7783,10 @@ body.pdf-reader-open { overflow: hidden; }
 .pdf-rd-canvas { display: block; }
 .pdf-rd-text-layer { position: absolute; inset: 0; overflow: hidden; line-height: 1; }
 .pdf-rd-text-layer span { position: absolute; white-space: pre; color: transparent; cursor: text; user-select: text; }
+.pdf-rd-page-shell[data-tool="highlight"] .pdf-rd-text-layer,
+.pdf-rd-page-shell[data-tool="highlight"] .pdf-rd-text-layer span {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='M2 13l2-5 7-7 4 4-7 7-5 2z' fill='%23facc15' stroke='%23111827' stroke-width='1.3'/%3E%3C/svg%3E") 2 13, crosshair;
+}
 .pdf-rd-text-layer span::selection { background: rgba(250, 204, 21, 0.45); }
 .pdf-rd-annot-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .pdf-rd-page-shell[data-tool="eraser"] .pdf-rd-hit { cursor: pointer; pointer-events: all; }
@@ -11345,4 +11349,116 @@ html[data-tema="escuro"] .mat-resolver-btn:hover {
   }
   .mat-mais-wrap.is-open .mat-mais-pop { display: flex; }
   .mat-mais-pop > * { width: 100%; justify-content: flex-start; }
+}
+
+/* Proteção de clique do FAB fechado e isolamento/responsividade do leitor de PDF */
+.fab-rapido:not([data-aberto="true"]) {
+  pointer-events: none;
+}
+.fab-rapido:not([data-aberto="true"]) .fab-toggle {
+  pointer-events: auto;
+}
+.fab-rapido:not([data-aberto="true"]) .fab-acoes {
+  pointer-events: none;
+}
+.pdf-reader-overlay {
+  z-index: 120;
+  color-scheme: dark;
+}
+.pdf-reader-overlay .pdf-rd-stage-wrap,
+.pdf-reader-overlay .pdf-rd-side-list,
+.pdf-reader-overlay .pdf-rd-thumbs {
+  color-scheme: dark;
+  scrollbar-color: #334155 #10131A;
+  scrollbar-width: thin;
+}
+html[data-tema="escuro"] .mat-q-plat-card img[src*="gran"],
+html[data-tema="escuro"] .banco-logo-link img[src*="gran"] {
+  background: rgba(255, 255, 255, 0.92);
+  padding: 3px 6px;
+  border-radius: 6px;
+}
+body.pdf-reader-open #fab-rapido {
+  display: none !important;
+}
+.pdf-rd-mobile-more {
+  display: none !important;
+}
+@media (max-width: 850px) {
+  .pdf-reader-overlay .pdf-rd-mobile-more {
+    display: inline-flex !important;
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+  .pdf-reader-overlay .pdf-rd-top {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    justify-content: space-between;
+    gap: 0.4rem;
+    padding: 0.45rem 0.55rem;
+  }
+  .pdf-reader-overlay .pdf-rd-top-left {
+    flex: 0 0 auto;
+    order: 1;
+  }
+  .pdf-reader-overlay [data-rd-fechar] {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    min-width: fit-content;
+  }
+  .pdf-reader-overlay .pdf-rd-top-right {
+    flex: 0 1 auto;
+    order: 2;
+    margin-left: auto;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.35rem;
+  }
+  .pdf-reader-overlay .pdf-rd-pager {
+    flex: 0 0 auto;
+  }
+  .pdf-reader-overlay:not(.is-mobile-more-open) .pdf-rd-tools,
+  .pdf-reader-overlay:not(.is-mobile-more-open) .pdf-rd-secondary-action {
+    display: none !important;
+  }
+  .pdf-reader-overlay.is-mobile-more-open .pdf-rd-tools {
+    display: flex;
+    order: 3;
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    white-space: normal;
+    gap: 0.3rem;
+    padding: 0.35rem;
+  }
+  .pdf-reader-overlay.is-mobile-more-open .pdf-rd-top-right {
+    display: contents;
+  }
+  .pdf-reader-overlay.is-mobile-more-open .pdf-rd-pager {
+    order: 2;
+    margin-left: auto;
+  }
+  .pdf-reader-overlay.is-mobile-more-open .pdf-rd-mobile-more {
+    order: 2;
+  }
+  .pdf-reader-overlay.is-mobile-more-open .pdf-rd-secondary-action {
+    order: 4;
+    flex: 1 1 auto;
+  }
+  .pdf-reader-overlay .pdf-rd-toolbar {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    justify-content: space-between;
+    gap: 0.35rem;
+    padding: 0.4rem 0.55rem;
+  }
+  .pdf-reader-overlay .pdf-rd-study-slot,
+  .pdf-reader-overlay .bib-tools {
+    flex-wrap: wrap;
+    overflow: visible;
+    max-width: 100%;
+  }
+  .pdf-reader-overlay .pdf-rd-zoom {
+    flex-wrap: nowrap;
+    margin-left: auto;
+  }
 }

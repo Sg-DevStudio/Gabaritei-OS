@@ -3073,19 +3073,33 @@
 
   function faixaRapidaBlocoCicloHtml(bloco, nomeAssunto) {
     const M = window.GabariteiMateriais;
-    if (!M || !bloco || !bloco.topicoId || !state.planoAtivoId) return '';
-    const materiais = M.materiaisDoTopico(state.materiais || [], state.planoAtivoId, bloco.disciplinaId, bloco.topicoId);
+    if (!M || !bloco || !state.planoAtivoId) return '';
+    let topicoId = bloco.topicoId || (state.plano && state.plano.topicosInicio && state.plano.topicosInicio[bloco.disciplinaId]) || null;
+    if (!topicoId && bloco.disciplinaId) {
+      const disc = D.disciplinaPorId(state, bloco.disciplinaId);
+      const matsDisc = (state.materiais || []).filter(function (m) {
+        return m && !m.excluidoEm && (m.vinculos || []).some(function (v) { return v.planoId === state.planoAtivoId && v.disciplinaId === bloco.disciplinaId; });
+      });
+      if (matsDisc.length) {
+        const v0 = matsDisc[0].vinculos.find(function (v) { return v.planoId === state.planoAtivoId && v.disciplinaId === bloco.disciplinaId; });
+        if (v0 && v0.topicoId) topicoId = v0.topicoId;
+      } else if (disc && disc.topicos && disc.topicos.length) {
+        topicoId = disc.topicos[0].id;
+      }
+    }
+    if (!topicoId) return '';
+    const materiais = M.materiaisDoTopico(state.materiais || [], state.planoAtivoId, bloco.disciplinaId, topicoId);
     const pdf = materiais.find(function (m) { return !m.url; });
     const video = materiais.find(function (m) { return m.url && M.urlMaterialSegura(m.url); });
     if (!pdf && !video) return '';
-    const assuntoLabel = nomeAssunto || bloco.topicoId;
+    const assuntoLabel = nomeAssunto || topicoId;
     const partes = [];
     if (pdf) {
-      const vinc = (pdf.vinculos || []).find(function (v) { return v.planoId === state.planoAtivoId && v.topicoId === bloco.topicoId; });
+      const vinc = (pdf.vinculos || []).find(function (v) { return v.planoId === state.planoAtivoId && v.topicoId === topicoId; });
       const pag = typeof M.paginaInicialDoVinculo === 'function' ? M.paginaInicialDoVinculo(pdf, vinc) : (pdf.paginaAtual || 1);
       partes.push(
         '<button type="button" class="botao-mini bloco-atalho-pdf" data-bloco-abrir-pdf="' + esc(pdf.id) +
-        '" data-bloco-pag="' + pag + '" data-bloco-topico="' + esc(bloco.topicoId) +
+        '" data-bloco-pag="' + pag + '" data-bloco-topico="' + esc(topicoId) +
         '" aria-label="Abrir PDF de ' + esc(assuntoLabel) + ' na página ' + pag + '">📄 Abrir PDF · p. ' + pag + '</button>'
       );
     }
@@ -3101,7 +3115,7 @@
     partes.push(
       '<button type="button" class="botao-mini botao-quieto bloco-atalho-questoes" data-bloco-questoes' +
       ' data-plano-id="' + esc(state.planoAtivoId) + '" data-disc-id="' + esc(bloco.disciplinaId) +
-      '" data-topico-id="' + esc(bloco.topicoId) + '" aria-label="Resolver questões de ' + esc(assuntoLabel) + '">Questões</button>'
+      '" data-topico-id="' + esc(topicoId) + '" aria-label="Resolver questões de ' + esc(assuntoLabel) + '">Questões</button>'
     );
     return '<div class="bloco-atalhos-rapidos" role="group" aria-label="Acesso rápido ao material do bloco atual">' + partes.join('') + '</div>';
   }
@@ -3114,9 +3128,9 @@
         const pag = parseInt(btn.getAttribute('data-bloco-pag'), 10) || 1;
         const topId = btn.getAttribute('data-bloco-topico');
         const mat = (state.materiais || []).find(function (m) { return m && m.id === id; });
-        if (!mat || !window.Biblioteca?.abrir) return;
+        if (!mat || !window.Biblioteca?.abrirMaterial) return;
         const vinc = (mat.vinculos || []).find(function (v) { return v.planoId === state.planoAtivoId && v.topicoId === topId; });
-        Promise.resolve(window.Biblioteca.abrir(mat, pag, vinc)).catch(function (err) {
+        Promise.resolve(window.Biblioteca.abrirMaterial(mat.id, pag, vinc)).catch(function (err) {
           toast((err && err.message) || 'Não foi possível abrir o PDF.', 'erro');
         });
       });
@@ -5912,6 +5926,11 @@
     return 18;
   }
 
+  function horasParaComparar() {
+    const meta = D.metaSemanalCicloMin(state);
+    return meta === null ? horasSemanaDisponiveis() : meta / 60;
+  }
+
   function comparacaoPrecisaHorasManuais() {
     return (!state.planos || state.planos.length === 0) &&
       !(state.config && state.config.rotinaEstudos && state.config.rotinaEstudos.dias);
@@ -6735,10 +6754,10 @@
 
   function cardAvisoCompararHtml() {
     if (editaisComparaveis().length < 2) return '';
-    const horas = horasSemanaDisponiveis();
+    const horas = horasParaComparar();
     const detalhe = comparacaoPrecisaHorasManuais()
       ? 'Se você ainda não configurou rotina, o sistema pergunta suas horas semanais na hora da comparação.'
-      : 'A comparação usa sua rotina atual (~' + horas + 'h/semana).';
+      : 'A comparação usa sua carga atual (~' + horas + 'h/semana).';
     return '<div class="card comparar-secao comparar-aviso">' +
       '<strong class="comparar-summary-tit">🔀 Comparar dois editais</strong>' +
       '<p class="sub">Toque em <strong>Comparar</strong> em dois editais para saber se dá para conciliá-los. ' + detalhe + ' O resultado aparece em uma janela no centro da tela.</p>' +
@@ -6774,7 +6793,7 @@
     const sel = sanearComparacao();
     if (sel.length < 2) return;
     const pedirHoras = comparacaoPrecisaHorasManuais();
-    let horasComparacao = horasSemanaDisponiveis();
+    let horasComparacao = horasParaComparar();
     let r = D.conciliarPlanos(sel[0], sel[1], { horasSemana: horasComparacao });
     let manterSelecaoAoFechar = false;
     const chips = '<div class="comparar-chips">' + sel.map(function (e) {
@@ -6784,7 +6803,7 @@
       ? '<div class="comparar-horas-box"><label for="cmp-modal-horas">Quantas horas por semana você consegue estudar?</label>' +
         '<div class="comparar-horas-linha"><input id="cmp-modal-horas" type="number" min="1" max="80" value="' + esc(horasComparacao) + '">' +
         '<span class="sub">Usado só nesta comparação.</span></div></div>'
-      : '<p class="sub">Veja se dá para conciliar esses dois planos na sua rotina atual (~' + horasComparacao + 'h/semana).</p>';
+      : '<p class="sub">Veja se dá para conciliar esses dois planos com a carga atual (~' + horasComparacao + 'h/semana).</p>';
     const m = abrirModal(
       '<h3>Comparação dos editais</h3>' +
       horasHtml +
@@ -6857,11 +6876,11 @@
     let corpo;
     if (sel.length < 2) {
       const faltam = 2 - sel.length;
-      corpo = '<p class="sub">Toque em <strong>Comparar</strong> em dois editais abaixo para ver se dá para conciliá-los na sua rotina (~' + horasSemanaDisponiveis() + 'h/semana).</p>' +
+      corpo = '<p class="sub">Toque em <strong>Comparar</strong> em dois editais abaixo para ver se dá para conciliá-los com a carga atual (~' + horasParaComparar() + 'h/semana).</p>' +
         (sel.length ? '<div class="comparar-chips">' + sel.map(chip).join('') + '</div>' : '') +
         '<p class="comparar-hint">Selecione mais <strong>' + faltam + '</strong> edital' + (faltam > 1 ? 'is' : '') + '.</p>';
     } else {
-      const r = D.conciliarPlanos(sel[0], sel[1], { horasSemana: horasSemanaDisponiveis() });
+      const r = D.conciliarPlanos(sel[0], sel[1], { horasSemana: horasParaComparar() });
       corpo = '<div class="comparar-chips">' + sel.map(chip).join('') + '</div>' +
         '<div class="comparar-resultado">' + vereditoConciliacaoHtml(r) + '</div>' +
         '<div class="compact-actions" style="margin-top:0.6rem;justify-content:flex-end">' +
@@ -6884,7 +6903,7 @@
     if (combinar) combinar.addEventListener('click', function () {
       const sel = sanearComparacao();
       if (sel.length < 2) { toast('Selecione dois editais para comparar.', 'erro'); return; }
-      const r = D.conciliarPlanos(sel[0], sel[1], { horasSemana: horasSemanaDisponiveis() });
+      const r = D.conciliarPlanos(sel[0], sel[1], { horasSemana: horasParaComparar() });
       if (r.nivel === 'nao_recomendado') {
         confirmar({ titulo: 'Compatibilidade baixa', mensagem: 'Seriam ~' + r.detalhes.exigidaSemana + 'h/semana exigidas vs ~' + r.detalhes.horasSemana + 'h disponíveis. Gerar o plano combinado mesmo assim?', confirmar: 'Gerar mesmo assim', icone: '⚠️' }).then(function (ok) {
           if (ok) gerarPlanoCombinado(sel[0], sel[1]);
@@ -7056,7 +7075,7 @@
     const outros = lista.filter(function (x) { return x.id !== edA.id; });
     const opts = outros.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.titulo) + '</option>'; }).join('');
     const m = abrirModal('<h3>Dá para conciliar?</h3>' +
-      '<p class="sub">Compara <strong>' + esc(edA.titulo) + '</strong> com outro edital e estima a viabilidade pela sua rotina (~' + horasSemanaDisponiveis() + 'h/semana).</p>' +
+      '<p class="sub">Compara <strong>' + esc(edA.titulo) + '</strong> com outro edital e estima a viabilidade pela carga atual (~' + horasParaComparar() + 'h/semana).</p>' +
       '<label for="cmp-b">Comparar com</label><select id="cmp-b">' + opts + '</select>' +
       '<div id="cmp-resultado" style="margin-top:0.75rem"></div>' +
       '<p class="sub" style="margin-top:0.6rem">O plano combinado une os dois editais num só cronograma, sem tópicos repetidos. O calendário adaptativo distribui os blocos dentro da sua rotina.</p>' +
@@ -7068,14 +7087,14 @@
     function recalc() {
       const edB = outros.find(function (x) { return x.id === sel.value; });
       if (!edB) return;
-      resEl.innerHTML = vereditoConciliacaoHtml(D.conciliarPlanos(edA, edB, { horasSemana: horasSemanaDisponiveis() }));
+      resEl.innerHTML = vereditoConciliacaoHtml(D.conciliarPlanos(edA, edB, { horasSemana: horasParaComparar() }));
     }
     sel.addEventListener('change', recalc);
     m.querySelector('#cmp-fechar').addEventListener('click', fecharModal);
     m.querySelector('#cmp-combinar').addEventListener('click', function () {
       const edB = outros.find(function (x) { return x.id === sel.value; });
       if (!edB) return;
-      const r = D.conciliarPlanos(edA, edB, { horasSemana: horasSemanaDisponiveis() });
+      const r = D.conciliarPlanos(edA, edB, { horasSemana: horasParaComparar() });
       if (r.nivel === 'nao_recomendado') {
         confirmar({ titulo: 'Compatibilidade baixa', mensagem: 'Seriam ~' + r.detalhes.exigidaSemana + 'h/semana exigidas vs ~' + r.detalhes.horasSemana + 'h disponíveis. Gerar o plano combinado mesmo assim?', confirmar: 'Gerar mesmo assim', icone: '⚠️' }).then(function (ok) {
           if (ok) gerarPlanoCombinado(edA, edB);
@@ -7143,7 +7162,59 @@
     });
   }
 
+  function incorporarAoPlanoAtivo(comb, base, extra, enfase) {
+    const anterior = state;
+    state = clonarJson(state);
+    const entrada = state.planos.find(p => p.id === state.planoAtivoId);
+    const plano = entrada.plano;
+    const existentes = new Set(entrada.disciplinas.map(d => d.id));
+    entrada.disciplinas = D.incorporarEdital(entrada.disciplinas, base, extra);
+    const id = window.Store.novoId('edt');
+    state.editais.push({
+      ...comb, id, criadoEm: D.hojeISO(), ocultoNoCatalogo: true,
+      disciplinas: clonarJson(entrada.disciplinas),
+    });
+    const compat = D.conciliarPlanos(base, extra, { horasSemana: horasParaComparar() });
+    plano.concurso = comb.titulo;
+    plano.origemEditalId = id;
+    plano.combinado = {
+      fontes: [tituloCurto(base.titulo), tituloCurto(extra.titulo)],
+      fonteIds: [base.id, extra.id],
+      pct: compat.detalhes.overlapPct, nivel: compat.nivel,
+      mensagem: compat.mensagem, rotulos: comb.rotulos,
+    };
+    if (enfase) plano.enfase = enfase;
+    const ciclo = plano.ciclo;
+    for (const disc of entrada.disciplinas) {
+      if (existentes.has(disc.id) || !ciclo?.blocos?.length) continue;
+      ciclo.blocos.push({
+        id: window.Store.novoId('ciclo'), disciplinaId: disc.id,
+        metaMin: 30, feitoMin: 0, voltaInicio: (ciclo.volta || 1) + 1,
+      });
+    }
+    window.Store.hidratar(state);
+    if (!salvar()) {
+      state = anterior;
+      return;
+    }
+    comparacaoIds = [];
+    fecharModal();
+    location.hash = '#planejamento';
+    render();
+  }
+
   async function executarPlanoCombinado(comb, edA, edB, enfase) {
+    const fonteAtual = state.plano?.origemEditalId;
+    if (!state.plano?.combinado && (fonteAtual === edA.id || fonteAtual === edB.id)) {
+      const [base, extra] = fonteAtual === edA.id ? [edA, edB] : [edB, edA];
+      const ok = await confirmar({
+        titulo: 'Combinar no seu plano atual?',
+        mensagem: 'Seu progresso e seus vínculos continuam no mesmo plano. As novas disciplinas entram na próxima volta do ciclo.',
+        confirmar: 'Combinar no plano atual',
+      });
+      if (ok) incorporarAoPlanoAtivo(comb, base, extra, enfase);
+      return;
+    }
     gerarIdsEdital(comb.disciplinas);
     const reg = Object.assign(
       // ocultoNoCatalogo: o edital combinado é um artefato do plano do aluno, não
@@ -7160,7 +7231,7 @@
     // marca o plano como combinado (a aba Edital usa isso para mostrar
     // compatibilidade + tags de origem — só quando há de fato 2 concursos)
     if (state.plano) {
-      const compat = D.conciliarPlanos(edA, edB, { horasSemana: horasSemanaDisponiveis() });
+      const compat = D.conciliarPlanos(edA, edB, { horasSemana: horasParaComparar() });
       state.plano.combinado = {
         fontes: [tituloCurto(edA.titulo), tituloCurto(edB.titulo)],
         pct: compat.detalhes.overlapPct,
@@ -9987,7 +10058,8 @@
     // - planejado da semana = horas REALMENTE agendadas nesta semana (não a capacidade bruta);
     // - carga "real" só quando já há estudo registrado, senão mostramos a planejada.
     const inicioSemana = D.segundaDaSemana(hojeRefCheckin());
-    const planSemana = horasAgendadasSemana(inicioSemana);
+    const metaCiclo = D.metaSemanalCicloMin(state);
+    const planSemana = metaCiclo === null ? horasAgendadasSemana(inicioSemana) : metaCiclo / 60;
     const feitoSemana = check.atual ? check.atual.realizado : 0;
     const restanteSemana = Math.round(Math.max(0, planSemana - feitoSemana) * 10) / 10;
     // Mostra a carga REAL (e projeta por ela) só quando há amostra representativa;
@@ -10002,7 +10074,7 @@
     // Quando o plano foi gerado nesta semana a linha inline some por completo;
     // a explicação fica no tooltip do card (mantém a tela bem mais limpa).
     let semanaAtualLinha = '';
-    if (planSemana > 0 && !planoNovoEstaSemana) {
+    if (planSemana > 0 && (metaCiclo !== null || !planoNovoEstaSemana)) {
       const ok = restanteSemana <= 0.1;
       const ehUltimoDia = check.atual && check.atual.ehUltimoDia;
       const apertou = ehUltimoDia && restanteSemana > 8;
@@ -10039,7 +10111,6 @@
     const dicaCard = planoNovoEstaSemana
       ? 'Plano recém-gerado: a semana atual já está toda planejada na agenda. O acompanhamento (e o recálculo automático) começa na próxima segunda.'
       : '';
-    const metaCiclo = D.metaSemanalCicloMin(state);
     const linhaMetaCiclo = metaCiclo === null ? '' :
       '<p class="sub">Meta semanal do ciclo: <strong>' + D.formatarMin(metaCiclo) + '</strong></p>';
     return '<div class="card checkin-card checkin-' + sit.classe + '"' + (dicaCard ? ' title="' + esc(dicaCard) + '"' : '') + '>' +
@@ -14257,6 +14328,23 @@
               tecAcoes.innerHTML = window.TecQuestoes.renderAcoes(state, { disciplinaId: escolhida.id, topicoId: id });
               ligarTec(tecAcoes);
             }
+            const infoWrap = primeira.querySelector('.fila-info');
+            if (infoWrap && escolhida) {
+              const faixaAntiga = infoWrap.querySelector('.bloco-atalhos-rapidos');
+              if (faixaAntiga) faixaAntiga.remove();
+              const novaFaixa = faixaRapidaBlocoCicloHtml({ disciplinaId: escolhida.id, topicoId: id }, t.nome);
+              if (novaFaixa) {
+                infoWrap.insertAdjacentHTML('beforeend', novaFaixa);
+                ligarFaixaRapidaBloco(infoWrap);
+                if (infoWrap.querySelector('[data-bloco-abrir-pdf]')) {
+                  document.querySelectorAll('.pdf-retomar-toast').forEach(function (el) { el.remove(); });
+                  document.querySelectorAll('.ultimo-estudo-cta-pdf').forEach(function (btn) {
+                    btn.classList.remove('ultimo-estudo-cta-pdf');
+                    btn.textContent = 'Estudar novamente';
+                  });
+                }
+              }
+            }
           }
           if (atual && !agenda) aplicar(atual);
           const editar = document.createElement('button'); editar.type = 'button'; editar.className = 'inicio-trocar-topico'; editar.title = 'Escolher tópico'; editar.setAttribute('aria-label', 'Escolher tópico de ' + disc.nome);
@@ -14264,7 +14352,16 @@
           editar.disabled = !!(agenda && blocoParcial(agenda));
           editar.onclick = () => escolherTopicoInicio(disc, atual, (id, escolhida) => {
             if (agenda) { agenda.topicoId = id; agenda.disciplinaId = escolhida.id; agenda.atualizadoEm = new Date().toISOString(); state.plano.estudoInicioPreferido = agenda.id; salvar(); render(); }
-            else { state.plano.topicosInicio = Object.assign({}, state.plano.topicosInicio, { [disc.id]: id }); aplicar(id); salvar(); }
+            else {
+              state.plano.topicosInicio = Object.assign({}, state.plano.topicosInicio, { [disc.id]: id });
+              const cicloAtivo = state.plano && state.plano.ciclo;
+              if (cicloAtivo && Array.isArray(cicloAtivo.blocos)) {
+                const blocoAtualCiclo = cicloAtivo.blocos.find(function (b) { return b && (b.feitoMin || 0) < (b.metaMin || 0) && b.disciplinaId === disc.id; });
+                if (blocoAtualCiclo) blocoAtualCiclo.topicoId = id;
+              }
+              aplicar(id);
+              salvar();
+            }
           });
           titulo.prepend(editar);
         }

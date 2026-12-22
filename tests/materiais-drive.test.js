@@ -208,35 +208,43 @@ test('pular ao final e voltar não infla o progresso', () => {
   assert.equal(M.progressoLeitura(mat).paginaAtual, 2);
 });
 
-test('primeira edição cria cópia e a segunda atualiza só a cópia com a versão esperada', async () => {
-  const mat = M.criarMaterial({ nome: 'Teste.pdf', driveFileId: 'original' });
+test('edi\u00e7\u00f5es reutilizam o PDF existente e levam a \u00faltima vers\u00e3o confirmada', async () => {
+  const mat = M.criarMaterial({ nome: 'Teste.pdf', driveFileId: 'original', driveModifiedTime: 'v0' });
+  const versoes = [];
   const cliente = {
-    enviarNovoPdf: async () => ({ id: 'copia', modifiedTime: 'v1' }),
-    atualizarPdf: async (id, _, op) => {
-      assert.equal(id, 'copia');
-      assert.equal(op.modifiedTimeEsperado, 'v1');
-      return { id, modifiedTime: 'v2' };
+    salvarEdicaoPdf: async (material, _, __, anterior) => {
+      assert.equal(material.driveFileId, 'original');
+      versoes.push(anterior);
+      return { id: material.driveFileId, modifiedTime: 'v' + versoes.length };
     },
   };
   for (let i = 0; i < 2; i++) await M.enviarVersao(mat, [1], [0], cliente, 'pasta', () => {});
-  assert.equal(mat.driveOriginalId, 'original');
-  assert.equal(mat.driveModifiedTime, 'v2');
+  assert.equal(mat.driveFileId, 'original');
+  assert.deepEqual(versoes, ['v0', 'v1']);
 });
 
-test('falha remota preserva original e permite repetir sem novo envio da base', async () => {
+test('falha remota preserva o ID e repete sem criar outro PDF', async () => {
   const mat = M.criarMaterial({ nome: 'Teste.pdf' });
-  let n = 0;
+  let uploads = 0;
+  let edicoes = 0;
   const cliente = {
     enviarNovoPdf: async () => {
-      if (++n === 2) throw Error('offline');
-      return { id: 'id' + n, modifiedTime: 'v1' };
+      uploads++;
+      return { id: 'original', modifiedTime: 'v1' };
+    },
+    salvarEdicaoPdf: async (material, _, __, anterior) => {
+      assert.equal(material.driveFileId, 'original');
+      assert.equal(anterior, 'v1');
+      if (++edicoes === 1) throw Error('offline');
+      return { id: 'original', modifiedTime: 'v2' };
     },
   };
   const salvar = () => M.enviarVersao(mat, [1], [0], cliente, 'pasta', () => {});
   await assert.rejects(salvar(), /offline/);
   await salvar();
-  assert.equal(mat.driveOriginalId, 'id1');
-  assert.equal(mat.driveFileId, 'id3');
+  assert.equal(uploads, 1);
+  assert.equal(mat.driveFileId, 'original');
+  assert.equal(mat.driveModifiedTime, 'v2');
 });
 
 test('sugere por tópico mesmo com arquivo de nome genérico e identifica cópias', async () => {
@@ -390,4 +398,32 @@ test('card de PDF em Materiais permanece limpo sem chips de subtópicos e preser
   assert.doesNotMatch(cssSource, /\.mat-subtopicos-chips|\.mat-subtopico-chip|\.mat-pdf-recorte/);
   assert.match(uiSource, /paginaInicialDoVinculo/);
   assert.match(uiSource, /data-mat-abrir-pag="/);
+});
+
+test('Trilha resolve vídeos de questões comentadas tanto com prefixo plano: quanto sem prefixo', () => {
+  const trilhaSrc = fs.readFileSync(path.join(__dirname, '../js/trilha.js'), 'utf8');
+  const ctx = { window: {}, URL, console };
+  ctx.window = ctx;
+  vm.runInNewContext(trilhaSrc, ctx);
+  const st = {
+    plano: { concurso: 'TRF2 + IFF' },
+    disciplinas: [{ id: 'ADM', nome: 'Direito Administrativo', topicos: [{ id: 'ADM-02', nome: 'Organização Administrativa' }] }],
+    links: [
+      { id: 'v1', tipo: 'trilha', formato: 'video_comentado', topicoChave: 'ADM:ADM-02', nome: 'Vídeo sem prefixo', url: 'https://example.invalid/v1' },
+      { id: 'v2', tipo: 'trilha', formato: 'video_comentado', topicoChave: 'plano:ADM:ADM-02', nome: 'Vídeo com prefixo', url: 'https://example.invalid/v2' },
+    ],
+  };
+  const res = ctx.Trilha.opcoesTopico(st, 'ADM', 'Direito Administrativo', 'ADM-02', 'Organização Administrativa');
+  const encontrados = (res.subtopicos[0]?.links || []).filter((l) => l.formato === 'video_comentado');
+  assert.equal(encontrados.length, 2);
+});
+
+test('tela inicial Hoje evita redundância entre Abrir PDF na faixa rápida e Retomar PDF', () => {
+  const inicioSrc = fs.readFileSync(path.join(__dirname, '../js/inicio-layout.js'), 'utf8');
+  const bibSrc = fs.readFileSync(path.join(__dirname, '../js/biblioteca.js'), 'utf8');
+  const appSrc = fs.readFileSync(path.join(__dirname, '../js/app.js'), 'utf8');
+  assert.match(inicioSrc, /data-bloco-abrir-pdf/);
+  assert.match(inicioSrc, /mostrarCtaPdf/);
+  assert.match(bibSrc, /!document\.querySelector\('\[data-bloco-abrir-pdf\]'\)/);
+  assert.match(appSrc, /cardAvisoCompararHtml[\s\S]{0,200}horasParaComparar\(\)/);
 });

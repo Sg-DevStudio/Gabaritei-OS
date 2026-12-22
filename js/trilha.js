@@ -7,6 +7,7 @@
     try { const u = new URL(s); return /^https?:$/.test(u.protocol) && !u.username && !u.password ? u.href : ''; } catch (_) { return ''; }
   }
   function provedor(link) {
+    if (link.formato === 'video_comentado') return '';
     try {
       const u = new URL(link.url);
       if (u.protocol !== 'https:') return '';
@@ -67,19 +68,25 @@
   }
   function grupos(state) {
     const caderno = ehIFFAnalista(state) ? 'TrilhaVinculosIFFAnalista' : ehIFFTecnico(state) ? 'TrilhaVinculosIFFTecnico' : ehTRT4Analista(state) ? 'TrilhaVinculosTRT4Analista' : ehTRT4(state) ? 'TrilhaVinculosTRT4' : ehTJSP(state) ? 'TrilhaVinculosTJSP' : ehTrf2(state) ? 'TrilhaVinculosTRF2' : '';
-    const vinculos = Object.entries(window[caderno] || {});
+    const porOrigem = {
+      'carreira-trf2-tjaa-2024': 'TrilhaVinculosTRF2',
+      'edital-iff-analista-gestao-publica-2026': 'TrilhaVinculosIFFAnalista',
+      'edital-iff-tecnico-administrativa-2026': 'TrilhaVinculosIFFTecnico',
+    };
     const mapa = state.plano && state.plano.mapaEdital || {};
     return (state.disciplinas || []).filter(d => !d.removidoDoEdital).map(d => ({ nome: d.nome, topicos: (d.topicos || []).filter(t => !t.removidoDoEdital).map(t => {
       const chave = (state.cadernoEstruturaId ? 'base:' + state.cadernoEstruturaId + ':' : 'plano:') + d.id + ':' + t.id;
-      const alternativas = [chave];
+      const alternativas = [chave, 'plano:' + d.id + ':' + t.id, d.id + ':' + t.id];
       const discLocal = (mapa.disciplinas || {})[d.id], topLocal = (mapa.topicos || {})[d.id + ':' + t.id];
       if (discLocal && topLocal) alternativas.push('plano:' + discLocal + ':' + topLocal);
       const ds = (state.cadernoDisciplinasSalvas || []).find(x => x.id === d.id);
       if (ds && (ds.topicos || []).some(x => x.id === t.id && normal(x.nome) === normal(t.nome))) alternativas.push('plano:' + d.id + ':' + t.id);
-      const matches = vinculos.filter(([,v]) => normal(v.nome) === normal(t.nome || t.titulo));
-      const q = matches.length === 1 && window.CadernoQconcursos && (window.CadernoQconcursos.cadernos[caderno] || {})[matches[0][0]];
-      const tec = matches.length === 1 && window.CadernoTEC && (window.CadernoTEC.cadernos[caderno] || {})[matches[0][0]];
-      return { chave, alternativas: Array.from(new Set(alternativas)), nome: t.nome || t.titulo || t.id, vinculos: matches.length === 1 ? matches[0][1] : null, qconcursos: q && normal(q.nome) === normal(t.nome || t.titulo) ? q : null, tec: tec && normal(tec.nome) === normal(t.nome || t.titulo) ? tec : null };
+      const cadernos = caderno ? [caderno] : (t.editalOrigemIds || []).map(id => porOrigem[id]).filter(Boolean);
+      const banco = cadernos.find(nome => Object.values(window[nome] || {}).some(v => normal(v.nome) === normal(t.nome || t.titulo)));
+      const matches = Object.entries(window[banco] || {}).filter(([,v]) => normal(v.nome) === normal(t.nome || t.titulo));
+      const q = matches.length === 1 && window.CadernoQconcursos && (window.CadernoQconcursos.cadernos[banco] || {})[matches[0][0]];
+      const tec = matches.length === 1 && window.CadernoTEC && (window.CadernoTEC.cadernos[banco] || {})[matches[0][0]];
+      return { chave, alternativas: Array.from(new Set(alternativas)), nome: t.nome || t.titulo || t.id, banco, vinculos: matches.length === 1 ? matches[0][1] : null, qconcursos: q && normal(q.nome) === normal(t.nome || t.titulo) ? q : null, tec: tec && normal(tec.nome) === normal(t.nome || t.titulo) ? tec : null };
     }) }));
   }
   function padrao(t, state) {
@@ -94,7 +101,7 @@
   }
   function defaults(state,t) {
     const gran = t.vinculos ? t.vinculos.links.map((l,i) => {
-      const u = new URL(l.url); u.searchParams.set('banca',bancasCaderno(state));
+      const u = new URL(l.url); u.searchParams.set('banca', t.banco?.startsWith('TrilhaVinculosIFF') ? '982' : bancasCaderno(state));
       return {id:'referencia-' + t.chave + '-' + i,nome:(l.code == null && !l.filtroAmplo ? 'Ver catálogo: ' : 'Resolver: ') + l.nome,url:u.href,semResultadosNoRecorte:!!l.semResultadosNoRecorte,aviso:l.aviso || (l.code == null && !l.filtroAmplo ? 'Catálogo; sem filtro específico' : l.exact ? '' : 'Categoria ampla')};
     }) : [padrao(t,state)].filter(Boolean);
     const categoria = t.qconcursos && window.CadernoQconcursos && window.CadernoQconcursos.categorias[t.qconcursos.categoria];
@@ -112,8 +119,8 @@
     return gran;
   }
   function links(state, t) {
-    let pessoais = (state.links || []).filter(l => l.tipo === 'trilha' && l.topicoChave === t.chave);
-    if (!pessoais.length && t.alternativas) pessoais = (state.links || []).filter(l => l.tipo === 'trilha' && t.alternativas.includes(l.topicoChave));
+    const chavesAceitas = new Set([t.chave].concat(t.alternativas || []));
+    let pessoais = (state.links || []).filter(l => l.tipo === 'trilha' && chavesAceitas.has(l.topicoChave));
     // Preserva os links pessoais da antiga seção de referência quando o tópico
     // tem correspondência única, sem duplicar disciplinas fora do edital.
     if (!pessoais.length && ehTrf2(state)) {
@@ -221,7 +228,7 @@
           defaults(state,t).forEach(ref => state.links.push(Object.assign({},ref,{id:'trilha-' + Date.now() + '-' + Math.random().toString(36).slice(2,8),tipo:'trilha',topicoChave:chave})));
         }
         const id = atual && atual.id !== 'referencia' ? atual.id : 'trilha-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
-        const item = { id: id, tipo: 'trilha', topicoChave: chave, nome: nome, url: url, provedorOriginal: atual && (atual.provedorOriginal || provedor(atual)) || provedor({url:url}), principal: f.elements.principal.checked, atualizadoEm: new Date().toISOString() };
+        const item = { id: id, tipo: 'trilha', ...(atual?.formato === 'video_comentado' ? { formato: atual.formato } : {}), topicoChave: chave, nome: nome, url: url, provedorOriginal: atual && (atual.provedorOriginal || provedor(atual)) || provedor({url:url}), principal: f.elements.principal.checked, atualizadoEm: new Date().toISOString() };
         if (item.principal) state.links.splice(0, state.links.length, ...state.links.map(l => l.tipo === 'trilha' && l.topicoChave === chave ? Object.assign({}, l, { principal: false }) : l));
         const ativo = state.planos.find(p => p.id === state.planoAtivoId); if (ativo) ativo.links = state.links;
         const i = state.links.findIndex(l => l.id === id);
@@ -252,7 +259,7 @@
       }
     }
     if (!encontrados.length) {
-      const fallback = { chave: chavePlano, alternativas: [chavePlano], nome: topicoNome || topicoId, vinculos: null, qconcursos: null, tec: null };
+      const fallback = { chave: chavePlano, alternativas: [chavePlano, disciplinaId + ':' + topicoId], nome: topicoNome || topicoId, vinculos: null, qconcursos: null, tec: null };
       encontrados = [fallback];
     }
     const temBancaFixa = state && state.plano && (ehTrf2(state) || ehTJSP(state) || ehTRT4(state) || ehTRT4Analista(state) || ehIFFAnalista(state) || ehIFFTecnico(state));
@@ -282,6 +289,8 @@
     if (!Array.isArray(state.links)) state.links = [];
     const t = sub._topico, chave = t.chave, atual = dados.atual || null;
     const url = urlSegura(String(dados.url || '').trim()), nome = String(dados.nome || '').trim();
+    const video = dados.formato === 'video_comentado';
+    if (video && !url.startsWith('https://')) throw new Error('Informe o endereço HTTPS do vídeo.');
     if (!url || !nome) throw new Error('Informe um nome e um endereço HTTP ou HTTPS válido, sem credenciais.');
     if (atual && !atual.pessoal) {
       links(state, t).filter(l => !l.pessoal && !(atual.id === 'referencia' && l.id === 'referencia')).forEach(l => {
@@ -292,7 +301,7 @@
       defaults(state, t).forEach(ref => state.links.push(Object.assign({}, ref, { id: 'trilha-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8), tipo: 'trilha', topicoChave: chave })));
     }
     const id = atual && atual.id !== 'referencia' ? atual.id : 'trilha-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
-    const item = { id: id, tipo: 'trilha', topicoChave: chave, nome: nome, url: url, provedorOriginal: (atual && (atual.provedorOriginal || provedor(atual))) || provedor({ url: url }), principal: !!dados.principal, atualizadoEm: new Date().toISOString() };
+    const item = { id: id, tipo: 'trilha', ...(video ? { formato: 'video_comentado' } : {}), topicoChave: chave, nome: nome, url: url, provedorOriginal: (atual && (atual.provedorOriginal || provedor(atual))) || provedor({ url: url }), principal: !!dados.principal, atualizadoEm: new Date().toISOString() };
     if (item.principal) state.links.splice(0, state.links.length, ...state.links.map(l => l.tipo === 'trilha' && l.topicoChave === chave ? Object.assign({}, l, { principal: false }) : l));
     const i = state.links.findIndex(l => l.id === id);
     if (i < 0) state.links.push(item); else state.links[i] = item;

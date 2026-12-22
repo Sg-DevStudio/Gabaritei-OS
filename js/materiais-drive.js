@@ -503,10 +503,58 @@
       );
     }
 
-    async function baixarPdf(fileId) {
+    function metadadosPdf(fileId) {
+      return chamarJson(DRIVE_API + '/files/' + encodeURIComponent(fileId) +
+        '?fields=id,modifiedTime,headRevisionId,appProperties,sha256Checksum');
+    }
+
+    async function baixarBasePdf(mat) {
+      const id = mat.driveOriginalId || mat.driveFileId;
+      const remoto = await metadadosPdf(id);
+      return baixarPdf(id, remoto.appProperties?.gabariteiBase || '');
+    }
+
+    async function salvarEdicaoPdf(mat, bytes, base, versao) {
+      const id = mat.driveFileId;
+      const caminho = '/files/' + encodeURIComponent(id);
+      const remoto = await metadadosPdf(id);
+      const checksum = await assinaturaPdf(bytes);
+      if (remoto.sha256Checksum === checksum) return remoto;
+      if (!versao || remoto.modifiedTime !== versao)
+        throw new Error('O PDF mudou no Drive. Suas marcações estão guardadas neste navegador.');
+      let revisaoBase = remoto.appProperties?.gabariteiBase;
+      if (!revisaoBase && (!mat.driveOriginalId || mat.driveOriginalId === id)) {
+        revisaoBase = remoto.headRevisionId;
+        if (!revisaoBase || remoto.sha256Checksum !== await assinaturaPdf(base))
+          throw new Error('O original no Drive não corresponde ao deste navegador. O rascunho foi preservado.');
+        await chamarJson(DRIVE_API + caminho + '/revisions/' + encodeURIComponent(revisaoBase), {
+          method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ keepForever: true }),
+        });
+      }
+      const atual = await metadadosPdf(id);
+      if (atual.headRevisionId !== remoto.headRevisionId)
+        throw new Error('Outra revisão apareceu no Drive. O rascunho foi preservado.');
+      const boundary = 'gabaritei-' + novoId('pdf');
+      const propriedades = revisaoBase ? { appProperties: { gabariteiBase: revisaoBase } } : {};
+      const corpo = new Blob([
+        '--' + boundary + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' +
+        JSON.stringify(propriedades) + '\r\n--' + boundary + '\r\nContent-Type: application/pdf\r\n\r\n',
+        bytes, '\r\n--' + boundary + '--\r\n',
+      ]);
+      const salvo = await chamarJson(DRIVE_UPLOAD + caminho + '?uploadType=multipart&fields=id,modifiedTime,sha256Checksum', {
+        method: 'PATCH', headers: { 'Content-Type': 'multipart/related; boundary=' + boundary }, body: corpo,
+      });
+      if (salvo.id !== id || salvo.sha256Checksum !== checksum || !salvo.modifiedTime)
+        throw new Error('O Drive ainda n?o confirmou o conte?do do PDF. O rascunho foi preservado.');
+      return salvo;
+    }
+
+    async function baixarPdf(fileId, revisao) {
       if (!FILE_ID_RE.test(String(fileId || '')))
         throw new Error('Identificador de arquivo do Drive inv\u00e1lido.');
-      const resp = await fetchFn(DRIVE_API + '/files/' + encodeURIComponent(fileId) + '?alt=media', {
+      const resp = await fetchFn(DRIVE_API + '/files/' + encodeURIComponent(fileId) +
+        (revisao ? '/revisions/' + encodeURIComponent(revisao) : '') + '?alt=media', {
         method: 'GET',
         headers: { Authorization: 'Bearer ' + token },
         redirect: 'error',
@@ -571,6 +619,8 @@
       enviarNovoPdf,
       atualizarPdf,
       baixarPdf,
+      baixarBasePdf,
+      salvarEdicaoPdf,
       listarPdfsPasta,
       listarPdfsArvore,
     };
@@ -616,23 +666,13 @@
     emEnvio.add(mat.id);
     try {
       const nome = mat.nome.replace(/\.pdf$/i, '') + '.pdf';
-      if (!mat.driveOriginalId) {
-        if (!base) throw new Error('Original indisponível. Reconecte o Drive.');
-        // O primeiro upload é o original. Edições sempre usam outro arquivo.
-        if (!mat.driveFileId) {
-          const original = await cliente.enviarNovoPdf(base, nome, pasta);
-          mat.driveFileId = original.id;
-          mat.driveModifiedTime = original.modifiedTime;
-        }
-        mat.driveOriginalId = mat.driveFileId;
+      if (!mat.driveFileId) {
+        const novo = await cliente.enviarNovoPdf(base, nome, pasta);
+        mat.driveOriginalId = mat.driveFileId = novo.id;
+        mat.driveModifiedTime = novo.modifiedTime;
         await persistir();
       }
-      if (mat.driveOriginalId !== mat.driveFileId && !mat.driveModifiedTime)
-        throw new Error('Versão remota desconhecida. Confira o Drive antes de substituir o PDF.');
-      const resultado =
-        mat.driveOriginalId === mat.driveFileId
-          ? await cliente.enviarNovoPdf(bytes, nome.replace(/\.pdf$/i, ' (anotado).pdf'), pasta)
-          : await cliente.atualizarPdf(mat.driveFileId, bytes, { modifiedTimeEsperado: mat.driveModifiedTime });
+      const resultado = await cliente.salvarEdicaoPdf(mat, bytes, base, mat.driveModifiedTime);
       mat.driveFileId = resultado.id;
       mat.driveModifiedTime = resultado.modifiedTime;
       mat.atualizadoEm = agoraISO();
@@ -642,26 +682,76 @@
     }
   }
 
-  async function marcarPendente(mat, tipo) {
-    await idbPut('fila:' + mat.id, {
-      tipo,
-      arquivo: mat.driveFileId,
-      versao: mat.driveModifiedTime,
-      id: novoId('fila'),
+  async function marcarPendente(mat, tipo, rascunho) {
+    const item = { tipo, arquivo: mat.driveFileId, versao: mat.driveModifiedTime, id: novoId('fila') };
+    if (!rascunho) return idbPut('fila:' + mat.id, item);
+    const db = await abrirDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(DB_STORE, 'readwrite');
+      const store = tx.objectStore(DB_STORE);
+      const chave = 'fila:' + mat.id;
+      const req = store.get(chave);
+      req.onsuccess = () => {
+        const atual = req.result;
+        const removidas = new Set([...(atual?.rascunho?.removidas || []), ...rascunho.removidas]);
+        const notas = new Map();
+        for (const nota of [...(atual?.rascunho?.marcacoes || []), ...rascunho.marcacoes]) {
+          if (!removidas.has(nota.id)) notas.set(nota.id, nota);
+        }
+        item.rascunho = { marcacoes: [...notas.values()], removidas: [...removidas] };
+        if (atual?.rascunho) {
+          item.arquivo = atual.arquivo;
+          item.versao = atual.versao;
+        }
+        store.put(item, chave);
+      };
+      tx.oncomplete = () => resolve(item.rascunho);
+      tx.onabort = () => reject(tx.error || new Error('Falha ao guardar o rascunho local.'));
+    });
+  }
+  async function alterarFila(mat, transformar) {
+    const db = await abrirDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(DB_STORE, 'readwrite');
+      const store = tx.objectStore(DB_STORE);
+      const chave = 'fila:' + mat.id;
+      const req = store.get(chave);
+      let mudou = false;
+      req.onsuccess = () => {
+        if (!req.result) return;
+        const novo = transformar(req.result);
+        if (novo === req.result) return;
+        mudou = true;
+        if (novo) store.put(novo, chave);
+        else store.delete(chave);
+      };
+      tx.oncomplete = () => resolve(mudou);
+      tx.onabort = () => reject(tx.error || new Error('Falha na fila local do PDF.'));
     });
   }
   async function pendencia(mat) {
     return idbGet('fila:' + mat.id);
   }
   async function sincronizarMaterial(mat, persistir, disciplinaNome) {
+    if (global.navigator?.locks)
+      return global.navigator.locks.request('gabaritei-pdf:' + mat.id, () => sincronizarFila(mat, persistir, disciplinaNome));
+    return sincronizarFila(mat, persistir, disciplinaNome);
+  }
+  async function sincronizarFila(mat, persistir, disciplinaNome) {
     const item = await pendencia(mat);
     if (!item || !driveConectado()) return false;
     if (item.arquivo !== mat.driveFileId || item.versao !== mat.driveModifiedTime)
       throw new Error('Outra versão foi detectada. A cópia local foi preservada.');
     const { token, pastaId } = obterSessaoDrive();
     const cliente = criarClienteDrive(token);
-    const bytes = await lerPdfLocal(mat.id);
     const base = await lerPdfLocal(mat.id, { base: true });
+    const bytes = item.rascunho && base
+      ? (item.bytes || await aplicarMarcacoesNoPdf(base, item.rascunho.marcacoes, await global.GabariteiPdfReader.carregarPdfLib()))
+      : await lerPdfLocal(mat.id);
+    if (item.rascunho && bytes && !item.bytes) {
+      item.bytes = bytes;
+      if (!(await alterarFila(mat, atual => atual.id === item.id ? item : atual))) return false;
+    }
     if (!bytes || !base) throw new Error('PDF incompleto neste aparelho.');
     const raiz = pastaId || (await cliente.garantirPasta());
     const pasta = !mat.driveFileId && disciplinaNome
@@ -680,12 +770,18 @@
       }
     } else {
       await enviarVersao(mat, bytes, base, cliente, pasta, async () => {
-        if (mat.driveOriginalId === mat.driveFileId && (await pendencia(mat))?.id === item.id)
-          await idbPut('fila:' + mat.id, { ...item, arquivo: mat.driveFileId, versao: mat.driveModifiedTime });
-        persistir();
+        await alterarFila(mat, atual => atual.arquivo === item.arquivo && atual.versao === item.versao
+          ? { ...atual, arquivo: mat.driveFileId, versao: mat.driveModifiedTime } : atual);
+        await persistir();
       });
     }
-    if ((await pendencia(mat))?.id === item.id) await idbDel('fila:' + mat.id);
+    if ((await pendencia(mat))?.id === item.id) {
+      if (item.rascunho) {
+        await salvarPdfLocal(mat.id, bytes);
+        await idbPut('confirmacao:' + mat.id, { arquivo: mat.driveFileId, versao: mat.driveModifiedTime });
+      }
+      await alterarFila(mat, atual => atual.id === item.id ? null : atual);
+    }
     return true;
   }
 
@@ -798,10 +894,10 @@
         });
         if (lib.PDFName && lib.PDFString && lib.PDFArray) {
           const annotDict = pdfDoc.context.obj({
-            Type: 'Annot',
-            Subtype: 'Text',
+            Type: lib.PDFName.of('Annot'),
+            Subtype: lib.PDFName.of('Text'),
             Rect: [nx - 10, ny - 10, nx + 10, ny + 10],
-            Contents: lib.PDFString.of(String(ann.nota).slice(0, 1200)),
+            Contents: (lib.PDFHexString?.fromText || lib.PDFString.of)(String(ann.nota).slice(0, 1200)),
             T: lib.PDFString.of('Gabaritei OS'),
             Name: lib.PDFName.of('Comment'),
             C: [0.98, 0.8, 0.08],
@@ -846,6 +942,7 @@
     enviarVersao,
     marcarPendente,
     pendencia,
+    confirmacaoLocal: mat => idbGet('confirmacao:' + mat.id),
     sincronizarMaterial,
     definirSessaoDrive,
     obterSessaoDrive,
