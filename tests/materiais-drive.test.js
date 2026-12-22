@@ -427,3 +427,245 @@ test('tela inicial Hoje evita redundância entre Abrir PDF na faixa rápida e Re
   assert.match(bibSrc, /!document\.querySelector\('\[data-bloco-abrir-pdf\]'\)/);
   assert.match(appSrc, /cardAvisoCompararHtml[\s\S]{0,200}horasParaComparar\(\)/);
 });
+
+test('PDF recém-vinculado sem driveModifiedTime captura baseline no download e salva 2 marcações seguidas no mesmo fileId (Drive v3)', async () => {
+  const baseBytes = new Uint8Array([37, 80, 68, 70, 45, 49, 46, 55, 10, 1]);
+  const edit1Bytes = new Uint8Array([37, 80, 68, 70, 45, 49, 46, 55, 10, 2]);
+  const edit2Bytes = new Uint8Array([37, 80, 68, 70, 45, 49, 46, 55, 10, 3]);
+  const hashBase = await M.assinaturaPdf(baseBytes);
+  const hash1 = await M.assinaturaPdf(edit1Bytes);
+  const hash2 = await M.assinaturaPdf(edit2Bytes);
+
+  const estadoDrive = {
+    id: '1abcDEFghIJK123456',
+    modifiedTime: '2026-12-22T14:00:00.000Z',
+    headRevisionId: 'rev-1',
+    sha256Checksum: hashBase,
+    appProperties: {},
+    keepForeverCalls: 0,
+    patchCalls: 0,
+    bytes: baseBytes,
+  };
+
+  const cliente = M.criarClienteDrive('token-teste', async (url, opts) => {
+    const u = new URL(url);
+    if (opts.method === 'GET' && u.searchParams.get('alt') === 'media') {
+      return new Response(estadoDrive.bytes, { status: 200 });
+    }
+    if (opts.method === 'GET' && u.pathname.endsWith('/files/' + estadoDrive.id)) {
+      assert.match(u.searchParams.get('fields') || '', /modifiedTime/);
+      assert.match(u.searchParams.get('fields') || '', /headRevisionId/);
+      assert.match(u.searchParams.get('fields') || '', /sha256Checksum/);
+      return Response.json({
+        id: estadoDrive.id,
+        modifiedTime: estadoDrive.modifiedTime,
+        headRevisionId: estadoDrive.headRevisionId,
+        appProperties: estadoDrive.appProperties,
+        sha256Checksum: estadoDrive.sha256Checksum,
+      });
+    }
+    if (opts.method === 'PATCH' && u.pathname.includes('/revisions/')) {
+      estadoDrive.keepForeverCalls++;
+      return Response.json({ id: estadoDrive.headRevisionId, keepForever: true });
+    }
+    if (opts.method === 'PATCH' && u.pathname.includes('/upload/drive/v3/files/')) {
+      estadoDrive.patchCalls++;
+      assert.match(u.searchParams.get('fields') || '', /modifiedTime/);
+      assert.match(u.searchParams.get('fields') || '', /sha256Checksum/);
+      const isFirst = estadoDrive.patchCalls === 1;
+      estadoDrive.modifiedTime = isFirst ? '2026-12-22T14:05:00.000Z' : '2026-12-22T14:06:00.000Z';
+      estadoDrive.headRevisionId = isFirst ? 'rev-2' : 'rev-3';
+      estadoDrive.sha256Checksum = isFirst ? hash1 : hash2;
+      estadoDrive.appProperties = { gabariteiBase: 'rev-1' };
+      return Response.json({
+        id: estadoDrive.id,
+        modifiedTime: estadoDrive.modifiedTime,
+        headRevisionId: estadoDrive.headRevisionId,
+        sha256Checksum: estadoDrive.sha256Checksum,
+      });
+    }
+    throw new Error('Chamada inesperada: ' + opts.method + ' ' + url);
+  });
+
+  // Cenário A: PDF recém-vinculado sem driveModifiedTime prévio
+  const mat = M.criarMaterial({
+    nome: 'NEAF - Coesao e Coerencia',
+    driveFileId: estadoDrive.id,
+    driveModifiedTime: '',
+  });
+  const baixado = await cliente.baixarBasePdf(mat);
+  assert.deepEqual(baixado, baseBytes);
+  assert.equal(mat.driveModifiedTime, '2026-12-22T14:00:00.000Z');
+
+  // 1ª e 2ª marcações consecutivas salvam no mesmo fileId sem falso conflito
+  await M.enviarVersao(mat, edit1Bytes, baseBytes, cliente, 'pasta', () => {});
+  assert.equal(mat.driveFileId, estadoDrive.id);
+  assert.equal(mat.driveModifiedTime, '2026-12-22T14:05:00.000Z');
+  assert.equal(estadoDrive.keepForeverCalls, 1);
+
+  await M.enviarVersao(mat, edit2Bytes, baseBytes, cliente, 'pasta', () => {});
+  assert.equal(mat.driveFileId, estadoDrive.id);
+  assert.equal(mat.driveModifiedTime, '2026-12-22T14:06:00.000Z');
+  assert.equal(estadoDrive.patchCalls, 2);
+  assert.equal(estadoDrive.keepForeverCalls, 1);
+});
+
+test('salvarEdicaoPdf sem versao prévia aceita quando SHA-256 remoto bate com base e bloqueia conflito real', async () => {
+  const baseBytes = new Uint8Array([37, 80, 68, 70, 45, 49, 46, 55, 10, 11]);
+  const editBytes = new Uint8Array([37, 80, 68, 70, 45, 49, 46, 55, 10, 22]);
+  const outroRemotoBytes = new Uint8Array([37, 80, 68, 70, 45, 49, 46, 55, 10, 99]);
+  const hashBase = await M.assinaturaPdf(baseBytes);
+  const hashEdit = await M.assinaturaPdf(editBytes);
+  const hashOutro = await M.assinaturaPdf(outroRemotoBytes);
+
+  // Caso 1: rascunho já na fila com driveModifiedTime vazio, mas arquivo no Drive ainda é idêntico à base
+  let remotoHash = hashBase;
+  const cliente = M.criarClienteDrive('token-teste', async (url, opts) => {
+    const u = new URL(url);
+    if (opts.method === 'GET') {
+      return Response.json({
+        id: '1fileSemVersao1234',
+        modifiedTime: '2026-12-22T12:00:00.000Z',
+        headRevisionId: 'rev-base',
+        appProperties: {},
+        sha256Checksum: remotoHash,
+      });
+    }
+    if (opts.method === 'PATCH' && u.pathname.includes('/revisions/')) {
+      return Response.json({ id: 'rev-base', keepForever: true });
+    }
+    if (opts.method === 'PATCH') {
+      return Response.json({
+        id: '1fileSemVersao1234',
+        modifiedTime: '2026-12-22T12:10:00.000Z',
+        headRevisionId: 'rev-2',
+        sha256Checksum: hashEdit,
+      });
+    }
+    throw new Error('Chamada inesperada');
+  });
+
+  const mat = M.criarMaterial({ nome: 'NEAF.pdf', driveFileId: '1fileSemVersao1234', driveModifiedTime: '' });
+  await M.enviarVersao(mat, editBytes, baseBytes, cliente, 'pasta', () => {});
+  assert.equal(mat.driveModifiedTime, '2026-12-22T12:10:00.000Z');
+
+  // Caso 2: sem versão prévia e arquivo remoto foi alterado por fora -> mantém proteção contra conflito
+  remotoHash = hashOutro;
+  const matConflito = M.criarMaterial({ nome: 'NEAF.pdf', driveFileId: '1fileSemVersao1234', driveModifiedTime: '' });
+  await assert.rejects(
+    M.enviarVersao(matConflito, editBytes, baseBytes, cliente, 'pasta', () => {}),
+    /O PDF mudou no Drive/i,
+  );
+});
+
+test('portal NotebookLM mantém dialog conectado em document.body e interativo sobre o leitor em qualquer tela', () => {
+  const qiaSrc = fs.readFileSync(path.join(__dirname, '../js/questoes-ia-ui.js'), 'utf8');
+  const bibSrc = fs.readFileSync(path.join(__dirname, '../js/biblioteca.js'), 'utf8');
+  const readerSrc = fs.readFileSync(path.join(__dirname, '../js/pdf-reader-ui.js'), 'utf8');
+
+  // Simula DOM mínimo onde showModal() exige isConnected === true (comportamento real de HTMLDialogElement)
+  const bodyChildren = [];
+  const doc = {
+    body: {
+      children: bodyChildren,
+      appendChild(el) {
+        if (el.parentElement && el.parentElement.children) {
+          const idx = el.parentElement.children.indexOf(el);
+          if (idx >= 0) el.parentElement.children.splice(idx, 1);
+        }
+        el.parentElement = doc.body;
+        el.isConnected = true;
+        bodyChildren.push(el);
+        return el;
+      },
+    },
+    querySelectorAll() { return []; },
+    createElement(tag) {
+      const attrs = new Map();
+      const el = {
+        tagName: tag.toUpperCase(),
+        id: '',
+        className: '',
+        innerHTML: '',
+        inert: true,
+        open: false,
+        isConnected: false,
+        parentElement: null,
+        setAttribute(k, v) { attrs.set(k, String(v)); },
+        getAttribute(k) { return attrs.has(k) ? attrs.get(k) : null; },
+        removeAttribute(k) { attrs.delete(k); },
+        showModal() {
+          if (!this.isConnected) {
+            throw new Error("Failed to execute 'showModal' on 'HTMLDialogElement': The element is not in a Document.");
+          }
+          this.open = true;
+        },
+        close() { this.open = false; },
+        remove() {
+          this.isConnected = false;
+          this.parentElement = null;
+          const idx = bodyChildren.indexOf(this);
+          if (idx >= 0) bodyChildren.splice(idx, 1);
+        },
+      };
+      return el;
+    },
+  };
+
+  let arquivoRecebido = null;
+  const ctx = {
+    document: doc,
+    window: null,
+    WeakMap,
+    URL,
+    console,
+    addEventListener() {},
+    removeEventListener() {},
+    GabariteiNotebook: {
+      render: () => '<section class="notebook-pdf"></section>',
+      ligar: () => ({
+        definirArquivo(f) { arquivoRecebido = f; },
+        definirLote() {},
+      }),
+    },
+  };
+  ctx.window = ctx;
+  vm.runInNewContext(qiaSrc, ctx);
+
+  // 1) Abrir NotebookLM sem nunca montar #cadernos (ex.: vindo de #inicio ou #planejamento)
+  const fakePdf = { name: 'NEAF - Coesao.pdf', size: 1234 };
+  const dlg = ctx.QuestoesIAUI.abrirNotebook({
+    file: fakePdf,
+    material: { id: 'm1' },
+    usuario: () => ({ uid: 'u1' }),
+    autorizarNotebook: async () => 'tok',
+    salvarEstado: () => {},
+    notificar: () => {},
+  });
+  assert.ok(dlg);
+  assert.equal(dlg.isConnected, true);
+  assert.equal(dlg.parentElement, doc.body);
+  assert.equal(dlg.open, true);
+  assert.equal(dlg.inert, false);
+  assert.equal(dlg.getAttribute('aria-hidden'), null);
+  assert.equal(arquivoRecebido, fakePdf);
+
+  // 2) Simula dialog desconectado e marcado inert por re-render -> reanexa e abre sem erro
+  dlg.close();
+  dlg.remove();
+  dlg.inert = true;
+  dlg.setAttribute('aria-hidden', 'true');
+  const dlg2 = ctx.QuestoesIAUI.abrirNotebook({
+    file: fakePdf,
+    usuario: () => ({ uid: 'u1' }),
+    notificar: () => {},
+  });
+  assert.equal(dlg2.isConnected, true);
+  assert.equal(dlg2.open, true);
+  assert.equal(dlg2.inert, false);
+  assert.equal(dlg2.getAttribute('aria-hidden'), null);
+
+  // 3) Confirma integração em biblioteca.js (sem redirecionar para #cadernos) e pdf-reader-ui.js (sem aplicar inert ao dialog)
+  assert.match(bibSrc, /QuestoesIAUI\.abrirNotebook/);
+  assert.match(readerSrc, /el\.id === 'qia-notebook-pdf'/);
+});

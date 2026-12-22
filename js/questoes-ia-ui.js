@@ -47,10 +47,6 @@
       </div>
       <div class="mat-q-body" data-mat-q-body></div>
     </dialog>
-    <dialog class="estudo-dialogo" id="qia-notebook-pdf" aria-labelledby="notebook-pdf-titulo">
-      ${window.GabariteiNotebook.render({ emDialogo: true })}
-      <div class="estudo-dialogo-acoes"><form method="dialog"><button class="botao-quieto">Fechar</button></form></div>
-    </dialog>
     <dialog class="estudo-dialogo mat-pdf-dialogo" id="qia-modal-pdf" aria-labelledby="mat-pdf-titulo">
       <h2 id="mat-pdf-titulo">Adicionar PDF ao assunto</h2>
       <p class="sub" data-mat-timer hidden aria-label="Cronômetro em andamento"></p>
@@ -196,42 +192,36 @@
     const ativo=()=>atual===s&&s.root===root&&root.isConnected&&((ctx.usuario()&&ctx.usuario().uid)||'')===uid;
     const api=()=>{const p=window.FirebaseSync;if(!p||!p.gerarQuestoesIA)throw Error('A conexão com sua conta ainda está carregando. Tente novamente.');return p;};
     const M = window.GabariteiMateriais;
-    const notebookPdf = root.querySelector('#qia-notebook-pdf');
     const notebookPdfBtn = root.querySelector('[data-qia-notebook-pdf]');
-    let notebookCtrl = null;
-    const destinoPorArquivo = new WeakMap();
-    if (notebookPdf && window.GabariteiNotebook) {
-      notebookCtrl = window.GabariteiNotebook.ligar(notebookPdf, ctx.autorizarNotebook, {
-        onRecebido: (pdf, url, status) => {
-          const mat = destinoPorArquivo.get(pdf);
-          if (!mat || ctx.usuario()?.uid !== uid) return;
-          mat.notebook = {url, status, enviadoEm: new Date().toISOString()};
-          window.Biblioteca?.associar(mat,url);
-          mat.atualizadoEm = mat.notebook.enviadoEm;
-          ctx.salvarEstado();
-          renderAssuntosPdfs();
+    function abrirNotebookComArquivo(file, mat) {
+      return abrirNotebookPortal({
+        file,
+        material: mat || null,
+        usuario: ctx.usuario,
+        autorizarNotebook: ctx.autorizarNotebook,
+        salvarEstado: ctx.salvarEstado,
+        notificar: (msg, tipo) => {
+          if (typeof ctx.notificar === 'function') ctx.notificar(msg, tipo);
+          else aviso(msg, tipo === 'erro');
         },
-        onStatus: (msg, erro) => {
-          if (typeof ctx.notificar === 'function' && /enviado|pronto|falhou|ativada/i.test(msg)) {
-            ctx.notificar(msg, erro ? 'erro' : 'sucesso');
-          }
-        }
+        onAtualizar: () => { if (ativo()) renderAssuntosPdfs(); }
       });
     }
     root.addEventListener('biblioteca-notebook', e => {
-      e.detail.arquivos.forEach((file,i) => destinoPorArquivo.set(file, e.detail.materiais[i]));
-      abrirNotebookComArquivo(e.detail.arquivos[0]);
-      if (uid) notebookCtrl?.definirLote(e.detail.arquivos, e.detail.destino);
+      abrirNotebookPortal({
+        materiais: e.detail.materiais,
+        arquivos: e.detail.arquivos,
+        destino: e.detail.destino,
+        usuario: ctx.usuario,
+        autorizarNotebook: ctx.autorizarNotebook,
+        salvarEstado: ctx.salvarEstado,
+        notificar: (msg, tipo) => {
+          if (typeof ctx.notificar === 'function') ctx.notificar(msg, tipo);
+          else aviso(msg, tipo === 'erro');
+        },
+        onAtualizar: () => { if (ativo()) renderAssuntosPdfs(); }
+      });
     });
-    function abrirNotebookComArquivo(file) {
-      if (!uid) {
-        if (typeof ctx.notificar === 'function') ctx.notificar('Entre com sua conta Google para enviar PDFs ao NotebookLM.', 'erro');
-        else aviso('Entre com sua conta Google para enviar PDFs ao NotebookLM.', true);
-        return;
-      }
-      if (notebookCtrl && typeof notebookCtrl.definirArquivo === 'function') notebookCtrl.definirArquivo(file || null);
-      if (notebookPdf) notebookPdf.showModal();
-    }
     if (notebookPdfBtn) {
       notebookPdfBtn.onclick = () => abrirNotebookComArquivo(null);
     }
@@ -1267,7 +1257,7 @@
               renderAssuntosPdfs();
               atualizarPillDrive();
             },
-            onEnviarNotebook: file => { destinoPorArquivo.set(file, mat); abrirNotebookComArquivo(file); }
+            onEnviarNotebook: file => abrirNotebookComArquivo(file, mat)
           }).catch(err => ctx.notificar?.(err.message || 'Não foi possível abrir o PDF.', 'erro'));
         };
       });
@@ -1611,6 +1601,105 @@
     if(!uid){aviso('Os links por edital estão disponíveis. Entre com Google para acessar seus cadernos pessoais.');root.querySelector('#qia-lista').textContent='Entre na sua conta para abrir seus cadernos.';return;}
     if(!s.listaCarregada){s.listaCarregada=true;if(window.FirebaseSync&&typeof window.FirebaseSync.listarCadernosIA==='function'){try{api().listarCadernosIA().then(items=>{if(atual===s){s.lista=items;lista();}}).catch(e=>{s.listaCarregada=false;if(s.aba==='meus')aviso(Q.mensagemErro(e),true);lista();});}catch(e){s.listaCarregada=false;if(s.aba==='meus')aviso(e.message,true);lista();}}else{lista();}}
   }
-  window.QuestoesIAUI={render,mount,abrirConfigIA:()=>{const dlg=document.querySelector('.qia-chave-dialogo');if(dlg&&dlg.isConnected){if(!dlg.open)dlg.showModal();return;}window.__qiaAbrirChavePendente=true;location.hash='#cadernos';},setUsuario:uid=>{if(atual&&atual.uid!==uid){if(atual.retomarPdfs)window.removeEventListener("online",atual.retomarPdfs);if(atual.fullscreenListener)document.removeEventListener('fullscreenchange',atual.fullscreenListener);if(atual.retryOnline)window.removeEventListener('online',atual.retryOnline);if(atual.iaConectadaListener)window.removeEventListener('gabaritei-ia-conectada',atual.iaConectadaListener);atual=null;}},ocupado:()=>!!(atual&&(atual.ocupado||atual.sujo))};
+  let notebookPortal = null;
+  function garantirDialogoNotebook(opcoes) {
+    if (!window.GabariteiNotebook) return null;
+    const uid = (typeof opcoes.usuario === 'function' ? opcoes.usuario()?.uid : opcoes.usuario) || '';
+    if (notebookPortal && notebookPortal.uid !== uid) {
+      if (notebookPortal.dialog && notebookPortal.dialog.isConnected) {
+        if (notebookPortal.dialog.open) notebookPortal.dialog.close();
+        notebookPortal.dialog.remove();
+      }
+      notebookPortal = null;
+    }
+    if (!notebookPortal) {
+      document.querySelectorAll('dialog#qia-notebook-pdf').forEach(el => el.remove());
+      const dialog = document.createElement('dialog');
+      dialog.className = 'estudo-dialogo';
+      dialog.id = 'qia-notebook-pdf';
+      dialog.setAttribute('aria-labelledby', 'notebook-pdf-titulo');
+      dialog.innerHTML =
+        window.GabariteiNotebook.render({ emDialogo: true }) +
+        '<div class="estudo-dialogo-acoes"><form method="dialog"><button class="botao-quieto">Fechar</button></form></div>';
+      document.body.appendChild(dialog);
+      const destinoPorArquivo = new WeakMap();
+      const portal = {
+        uid,
+        dialog,
+        ctrl: null,
+        destinoPorArquivo,
+        usuario: opcoes.usuario,
+        autorizarNotebook: opcoes.autorizarNotebook,
+        salvarEstado: opcoes.salvarEstado,
+        notificar: opcoes.notificar,
+        onAtualizar: opcoes.onAtualizar,
+      };
+      portal.ctrl = window.GabariteiNotebook.ligar(
+        dialog,
+        () => {
+          if (typeof portal.autorizarNotebook === 'function') return portal.autorizarNotebook();
+          if (window.FirebaseSync?.autorizarNotebookGoogle) return window.FirebaseSync.autorizarNotebookGoogle();
+          throw new Error('Entre com sua conta Google pessoal para conectar o NotebookLM.');
+        },
+        {
+          onRecebido: (pdf, url, status) => {
+            const mat = portal.destinoPorArquivo.get(pdf);
+            const atualUid = (typeof portal.usuario === 'function' ? portal.usuario()?.uid : portal.usuario) || '';
+            if (!mat || atualUid !== portal.uid) return;
+            mat.notebook = { url, status, enviadoEm: new Date().toISOString() };
+            window.Biblioteca?.associar(mat, url);
+            mat.atualizadoEm = mat.notebook.enviadoEm;
+            portal.salvarEstado?.();
+            portal.onAtualizar?.();
+          },
+          onStatus: (msg, erro) => {
+            if (typeof portal.notificar === 'function' && /enviado|pronto|falhou|ativada/i.test(msg)) {
+              portal.notificar(msg, erro ? 'erro' : 'sucesso');
+            }
+          },
+        },
+      );
+      notebookPortal = portal;
+    } else {
+      if (opcoes.usuario) notebookPortal.usuario = opcoes.usuario;
+      if (opcoes.autorizarNotebook) notebookPortal.autorizarNotebook = opcoes.autorizarNotebook;
+      if (opcoes.salvarEstado) notebookPortal.salvarEstado = opcoes.salvarEstado;
+      if (opcoes.notificar) notebookPortal.notificar = opcoes.notificar;
+      if (opcoes.onAtualizar) notebookPortal.onAtualizar = opcoes.onAtualizar;
+    }
+    const dlg = notebookPortal.dialog;
+    if (!dlg.isConnected || dlg.parentElement !== document.body) document.body.appendChild(dlg);
+    dlg.inert = false;
+    dlg.removeAttribute('aria-hidden');
+    return notebookPortal;
+  }
+  function abrirNotebookPortal(opcoes) {
+    const cfg = opcoes || {};
+    const uid = (typeof cfg.usuario === 'function' ? cfg.usuario()?.uid : cfg.usuario) || '';
+    if (!uid) {
+      if (typeof cfg.notificar === 'function') cfg.notificar('Entre com sua conta Google para enviar PDFs ao NotebookLM.', 'erro');
+      return null;
+    }
+    const portal = garantirDialogoNotebook(cfg);
+    if (!portal) return null;
+    const arquivos = Array.isArray(cfg.arquivos) && cfg.arquivos.length ? cfg.arquivos : (cfg.file ? [cfg.file] : []);
+    const materiais = Array.isArray(cfg.materiais) && cfg.materiais.length ? cfg.materiais : (cfg.material ? [cfg.material] : []);
+    arquivos.forEach((file, i) => {
+      if (file && materiais[i]) portal.destinoPorArquivo.set(file, materiais[i]);
+    });
+    if (portal.ctrl && typeof portal.ctrl.definirArquivo === 'function') {
+      portal.ctrl.definirArquivo(arquivos[0] || null);
+    }
+    if ((arquivos.length > 1 || cfg.destino) && portal.ctrl && typeof portal.ctrl.definirLote === 'function') {
+      portal.ctrl.definirLote(arquivos, cfg.destino || '');
+    }
+    const dlg = portal.dialog;
+    if (!dlg.isConnected || dlg.parentElement !== document.body) document.body.appendChild(dlg);
+    dlg.inert = false;
+    dlg.removeAttribute('aria-hidden');
+    if (!dlg.open) dlg.showModal();
+    return dlg;
+  }
+  window.QuestoesIAUI={render,mount,abrirNotebook:abrirNotebookPortal,abrirConfigIA:()=>{const dlg=document.querySelector('.qia-chave-dialogo');if(dlg&&dlg.isConnected){if(!dlg.open)dlg.showModal();return;}window.__qiaAbrirChavePendente=true;location.hash='#cadernos';},setUsuario:uid=>{if(notebookPortal&&notebookPortal.uid!==(uid||'')){if(notebookPortal.dialog&&notebookPortal.dialog.isConnected){if(notebookPortal.dialog.open)notebookPortal.dialog.close();notebookPortal.dialog.remove();}notebookPortal=null;}if(atual&&atual.uid!==uid){if(atual.retomarPdfs)window.removeEventListener("online",atual.retomarPdfs);if(atual.fullscreenListener)document.removeEventListener('fullscreenchange',atual.fullscreenListener);if(atual.retryOnline)window.removeEventListener('online',atual.retryOnline);if(atual.iaConectadaListener)window.removeEventListener('gabaritei-ia-conectada',atual.iaConectadaListener);atual=null;}},ocupado:()=>!!(atual&&(atual.ocupado||atual.sujo))};
   window.addEventListener('beforeunload',e=>{if(atual&&(atual.ocupado||atual.sujo)){e.preventDefault();e.returnValue='';}});
 })();

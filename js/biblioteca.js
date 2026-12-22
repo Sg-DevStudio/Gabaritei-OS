@@ -89,6 +89,20 @@
     });
   }
   function notebook(materiais, arquivos) {
+    const disc = vinculo(materiais[0])?.disciplinaId;
+    const destino = ctx.state.config.cadernosDisciplina?.[disc];
+    if (g.QuestoesIAUI && typeof g.QuestoesIAUI.abrirNotebook === 'function') {
+      g.QuestoesIAUI.abrirNotebook({
+        materiais,
+        arquivos,
+        destino,
+        usuario: () => g.FirebaseSync?.status?.()?.usuario || null,
+        autorizarNotebook: ctx.autorizarNotebook,
+        salvarEstado: persistir,
+        notificar: ctx.toast,
+      });
+      return;
+    }
     const root = document.querySelector('#questoes-ia');
     if (!root) {
       location.hash = 'cadernos';
@@ -102,8 +116,6 @@
       );
       return;
     }
-    const disc = vinculo(materiais[0])?.disciplinaId;
-    const destino = ctx.state.config.cadernosDisciplina?.[disc];
     root.dispatchEvent(new CustomEvent('biblioteca-notebook', { detail: { materiais, arquivos, destino } }));
   }
   async function drive() {

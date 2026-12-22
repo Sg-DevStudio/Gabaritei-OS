@@ -511,7 +511,11 @@
     async function baixarBasePdf(mat) {
       const id = mat.driveOriginalId || mat.driveFileId;
       const remoto = await metadadosPdf(id);
-      return baixarPdf(id, remoto.appProperties?.gabariteiBase || '');
+      const bytes = await baixarPdf(id, remoto.appProperties?.gabariteiBase || '');
+      if (mat && !mat.driveModifiedTime && remoto.modifiedTime && (!mat.driveFileId || id === mat.driveFileId)) {
+        mat.driveModifiedTime = remoto.modifiedTime;
+      }
+      return bytes;
     }
 
     async function salvarEdicaoPdf(mat, bytes, base, versao) {
@@ -520,12 +524,15 @@
       const remoto = await metadadosPdf(id);
       const checksum = await assinaturaPdf(bytes);
       if (remoto.sha256Checksum === checksum) return remoto;
-      if (!versao || remoto.modifiedTime !== versao)
+      const baseChecksum = base ? await assinaturaPdf(base) : '';
+      const baselineConfirmadaPorHash =
+        !versao && !!baseChecksum && !!remoto.sha256Checksum && remoto.sha256Checksum === baseChecksum;
+      if (!baselineConfirmadaPorHash && (!versao || remoto.modifiedTime !== versao))
         throw new Error('O PDF mudou no Drive. Suas marcações estão guardadas neste navegador.');
       let revisaoBase = remoto.appProperties?.gabariteiBase;
       if (!revisaoBase && (!mat.driveOriginalId || mat.driveOriginalId === id)) {
         revisaoBase = remoto.headRevisionId;
-        if (!revisaoBase || remoto.sha256Checksum !== await assinaturaPdf(base))
+        if (!revisaoBase || remoto.sha256Checksum !== baseChecksum)
           throw new Error('O original no Drive não corresponde ao deste navegador. O rascunho foi preservado.');
         await chamarJson(DRIVE_API + caminho + '/revisions/' + encodeURIComponent(revisaoBase), {
           method: 'PATCH', headers: { 'Content-Type': 'application/json' },
@@ -542,11 +549,11 @@
         JSON.stringify(propriedades) + '\r\n--' + boundary + '\r\nContent-Type: application/pdf\r\n\r\n',
         bytes, '\r\n--' + boundary + '--\r\n',
       ]);
-      const salvo = await chamarJson(DRIVE_UPLOAD + caminho + '?uploadType=multipart&fields=id,modifiedTime,sha256Checksum', {
+      const salvo = await chamarJson(DRIVE_UPLOAD + caminho + '?uploadType=multipart&fields=id,modifiedTime,headRevisionId,sha256Checksum', {
         method: 'PATCH', headers: { 'Content-Type': 'multipart/related; boundary=' + boundary }, body: corpo,
       });
       if (salvo.id !== id || salvo.sha256Checksum !== checksum || !salvo.modifiedTime)
-        throw new Error('O Drive ainda n?o confirmou o conte?do do PDF. O rascunho foi preservado.');
+        throw new Error('O Drive ainda não confirmou o conteúdo do PDF. O rascunho foi preservado.');
       return salvo;
     }
 

@@ -66,10 +66,14 @@
       try {
         if (onNotificar) onNotificar('Baixando PDF do Google Drive\u2026');
         const cliente = M.criarClienteDrive(M.obterSessaoDrive().token);
+        const versaoAntes = material.driveModifiedTime;
         bytes = await cliente.baixarBasePdf(material);
         if (material.hash && (await M.assinaturaPdf(bytes)) !== material.hash)
           throw Error('O original mudou no Drive. Importe como nova versão.');
         await M.salvarPdfLocal(material.id, bytes, { comoBase: true });
+        if (material.driveModifiedTime && material.driveModifiedTime !== versaoAntes) {
+          try { onSalvarEstado?.(); } catch (_) {}
+        }
       } catch (e) {
         if (onNotificar)
           onNotificar(e.message || 'N\u00e3o foi poss\u00edvel baixar o PDF do Google Drive.', 'erro');
@@ -84,10 +88,14 @@
           const cliente = M.criarClienteDrive(token);
           const pastaId = await cliente.garantirPasta();
           M.definirSessaoDrive(token, pastaId);
+          const versaoAntes = material.driveModifiedTime;
           bytes = await cliente.baixarBasePdf(material);
           if (material.hash && (await M.assinaturaPdf(bytes)) !== material.hash)
             throw Error('O original mudou no Drive. Importe como nova versão.');
           await M.salvarPdfLocal(material.id, bytes, { comoBase: true });
+          if (material.driveModifiedTime && material.driveModifiedTime !== versaoAntes) {
+            try { onSalvarEstado?.(); } catch (_) {}
+          }
         } catch (e) {
           if (onNotificar)
             onNotificar(e.message || 'Este PDF ainda n\u00e3o est\u00e1 baixado neste aparelho.', 'erro');
@@ -227,7 +235,7 @@
     const elementoAnterior = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const fundoInerte = [];
     Array.from(document.body.children).forEach((el) => {
-      if (el === overlay || el.tagName === 'SCRIPT' || el.tagName === 'STYLE') return;
+      if (el === overlay || el.id === 'qia-notebook-pdf' || el.tagName === 'SCRIPT' || el.tagName === 'STYLE') return;
       fundoInerte.push({ el, inert: !!el.inert, ariaHidden: el.getAttribute('aria-hidden') });
       el.inert = true;
       el.setAttribute('aria-hidden', 'true');

@@ -1,6 +1,6 @@
 /* Service worker — cache de estáticos (o app funciona 100% sem ele) */
 const CACHE_PREFIXO = 'gabaritei-os-';
-const CACHE = CACHE_PREFIXO + 'v324-leitor-ciclo';
+const CACHE = CACHE_PREFIXO + 'v325-hotfix-leitor';
 // Nome exato da versão anterior: migração sem apagar caches de outras PWAs.
 const CACHE_LEGADO = 'estudos-v172-continuidade-disciplina';
 
@@ -67,14 +67,14 @@ const ESTATICOS = [
   './data/cadernos-exemplos.json',
   './data/ia-config.js?v=20261214-redacoes-ias-livres',
   './js/questoes-ia.js?v=20261119-notebooklm-guia',
-  './js/materiais-drive.js?v=20261222-leitor-ciclo',
+  './js/materiais-drive.js?v=20261222-hotfix-leitor',
   './assets/vendor/pdf.min.mjs',
   './assets/vendor/pdf.worker.min.mjs',
   './assets/vendor/pdf-lib-1.17.1.min.js',
-  './js/biblioteca.js?v=20261222-leitor-ciclo',
+  './js/biblioteca.js?v=20261222-hotfix-leitor',
   './js/contagem-prova.js?v=20261212-contagem-marcos',
-  './js/pdf-reader-ui.js?v=20261222-leitor-ciclo',
-  './js/questoes-ia-ui.js?v=20261222-leitor-ciclo',
+  './js/pdf-reader-ui.js?v=20261222-hotfix-leitor',
+  './js/questoes-ia-ui.js?v=20261222-hotfix-leitor',
   './js/notebooklm.js?v=20261212-sync-leitor',
   './js/estudo-dialogos.js?v=20261212-leitor-papel',
   './js/redacoes.js?v=20261113-riscar-alternativas',
