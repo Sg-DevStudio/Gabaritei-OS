@@ -729,6 +729,9 @@
     const modalQBody = modalQuestoes.querySelector('[data-mat-q-body]');
     modalQuestoes.querySelector('[data-mat-q-fechar]').onclick = () => modalQuestoes.close();
     modalQuestoes.addEventListener('click', (ev) => { if (ev.target === modalQuestoes) modalQuestoes.close(); });
+    modalQuestoes.addEventListener('close', () => {
+      modalQBody.querySelectorAll('iframe.mat-q-video-frame').forEach(f => f.remove());
+    });
 
     let alvoQuestoes = null;
     let subtopicoSelIdx = 0;
@@ -789,16 +792,50 @@
           detalhe = lnk.principal ? 'Link principal' : 'Link salvo';
         }
         const tip = T && T.dicaLink ? T.dicaLink(lnk) : titulo;
-        (video ? cardsVideos : cardsExt).push(
-          '<div class="mat-q-plat-wrap">' +
-            '<a class="mat-q-plat-card" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer" title="' + esc(tip) + '">' +
-              (video ? '<span class="mat-q-logo-badge">VÍDEO ↗</span>' : logoPlataforma(prov)) +
-              '<strong>' + esc(titulo) + '</strong>' +
-              '<small class="mat-q-status-ok">' + esc(detalhe) + '</small>' +
-            '</a>' +
-            '<button type="button" class="mat-q-plat-edit" data-mat-q-edit-link="' + idx + '" title="Editar ou remover link" aria-label="Editar link">✎</button>' +
-          '</div>'
-        );
+        if (video) {
+          const info = T && typeof T.infoVideo === 'function' ? T.infoVideo(href, lnk.nome || '') : { provider: '', thumb: '', embedUrl: '', inicioTexto: '', duracaoTexto: '', tituloLimpo: titulo };
+          const tituloExib = info.tituloLimpo || titulo;
+          const partesTempo = [];
+          if (info.inicioTexto) partesTempo.push('Começar em ' + info.inicioTexto);
+          if (info.duracaoTexto) partesTempo.push('Duração ' + info.duracaoTexto);
+          const tempoTexto = partesTempo.join(' · ');
+          const badgeCurto = info.inicioTexto ? ('▶ ' + info.inicioTexto) : info.duracaoTexto;
+          const rotuloPlay = 'Reproduzir vídeo: ' + tituloExib + (tempoTexto ? ' — ' + tempoTexto : '');
+          const labelOrigem = info.provider === 'youtube' ? 'Abrir no YouTube ↗' : 'Abrir original ↗';
+          const posterInner =
+            (info.thumb ? '<img class="mat-q-video-thumb" src="' + esc(info.thumb) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">' : '') +
+            '<span class="mat-q-video-play" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span>' +
+            (badgeCurto ? '<span class="mat-q-video-badge' + (info.inicioTexto ? ' is-start' : '') + '" aria-hidden="true">' + esc(badgeCurto) + '</span>' : '');
+          const stageControle = info.embedUrl
+            ? '<button type="button" class="mat-q-video-poster" data-mat-q-play-embed="' + esc(info.embedUrl) + '" data-mat-q-play-titulo="' + esc(tituloExib) + '" aria-label="' + esc(rotuloPlay) + '">' + posterInner + '</button>'
+            : '<a class="mat-q-video-poster" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer" aria-label="' + esc(rotuloPlay) + '">' + posterInner + '</a>';
+          cardsVideos.push(
+            '<article class="mat-q-video-card" data-mat-q-video-card>' +
+              '<div class="mat-q-video-stage" data-mat-q-video-stage>' + stageControle + '</div>' +
+              '<div class="mat-q-video-meta">' +
+                '<div class="mat-q-video-info">' +
+                  '<strong class="mat-q-video-titulo">' + esc(tituloExib) + '</strong>' +
+                  '<small class="mat-q-video-sub">' + esc(tempoTexto || (lnk.principal ? 'Link principal' : 'Vídeo salvo')) + '</small>' +
+                '</div>' +
+                '<div class="mat-q-video-acoes">' +
+                  '<a class="botao-mini botao-secundario mat-q-video-origem" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">' + labelOrigem + '</a>' +
+                  '<button type="button" class="mat-q-plat-edit mat-q-video-edit" data-mat-q-edit-link="' + idx + '" title="Editar ou remover link" aria-label="Editar link">✎</button>' +
+                '</div>' +
+              '</div>' +
+            '</article>'
+          );
+        } else {
+          cardsExt.push(
+            '<div class="mat-q-plat-wrap">' +
+              '<a class="mat-q-plat-card" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer" title="' + esc(tip) + '">' +
+                logoPlataforma(prov) +
+                '<strong>' + esc(titulo) + '</strong>' +
+                '<small class="mat-q-status-ok">' + esc(detalhe) + '</small>' +
+              '</a>' +
+              '<button type="button" class="mat-q-plat-edit" data-mat-q-edit-link="' + idx + '" title="Editar ou remover link" aria-label="Editar link">✎</button>' +
+            '</div>'
+          );
+        }
       });
       if (!provedoresVistos.has('gran') && subAtual?.pendenteGran) {
         cardsExt.push('<div class="mat-q-plat-card is-pending" aria-disabled="true">' + logoPlataforma('gran') + '<strong>Gran Questões</strong><small class="mat-q-status-pend">Filtro pendente</small></div>');
@@ -848,7 +885,7 @@
           emptyExt +
           formLinkHtml +
         '</div>' +
-        (cardsVideos.length ? '<div class="mat-q-sec"><span class="mat-q-label">Vídeos de questões comentadas</span><div class="mat-q-plat-grid">' + cardsVideos.join('') + '</div></div>' : '') +
+        (cardsVideos.length ? '<div class="mat-q-sec"><span class="mat-q-label">Vídeos de questões comentadas</span><div class="mat-q-video-list">' + cardsVideos.join('') + '</div></div>' : '') +
         '<div class="mat-q-sec">' +
           '<span class="mat-q-label">Praticar no Gabaritei</span>' +
           '<div class="mat-q-internas">' +
@@ -870,6 +907,21 @@
       });
       const addLinkBtn = modalQBody.querySelector('[data-mat-q-add-link]');
       if (addLinkBtn) addLinkBtn.onclick = () => { editandoLink = { atual: null }; renderModalQuestoes(); };
+      modalQBody.querySelectorAll('[data-mat-q-play-embed]').forEach(btn => {
+        btn.onclick = () => {
+          const embedBase = T && T.urlSegura ? T.urlSegura(btn.dataset.matQPlayEmbed || '') : '';
+          if (!embedBase) return;
+          const stage = btn.closest('[data-mat-q-video-stage]');
+          if (!stage) return;
+          const sep = embedBase.includes('?') ? '&' : '?';
+          const hashIdx = embedBase.indexOf('#');
+          const srcComAutoplay = hashIdx >= 0
+            ? embedBase.slice(0, hashIdx) + (embedBase.slice(0, hashIdx).includes('?') ? '&' : '?') + 'autoplay=1' + embedBase.slice(hashIdx)
+            : embedBase + sep + 'autoplay=1';
+          const tit = btn.dataset.matQPlayTitulo || 'Vídeo de questões comentadas';
+          stage.innerHTML = '<iframe class="mat-q-video-frame" src="' + esc(srcComAutoplay) + '" title="' + esc(tit) + '" loading="eager" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>';
+        };
+      });
       modalQBody.querySelectorAll('[data-mat-q-edit-link]').forEach(b => {
         b.onclick = (ev) => {
           ev.preventDefault(); ev.stopPropagation();

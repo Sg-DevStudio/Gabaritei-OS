@@ -726,3 +726,125 @@ test('Caderno de questões renderiza vídeo comentado como mini player 16:9 sem 
   assert.match(cssSrc, /\.caderno \.caderno-video-mini\s*\{[\s\S]*?width:\s*120px;[\s\S]*?height:\s*68px;/);
   assert.match(cssSrc, /@media\s*\(max-width:\s*400px\)\s*\{[\s\S]*?\.caderno \.caderno-video-mini\s*\{[\s\S]*?width:\s*110px;[\s\S]*?height:\s*62px;/);
 });
+
+test('Trilha agrupa plataformas (inclusive pendentes) antes da divisória vertical e alinha vídeos à direita', () => {
+  const trilhaSrc = fs.readFileSync(path.join(__dirname, '../js/trilha.js'), 'utf8');
+  const ctx = {
+    window: {},
+    document: {},
+    URL,
+    TrilhaVinculosTRF2: {
+      'GOV-03': { nome: 'Gestão de riscos', links: [{ nome: 'Gestão de riscos', url: 'https://questoes.grancursosonline.com.br/questoes?assunto=900', code: 900, exact: true }] },
+      'GOV-04': { nome: 'Gestão de projetos', links: [{ nome: 'Gestão de projetos', url: 'https://questoes.grancursosonline.com.br/questoes?assunto=901', code: 901, exact: true }] }
+    },
+    CadernoQconcursos: { cadernos: { TrilhaVinculosTRF2: {} }, categorias: {} },
+    CadernoTEC: { cadernos: { TrilhaVinculosTRF2: {} }, assuntos: {} }
+  };
+  ctx.window = ctx;
+  vm.runInNewContext(trilhaSrc, ctx);
+
+  const state = {
+    planoAtivoId: 'p1',
+    plano: { id: 'p1', concurso: 'TRF2 - Técnico Judiciário - Área Administrativa' },
+    disciplinas: [
+      {
+        id: 'GOV',
+        nome: 'Noções de Governança',
+        topicos: [
+          { id: 'GOV-03', nome: 'Gestão de riscos' },
+          { id: 'GOV-04', nome: 'Gestão de projetos' },
+          { id: 'GOV-05', nome: 'Sem vídeo cadastrado' }
+        ]
+      }
+    ],
+    links: [
+      // Ordem propositalmente embaralhada: vídeo principal cadastrado ANTES do Gran, com Qconcursos e TEC pendentes
+      { id: 'v1', tipo: 'trilha', formato: 'video_comentado', principal: true, topicoChave: 'plano:GOV:GOV-03', nome: '"Nova" Lei de Improbidade - Aula 01 (169.1 min) · Estratégia', url: 'https://www.youtube.com/watch?v=uS2Jmzz3v5w' },
+      { id: 'g1', tipo: 'trilha', topicoChave: 'plano:GOV:GOV-03', nome: 'Gran', url: 'https://questoes.grancursosonline.com.br/questoes?assunto=900' },
+      // Múltiplos vídeos + outra plataforma + TEC antes do Gran
+      { id: 'v2a', tipo: 'trilha', formato: 'video_comentado', topicoChave: 'plano:GOV:GOV-04', nome: 'Vídeo A', url: 'https://www.youtube.com/watch?v=4OHPwS6H0hs&t=125' },
+      { id: 'tec2', tipo: 'trilha', topicoChave: 'plano:GOV:GOV-04', nome: 'TEC', url: 'https://www.tecconcursos.com.br/questoes/filtrar?formato=OBJETIVA' },
+      { id: 'ext2', tipo: 'trilha', topicoChave: 'plano:GOV:GOV-04', nome: 'Caderno extra', url: 'https://exemplo.org/caderno' },
+      { id: 'g2', tipo: 'trilha', topicoChave: 'plano:GOV:GOV-04', nome: 'Gran', url: 'https://questoes.grancursosonline.com.br/questoes?assunto=901' },
+      { id: 'v2b', tipo: 'trilha', formato: 'video_comentado', topicoChave: 'plano:GOV:GOV-04', nome: 'Vídeo B', url: 'https://www.youtube.com/watch?v=oqlx-bHd8Ps' },
+      // Tópico sem vídeo
+      { id: 'g3', tipo: 'trilha', topicoChave: 'plano:GOV:GOV-05', nome: 'Gran', url: 'https://questoes.grancursosonline.com.br/questoes?assunto=902' }
+    ]
+  };
+
+  const html = ctx.Trilha.render(state);
+  const topicosHtml = html.split('<article class="trilha-topico"').slice(1);
+  assert.equal(topicosHtml.length, 3);
+
+  // Tópico 1 (caso da captura): plataformas (Gran + Qconcursos pendente + TEC pendente) ANTES da divisória e vídeo DEPOIS
+  const t1 = topicosHtml[0];
+  const idxPlat1 = t1.indexOf('caderno-acessos-plataformas');
+  const idxGran1 = t1.indexOf('gran-link');
+  const idxPendQc1 = t1.indexOf('Qconcursos: filtro deste subtópico ainda não verificado');
+  const idxPendTec1 = t1.indexOf('TEC Concursos: filtro deste subtópico ainda não verificado');
+  const idxDiv1 = t1.indexOf('caderno-acessos-divisoria');
+  const idxVid1 = t1.indexOf('caderno-acessos-videos');
+  assert.ok(idxPlat1 > 0 && idxGran1 > idxPlat1 && idxPendQc1 > idxGran1 && idxPendTec1 > idxPendQc1);
+  assert.ok(idxDiv1 > idxPendTec1 && idxVid1 > idxDiv1);
+
+  // Tópico 2: ordem Gran -> Qconcursos pendente -> TEC -> extra | divisória | 2 vídeos
+  const t2 = topicosHtml[1];
+  assert.ok(t2.indexOf('gran-link') < t2.indexOf('Qconcursos: filtro'));
+  assert.ok(t2.indexOf('Qconcursos: filtro') < t2.indexOf('tec-link'));
+  assert.ok(t2.indexOf('tec-link') < t2.indexOf('https://exemplo.org/caderno'));
+  assert.ok(t2.indexOf('https://exemplo.org/caderno') < t2.indexOf('caderno-acessos-divisoria'));
+  assert.ok(t2.indexOf('caderno-acessos-divisoria') < t2.indexOf('caderno-acessos-videos'));
+  assert.equal((t2.match(/class="caderno-video-mini"/g) || []).length, 2);
+
+  // Tópico 3: sem vídeo -> sem divisória vertical solta
+  const t3 = topicosHtml[2];
+  assert.doesNotMatch(t3, /caderno-acessos-divisoria/);
+  assert.doesNotMatch(t3, /caderno-acessos-videos/);
+});
+
+test('infoVideo formata horários padrão YouTube, distingue duração decimal de ponto de início e preserva start= no embed', () => {
+  const trilhaSrc = fs.readFileSync(path.join(__dirname, '../js/trilha.js'), 'utf8');
+  const ctx = { window: {}, document: {}, URL };
+  ctx.window = ctx;
+  vm.runInNewContext(trilhaSrc, ctx);
+
+  // Duração decimal no título (169.1 min) -> Duração 2:49:06, SEM virar start= no embed
+  const d1 = ctx.Trilha.infoVideo('https://www.youtube.com/watch?v=uS2Jmzz3v5w', '"Nova" Lei de Improbidade - Prof. Herbert Almeida - Aula 01 (169.1 min) · Estratégia Concursos');
+  assert.equal(d1.duracaoTexto, '2:49:06');
+  assert.equal(d1.inicioSegundos, 0);
+  assert.equal(d1.inicioTexto, '');
+  assert.doesNotMatch(d1.embedUrl, /[?&]start=/);
+  assert.equal(d1.tituloLimpo, '"Nova" Lei de Improbidade - Prof. Herbert Almeida - Aula 01 · Estratégia Concursos');
+
+  // Duração decimal composta (Décio Terror, 212.8 min) -> 3:32:48 preservando o autor
+  const d2 = ctx.Trilha.infoVideo('https://www.youtube.com/watch?v=WxlqsT8s0_8', 'PORTUGUÊS / TREINAMENTO COM QUESTÕES (Décio Terror, 212.8 min) · Décio Terror');
+  assert.equal(d2.duracaoTexto, '3:32:48');
+  assert.equal(d2.inicioSegundos, 0);
+  assert.equal(d2.tituloLimpo, 'PORTUGUÊS / TREINAMENTO COM QUESTÕES (Décio Terror) · Décio Terror');
+
+  // Parâmetro real na URL (t=125, t=1h2m5s, start=90) -> Começar em m:ss / h:mm:ss e preserva &start= no embed
+  const s1 = ctx.Trilha.infoVideo('https://www.youtube.com/watch?v=4OHPwS6H0hs&t=125', 'Lei 8.112 - Questões');
+  assert.equal(s1.inicioSegundos, 125);
+  assert.equal(s1.inicioTexto, '2:05');
+  assert.match(s1.embedUrl, /&start=125$/);
+
+  const s2 = ctx.Trilha.infoVideo('https://youtu.be/4OHPwS6H0hs?t=1h2m5s', 'Aula longa (169.1 min)');
+  assert.equal(s2.inicioSegundos, 3725);
+  assert.equal(s2.inicioTexto, '1:02:05');
+  assert.equal(s2.duracaoTexto, '2:49:06');
+  assert.match(s2.embedUrl, /&start=3725$/);
+});
+
+test('Modal Resolver questões renderiza player 16:9 sob demanda com link original, edição e limpeza ao fechar', () => {
+  const qiaSrc = fs.readFileSync(path.join(__dirname, '../js/questoes-ia-ui.js'), 'utf8');
+  const cssSrc = fs.readFileSync(path.join(__dirname, '../css/styles.css'), 'utf8');
+
+  assert.match(qiaSrc, /class="mat-q-video-card" data-mat-q-video-card/);
+  assert.match(qiaSrc, /data-mat-q-play-embed="/);
+  assert.match(qiaSrc, /class="mat-q-video-frame"/);
+  assert.match(qiaSrc, /Abrir no YouTube ↗/);
+  assert.match(qiaSrc, /data-mat-q-edit-link="/);
+  assert.match(qiaSrc, /modalQuestoes\.addEventListener\('close',[\s\S]*?iframe\.mat-q-video-frame/);
+  assert.match(cssSrc, /\.mat-q-video-stage\s*\{[\s\S]*?aspect-ratio:\s*16\s*\/\s*9;/);
+  assert.match(cssSrc, /\.caderno \.caderno-acessos-divisoria\s*\{/);
+});

@@ -11687,7 +11687,31 @@ body.pdf-reader-open #fab-rapido {
 }
 
 /* Mini player 16:9 de vídeo comentado no Caderno de questões */
-.caderno .caderno-acessos { max-width: 56%; gap: 6px; }
+.caderno .caderno-acessos {
+  max-width: 58%;
+  gap: 8px;
+  align-items: center;
+}
+.caderno .caderno-acessos-plataformas,
+.caderno .caderno-acessos-videos {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.caderno .caderno-acessos-videos {
+  justify-content: flex-end;
+}
+.caderno .caderno-acessos-divisoria {
+  display: inline-block;
+  width: 1px;
+  height: 28px;
+  flex: 0 0 1px;
+  background: var(--linha);
+  opacity: 0.9;
+  margin: 0 2px;
+  align-self: center;
+}
 .caderno .trilha-link .banco-logo-link,
 .caderno .banco-pendente {
   width: 42px;
@@ -11766,6 +11790,150 @@ body.pdf-reader-open #fab-rapido {
   background: #DC2626;
   transform: scale(1.06);
 }
+.caderno .caderno-video-tempo,
+.mat-q-video-badge {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  z-index: 2;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(15, 23, 42, 0.86);
+  color: #FFFFFF;
+  font-family: var(--mono, 'IBM Plex Mono', monospace);
+  font-size: 0.66rem;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+  pointer-events: none;
+}
+.caderno .caderno-video-tempo.is-start,
+.mat-q-video-badge.is-start {
+  background: rgba(36, 84, 214, 0.92);
+}
+
+/* Player 16:9 sob demanda dentro do modal Resolver questões */
+.mat-q-video-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.mat-q-video-card {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--linha);
+  border-radius: 12px;
+  background: var(--papel-card, var(--card));
+  overflow: hidden;
+}
+.mat-q-video-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: linear-gradient(135deg, #1E293B 0%, #0F172A 100%);
+  overflow: hidden;
+}
+.mat-q-video-poster {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #FFFFFF;
+  cursor: pointer;
+  text-decoration: none;
+}
+.mat-q-video-poster::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.08) 0%, rgba(15, 23, 42, 0.45) 100%);
+  pointer-events: none;
+}
+.mat-q-video-poster:focus-visible {
+  outline: 2px solid var(--caneta);
+  outline-offset: -2px;
+}
+.mat-q-video-thumb {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.mat-q-video-play {
+  position: relative;
+  z-index: 1;
+  width: 52px;
+  height: 52px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(220, 38, 38, 0.94);
+  color: #FFFFFF;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.42);
+  transition: transform 0.14s ease, background 0.14s ease;
+}
+.mat-q-video-play svg { margin-left: 3px; }
+.mat-q-video-poster:hover .mat-q-video-play {
+  background: #DC2626;
+  transform: scale(1.06);
+}
+.mat-q-video-badge {
+  right: 10px;
+  bottom: 10px;
+  padding: 2px 7px;
+  font-size: 0.74rem;
+}
+.mat-q-video-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+.mat-q-video-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.7rem 0.85rem;
+  flex-wrap: wrap;
+}
+.mat-q-video-info {
+  flex: 1 1 200px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+.mat-q-video-titulo {
+  font-size: 0.9rem;
+  line-height: 1.35;
+  color: var(--tinta);
+  overflow-wrap: anywhere;
+}
+.mat-q-video-sub {
+  font-size: 0.78rem;
+  color: var(--grafite);
+}
+.mat-q-video-acoes {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex: 0 0 auto;
+}
+.mat-q-video-edit {
+  position: static;
+  opacity: 1;
+}
 .modal:has(.caderno-video-modal) {
   width: min(760px, 94vw);
   max-width: 760px;
@@ -11826,7 +11994,10 @@ body.pdf-reader-open #fab-rapido {
   .caderno .caderno-acessos { max-width: 100%; }
 }
 @media (max-width: 400px) {
-  .caderno .caderno-acessos { gap: 5px; }
+  .caderno .caderno-acessos { gap: 6px; }
+  .caderno .caderno-acessos-plataformas,
+  .caderno .caderno-acessos-videos { gap: 5px; }
+  .caderno .caderno-acessos-divisoria { height: 24px; margin: 0 1px; }
   .caderno .trilha-link .banco-logo-link,
   .caderno .banco-pendente { width: 40px; min-width: 40px; height: 34px; min-height: 34px; padding: 4px; }
   .caderno .trilha-link .gran-logo { width: 30px; height: 17px; }

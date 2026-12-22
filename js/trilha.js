@@ -6,9 +6,83 @@
   function urlSegura(s) {
     try { const u = new URL(s); return /^https?:$/.test(u.protocol) && !u.username && !u.password ? u.href : ''; } catch (_) { return ''; }
   }
-  function infoVideo(url) {
+  function formatarTempoYoutube(segundos) {
+    const total = Math.max(0, Math.round(Number(segundos) || 0));
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = total % 60;
+    if (h > 0) return h + ':' + String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+    return m + ':' + String(s).padStart(2, '0');
+  }
+  function parseParametroTempo(raw) {
+    const s = String(raw || '').trim().toLowerCase();
+    if (!s) return 0;
+    if (/^\d+$/.test(s)) return Number(s);
+    if (/^\d+s$/.test(s)) return Number(s.slice(0, -1));
+    const m = s.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/);
+    if (m && (m[1] || m[2] || m[3])) {
+      return (Number(m[1] || 0) * 3600) + (Number(m[2] || 0) * 60) + Number(m[3] || 0);
+    }
+    return 0;
+  }
+  function extrairInicioUrl(url) {
+    try {
+      const u = new URL(url);
+      const raw = u.searchParams.get('t') || u.searchParams.get('start') || ((u.hash || '').match(/t=([0-9hms]+)/i) || [])[1] || '';
+      const seg = parseParametroTempo(raw);
+      return seg > 0 ? { segundos: seg, texto: formatarTempoYoutube(seg) } : null;
+    } catch (_) { return null; }
+  }
+  function analisarTituloVideo(titulo) {
+    const bruto = String(titulo || '').trim();
+    if (!bruto) return { tituloLimpo: '', duracaoSegundos: 0, duracaoTexto: '' };
+    let limpo = bruto;
+    let duracaoSegundos = 0;
+    let duracaoTexto = '';
+    const mParenCom = limpo.match(/\(([^()]*?),\s*(\d+(?:[.,]\d+)?)\s*min\)/i);
+    const mParenSo = !mParenCom && limpo.match(/\(\s*(\d+(?:[.,]\d+)?)\s*min\s*\)/i);
+    const mSolto = !mParenCom && !mParenSo && limpo.match(/(?:^|[\s·\-–|])(\d+(?:[.,]\d+)?)\s*min\b/i);
+    if (mParenCom) {
+      const mins = parseFloat(mParenCom[2].replace(',', '.'));
+      if (Number.isFinite(mins) && mins > 0) {
+        duracaoSegundos = Math.round(mins * 60);
+        duracaoTexto = formatarTempoYoutube(duracaoSegundos);
+        limpo = limpo.replace(mParenCom[0], '(' + mParenCom[1].trim() + ')');
+      }
+    } else if (mParenSo) {
+      const mins = parseFloat(mParenSo[1].replace(',', '.'));
+      if (Number.isFinite(mins) && mins > 0) {
+        duracaoSegundos = Math.round(mins * 60);
+        duracaoTexto = formatarTempoYoutube(duracaoSegundos);
+        limpo = limpo.replace(mParenSo[0], '');
+      }
+    } else if (mSolto) {
+      const mins = parseFloat(mSolto[1].replace(',', '.'));
+      if (Number.isFinite(mins) && mins > 0) {
+        duracaoSegundos = Math.round(mins * 60);
+        duracaoTexto = formatarTempoYoutube(duracaoSegundos);
+        limpo = limpo.replace(mSolto[0], ' ');
+      }
+    }
+    limpo = limpo.replace(/\s{2,}/g, ' ').replace(/\s+([·,\-–])/g, ' $1').trim();
+    return { tituloLimpo: limpo || bruto, duracaoSegundos, duracaoTexto };
+  }
+  function infoVideo(url, titulo) {
     const segura = urlSegura(url);
-    if (!segura) return { provider: '', id: '', thumb: '', embedUrl: '' };
+    const metaTitulo = analisarTituloVideo(titulo);
+    const base = {
+      provider: '', id: '', thumb: '', embedUrl: '',
+      inicioSegundos: 0, inicioTexto: '',
+      duracaoSegundos: metaTitulo.duracaoSegundos,
+      duracaoTexto: metaTitulo.duracaoTexto,
+      tituloLimpo: metaTitulo.tituloLimpo
+    };
+    if (!segura) return base;
+    const inicio = extrairInicioUrl(segura);
+    if (inicio) {
+      base.inicioSegundos = inicio.segundos;
+      base.inicioTexto = inicio.texto;
+    }
     try {
       const u = new URL(segura);
       const host = u.hostname.replace(/^www\./, '').toLowerCase();
@@ -23,26 +97,28 @@
         }
       }
       if (/^[\w-]{11}$/.test(ytId)) {
-        return {
+        const startParam = base.inicioSegundos > 0 ? '&start=' + base.inicioSegundos : '';
+        return Object.assign(base, {
           provider: 'youtube',
           id: ytId,
           thumb: 'https://i.ytimg.com/vi/' + ytId + '/mqdefault.jpg',
-          embedUrl: 'https://www.youtube-nocookie.com/embed/' + ytId + '?rel=0&modestbranding=1'
-        };
+          embedUrl: 'https://www.youtube-nocookie.com/embed/' + ytId + '?rel=0&modestbranding=1' + startParam
+        });
       }
       if (host === 'vimeo.com' || host === 'player.vimeo.com') {
         const mv = u.pathname.match(/\/(?:video\/)?(\d{6,12})/);
         if (mv) {
-          return {
+          const hashT = base.inicioSegundos > 0 ? '#t=' + base.inicioSegundos + 's' : '';
+          return Object.assign(base, {
             provider: 'vimeo',
             id: mv[1],
             thumb: '',
-            embedUrl: 'https://player.vimeo.com/video/' + mv[1]
-          };
+            embedUrl: 'https://player.vimeo.com/video/' + mv[1] + hashT
+          });
         }
       }
     } catch (_) {}
-    return { provider: 'externo', id: '', thumb: '', embedUrl: '' };
+    return Object.assign(base, { provider: 'externo' });
   }
   function provedor(link) {
     if (link.formato === 'video_comentado') return '';
@@ -175,27 +251,65 @@
     return lista.filter(l => !l.oculto).sort((a, b) => Number(!!b.principal) - Number(!!a.principal));
   }
   function renderAcessos(t, ls) {
-    const html = ls.map(l => {
+    const plataformasLinks = [];
+    const videosLinks = [];
+    ls.forEach(l => {
+      if (l && l.formato === 'video_comentado') videosLinks.push(l);
+      else plataformasLinks.push(l);
+    });
+
+    const renderPlataformaItem = (l) => {
+      const segura = urlSegura(l.url);
+      const controle = segura
+        ? '<a class="' + classeLink(l) + '" href="' + esc(segura) + '" target="_blank" rel="noopener noreferrer" title="' + esc(dicaLink(l)) + '" aria-label="' + esc(dicaLink(l) + ': ' + t.nome) + '">' + conteudoLink(l) + '</a>'
+        : '<span>Link inválido</span>';
+      return '<div class="trilha-link">' + controle + '<button class="botao-mini botao-quieto" data-trilha-editar="' + esc(t.chave) + '" data-link="' + esc(l.id) + '">Editar link</button></div>';
+    };
+
+    const granLinks = plataformasLinks.filter(l => provedor(l) === 'gran');
+    const qcLinks = plataformasLinks.filter(l => provedor(l) === 'qconcursos');
+    const tecLinks = plataformasLinks.filter(l => provedor(l) === 'tec');
+    const outrosLinks = plataformasLinks.filter(l => !['gran', 'qconcursos', 'tec'].includes(provedor(l)));
+
+    const pendenteQc = t.vinculos && !t.qconcursos && !qcLinks.length;
+    const pendenteTEC = window.CadernoTEC && t.vinculos && !t.tec && !tecLinks.length;
+
+    const itensPlataformas = []
+      .concat(granLinks.map(renderPlataformaItem))
+      .concat(qcLinks.length ? qcLinks.map(renderPlataformaItem) : (pendenteQc ? ['<span class="banco-logo-link banco-pendente" role="img" title="Qconcursos: filtro deste subtópico ainda não verificado" aria-label="Qconcursos: filtro deste subtópico ainda não verificado"><img class="qconcursos-logo" src="assets/ferramentas/logo-qconcursos.svg" alt="" aria-hidden="true"></span>'] : []))
+      .concat(tecLinks.length ? tecLinks.map(renderPlataformaItem) : (pendenteTEC ? ['<span class="banco-logo-link banco-pendente" role="img" title="TEC Concursos: filtro deste subtópico ainda não verificado" aria-label="TEC Concursos: filtro deste subtópico ainda não verificado"><img class="tec-logo" src="assets/ferramentas/logo-tec-concursos.png" alt="" aria-hidden="true"></span>'] : []))
+      .concat(outrosLinks.map(renderPlataformaItem));
+
+    const itensVideos = videosLinks.map(l => {
       const segura = urlSegura(l.url);
       let controle = '<span>Link inválido</span>';
-      if (segura && l.formato === 'video_comentado') {
-        const info = infoVideo(segura);
-        const titulo = l.nome || 'Vídeo de questões comentadas';
-        const dica = dicaLink(l) || titulo;
-        const rotuloA11y = 'Assistir vídeo comentado: ' + titulo + ' (' + t.nome + ')';
+      if (segura) {
+        const info = infoVideo(segura, l.nome || '');
+        const titulo = info.tituloLimpo || l.nome || 'Vídeo de questões comentadas';
+        const partesTempo = [];
+        if (info.inicioTexto) partesTempo.push('Começar em ' + info.inicioTexto);
+        if (info.duracaoTexto) partesTempo.push('Duração ' + info.duracaoTexto);
+        const tempoMeta = partesTempo.join(' · ');
+        const dica = titulo + (tempoMeta ? ' (' + tempoMeta + ')' : '');
+        const rotuloA11y = 'Assistir vídeo comentado: ' + titulo + (tempoMeta ? ' — ' + tempoMeta : '') + ' (' + t.nome + ')';
+        const badgeTexto = info.inicioTexto ? info.inicioTexto : info.duracaoTexto;
+        const badgeHtml = badgeTexto
+          ? '<span class="caderno-video-tempo' + (info.inicioTexto ? ' is-start' : '') + '" aria-hidden="true">' + esc(info.inicioTexto ? '▶ ' + badgeTexto : badgeTexto) + '</span>'
+          : '';
         const inner = (info.thumb ? '<img class="caderno-video-thumb" src="' + esc(info.thumb) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">' : '') +
-          '<span class="caderno-video-play" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span>';
+          '<span class="caderno-video-play" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span>' +
+          badgeHtml;
         controle = info.embedUrl
-          ? '<button type="button" class="caderno-video-mini" data-trilha-video-url="' + esc(segura) + '" data-trilha-video-embed="' + esc(info.embedUrl) + '" data-trilha-video-titulo="' + esc(titulo) + '" data-trilha-video-topico="' + esc(t.nome) + '" title="' + esc(dica) + '" aria-label="' + esc(rotuloA11y) + '">' + inner + '</button>'
+          ? '<button type="button" class="caderno-video-mini" data-trilha-video-url="' + esc(segura) + '" data-trilha-video-embed="' + esc(info.embedUrl) + '" data-trilha-video-titulo="' + esc(titulo) + '" data-trilha-video-topico="' + esc(t.nome) + '" data-trilha-video-tempo="' + esc(tempoMeta) + '" title="' + esc(dica) + '" aria-label="' + esc(rotuloA11y) + '">' + inner + '</button>'
           : '<a class="caderno-video-mini" href="' + esc(segura) + '" target="_blank" rel="noopener noreferrer" title="' + esc(dica) + '" aria-label="' + esc(rotuloA11y) + '">' + inner + '</a>';
-      } else if (segura) {
-        controle = '<a class="' + classeLink(l) + '" href="' + esc(segura) + '" target="_blank" rel="noopener noreferrer" title="' + esc(dicaLink(l)) + '" aria-label="' + esc(dicaLink(l) + ': ' + t.nome) + '">' + conteudoLink(l) + '</a>';
       }
-      return '<div class="trilha-link' + (l.formato === 'video_comentado' ? ' is-video-mini' : '') + '">' + controle + '<button class="botao-mini botao-quieto" data-trilha-editar="' + esc(t.chave) + '" data-link="' + esc(l.id) + '">Editar link</button></div>';
-    }).join('');
-    const pendente = t.vinculos && !t.qconcursos && !ls.some(l => provedor(l) === 'qconcursos');
-    const pendenteTEC = window.CadernoTEC && t.vinculos && !t.tec && !ls.some(l => provedor(l) === 'tec');
-    return html + (pendente ? '<span class="banco-logo-link banco-pendente" role="img" title="Qconcursos: filtro deste subtópico ainda não verificado" aria-label="Qconcursos: filtro deste subtópico ainda não verificado"><img class="qconcursos-logo" src="assets/ferramentas/logo-qconcursos.svg" alt="" aria-hidden="true"></span>' : '') + (pendenteTEC ? '<span class="banco-logo-link banco-pendente" role="img" title="TEC Concursos: filtro deste subtópico ainda não verificado" aria-label="TEC Concursos: filtro deste subtópico ainda não verificado"><img class="tec-logo" src="assets/ferramentas/logo-tec-concursos.png" alt="" aria-hidden="true"></span>' : '');
+      return '<div class="trilha-link is-video-mini">' + controle + '<button class="botao-mini botao-quieto" data-trilha-editar="' + esc(t.chave) + '" data-link="' + esc(l.id) + '">Editar link</button></div>';
+    });
+
+    const platHtml = itensPlataformas.length ? '<div class="caderno-acessos-plataformas">' + itensPlataformas.join('') + '</div>' : '';
+    const divHtml = (itensPlataformas.length && itensVideos.length) ? '<span class="caderno-acessos-divisoria" aria-hidden="true"></span>' : '';
+    const vidHtml = itensVideos.length ? '<div class="caderno-acessos-videos">' + itensVideos.join('') + '</div>' : '';
+    return platHtml + divHtml + vidHtml;
   }
   function render(state) {
     if (!state.plano) return '<h1>Caderno de questões</h1><div class="card"><p>Escolha um plano para organizar seus cadernos.</p><a href="#planos">Escolher plano</a></div>';
@@ -252,6 +366,7 @@
         const origUrl = urlSegura(btn.dataset.trilhaVideoUrl || '');
         const titulo = btn.dataset.trilhaVideoTitulo || 'Vídeo de questões comentadas';
         const topico = btn.dataset.trilhaVideoTopico || '';
+        const tempoMeta = btn.dataset.trilhaVideoTempo || '';
         if (!embedUrl) {
           if (origUrl) window.open(origUrl, '_blank', 'noopener,noreferrer');
           return;
@@ -261,7 +376,7 @@
             '<div class="caderno-video-modal-head">' +
               '<div class="caderno-video-modal-info">' +
                 '<h3>' + esc(titulo) + '</h3>' +
-                (topico ? '<p class="sub">' + esc(topico) + '</p>' : '') +
+                (topico || tempoMeta ? '<p class="sub">' + esc([topico, tempoMeta].filter(Boolean).join(' · ')) + '</p>' : '') +
               '</div>' +
               '<button type="button" class="modal-x" id="trilha-video-fechar" aria-label="Fechar vídeo">×</button>' +
             '</div>' +
@@ -418,5 +533,5 @@
     const ativo = Array.isArray(state.planos) ? state.planos.find(p => p.id === state.planoAtivoId) : null;
     if (ativo) ativo.links = state.links;
   }
-  window.Trilha = { render: render, ligar: ligar, urlSegura: urlSegura, opcoesTopico: opcoesTopico, provedor: provedor, dicaLink: dicaLink, rotuloLink: rotuloLink, salvarLink: salvarLink, removerLink: removerLink };
+  window.Trilha = { render: render, ligar: ligar, urlSegura: urlSegura, infoVideo: infoVideo, formatarTempoYoutube: formatarTempoYoutube, opcoesTopico: opcoesTopico, provedor: provedor, dicaLink: dicaLink, rotuloLink: rotuloLink, salvarLink: salvarLink, removerLink: removerLink };
 })();
