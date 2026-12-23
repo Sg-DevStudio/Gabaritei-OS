@@ -95,6 +95,9 @@ internal fun StudyTopBar(
     val dark = GabariteiTokens.isDark()
     Column {
         TopAppBar(
+            windowInsets = TopAppBarDefaults.windowInsets.union(
+                WindowInsets.displayCutout.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+            ),
             colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             navigationIcon = {
                 IconButton(onClick = onHome) {

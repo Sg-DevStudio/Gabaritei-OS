@@ -149,6 +149,8 @@ private fun duration(seconds:Long):String = "%02d:%02d:%02d".format(seconds/3600
     val pdfDir = remember { LocalPdfStore.storageDir(context) }
     var localPdfs by remember { mutableStateOf(LocalPdfStore.list(pdfDir)) }
     var activePdf by remember { mutableStateOf<LocalPdfEntry?>(null) }
+    var activePdfTopicName by remember { mutableStateOf("") }
+    var unavailableCloudPdf by remember { mutableStateOf<LibraryPdf?>(null) }
     var accountDialog by rememberSaveable{mutableStateOf(false)}
     var pendingCloudLink by remember { mutableStateOf<LibraryPdf?>(null) }
     var downloadingPdfId by remember { mutableStateOf<String?>(null) }
@@ -348,6 +350,7 @@ private fun duration(seconds:Long):String = "%02d:%02d:%02d".format(seconds/3600
     var chooseLink by remember { mutableStateOf<Topic?>(null) }
     var discard by remember { mutableStateOf<Timer?>(null) }
     val plan=plans.find { it.id==settings?.planId } ?: plans.firstOrNull()
+    var pendingRemoval by remember(plan?.id) { mutableStateOf<LocalPdfEntry?>(null) }
     val outline=remember(plan,raw){plan?.let{EditalOutline.read(it,raw)}}
     val notebookLinks=remember(raw,outline,personal){outline?.let{NotebookLinks.index(raw,it,personal)}.orEmpty()}
     var personalNotebook by rememberSaveable(plan?.id){mutableStateOf(false)}
@@ -359,6 +362,7 @@ private fun duration(seconds:Long):String = "%02d:%02d:%02d".format(seconds/3600
     var howTo by remember{mutableStateOf(false)}
     val scheduled=remember(raw,plan,today){plan?.let{DailyStudyPlan.pending(raw,it,today)}.orEmpty()}
     val pdfs=remember(raw,plan?.id){plan?.let{libraryPdfs(raw,it.id)}.orEmpty()}
+    val unifiedLibrary=remember(plan,pdfs,localPdfs){plan?.let{buildUnifiedLibrary(it,pdfs,localPdfs)}}
     val allowReviews=remember(raw,plan?.id){runCatching{
         val state=JSONObject(raw)
         val entry=state.array("planos").objects().firstOrNull{it.optString("id")==plan?.id}
@@ -388,9 +392,10 @@ private fun duration(seconds:Long):String = "%02d:%02d:%02d".format(seconds/3600
         recordingBlock=t.blockReference;vm.pause(t);recordingTimer=t.copy(seconds=vm.elapsed(t),startedElapsed=null);record=p to topic
     }
     activePdf?.let { pdfEntry ->
-        val linkedTopicName = plan?.topics?.find { it.id == pdfEntry.topicId }?.name.orEmpty()
+        val linkedTopicName = activePdfTopicName.ifBlank { plan?.topics?.find { it.id == pdfEntry.topicId }?.name.orEmpty() }
         NativePdfReaderScreen(
             initialEntry = pdfEntry,
+            annotationsDir = pdfDir,
             topicLabel = linkedTopicName,
             onPersistEntry = { updated ->
                 localPdfs = LocalPdfStore.save(pdfDir, updated)
@@ -398,6 +403,7 @@ private fun duration(seconds:Long):String = "%02d:%02d:%02d".format(seconds/3600
             },
             onFinishStudy = { summary ->
                 activePdf = null
+                activePdfTopicName = ""
                 startingMaterial = summary.materialDraft
                 recordInitialMinutes = summary.minutes
                 if (plan != null && selected != null) {
@@ -414,7 +420,10 @@ private fun duration(seconds:Long):String = "%02d:%02d:%02d".format(seconds/3600
                     freeStudy = true
                 }
             },
-            onClose = { activePdf = null }
+            onClose = {
+                activePdf = null
+                activePdfTopicName = ""
+            }
         )
         return
     }
@@ -620,9 +629,6 @@ private fun duration(seconds:Long):String = "%02d:%02d:%02d".format(seconds/3600
                                             Text("Ver ciclo", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                         }
                                     }
-                                    pdfs.firstOrNull{it.cloud&&it.last.isNotBlank()}?.let{pdf->
-                                        TextButton(onClick={onOpen(pdf.url)}){Text("Retomar "+pdf.name+" · pág. "+pdf.page,maxLines=2)}
-                                    }
                                     if (nextSuggested != null) {
                                         val nextAccent = GabariteiTokens.disciplineAccent(nextSuggested.discipline.id.ifBlank { nextSuggested.discipline.name })
                                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -695,51 +701,131 @@ private fun duration(seconds:Long):String = "%02d:%02d:%02d".format(seconds/3600
                     }
                     1 -> item{PlanCatalogCards(plans,plan.id,catalogStatus,catalogBusy,onRefresh={vm.refreshCatalog()},onChoose={p->if(!p.enrolled)creatingPlan=p else {vm.select(p);tab=0}},onNotebook={p->personalNotebook=false;vm.preview(p);tab=2},onManage={p->vm.preview(p);organizeDisciplines=true;tab=5},onOpen=onOpen)}
                     2 -> {
-                        item{NotebookSections(0){notebookSection=it}}
-                        item{LibraryCard(
-                            plan = plan,
-                            pdfs = pdfs,
-                            localPdfs = localPdfs,
-                            downloadingPdfId = downloadingPdfId,
-                            onOpenLocalPdf = { activePdf = it },
-                            onPickNewPdf = { pendingCloudLink = null; pdfPicker.launch(arrayOf("application/pdf")) },
-                            onDownloadDrivePdf = { cloudPdf -> startDrivePdfDownload(cloudPdf) },
-                            onLinkLocalPdf = { cloudPdf -> pendingCloudLink = cloudPdf; pdfPicker.launch(arrayOf("application/pdf")) },
-                            onRemoveLocalPdf = { entry -> localPdfs = LocalPdfStore.remove(pdfDir, entry.id) },
-                            open = onOpen
-                        )}
-                        item{Row(verticalAlignment=Alignment.CenterVertically){Text("Materiais e questões",Modifier.weight(1f),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold);TextButton(onClick={howTo=true}){Text("Como usar?")}}}
-                        val hasLinks=notebookLinks.values.any{it.isNotEmpty()}
-                        if(!hasLinks&&!personalNotebook)item{Block{
-                            Text("Caderno ainda não disponível",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)
-                            Text("Este concurso ainda não tem links organizados. Você pode montar seu caderno com links de outras plataformas.",style=MaterialTheme.typography.bodySmall)
-                            Button(onClick={if(plan.enrolled)personalNotebook=true else creatingPlan=plan}){Text(if(plan.enrolled)"Adicionar meus links"else"Criar plano para adicionar links")}
-                        }}
-                        if(hasLinks||personalNotebook){
-                        item{OutlinedTextField(questionSearch,{questionSearch=it},modifier=Modifier.fillMaxWidth(),singleLine=true,shape=RoundedCornerShape(14.dp),leadingIcon={Icon(Icons.Outlined.Search,null,Modifier.size(20.dp),tint=MaterialTheme.colorScheme.onSurfaceVariant)},placeholder={Text("Buscar disciplina ou tópico")},trailingIcon={if(questionSearch.isNotBlank())IconButton(onClick={questionSearch=""}){Icon(Icons.Outlined.Clear,"Limpar busca")}})}
-                        val filtered=plan.disciplines.filter{d->searchKey(d.name).contains(searchKey(questionSearch))||d.topics.any{searchKey(it.name).contains(searchKey(questionSearch))}}
-                        if(filtered.isEmpty())item{GabariteiCard{Text("Nenhum tópico encontrado.",fontWeight=FontWeight.SemiBold)}}
-                        val firstDiscId = filtered.firstOrNull()?.id
-                        items(filtered,key={it.id}) { d ->
-                            var expanded by rememberSaveable(plan.id,d.id){mutableStateOf(d.id == firstDiscId)}
-                            val accent=GabariteiTokens.disciplineAccent(d.id.ifBlank{d.name})
-                            GabariteiCard(accentColor=accent,radius=16.dp) {
-                                ExpandableTitle("${d.name} · ${d.topics.size}",expanded){expanded=!expanded}
-                                if(expanded||questionSearch.isNotBlank())d.topics.filter{searchKey(d.name).contains(searchKey(questionSearch))||searchKey(it.name).contains(searchKey(questionSearch))}.forEach { t ->
-                                    val options=notebookLinks[t.id].orEmpty().distinctBy{it.url}
-                                    HorizontalDivider(color=MaterialTheme.colorScheme.outlineVariant)
-                                    NotebookTopicRow(t,if(options.size==1&&options.single().id=="reference")t.note else "",onOpen={
-                                        when(options.size){
-                                            0->if(plan.enrolled)editLink=t else creatingPlan=plan
-                                            1->onOpen(options.single().url)
-                                            else->chooseLink=t
-                                        }
-                                    },onEdit={if(plan.enrolled)editLink=t else creatingPlan=plan})
-                                    NotebookPlatformLinks(options,onOpen)
+                        val currentUnified = unifiedLibrary ?: buildUnifiedLibrary(plan, pdfs, localPdfs)
+                        fun openUnifiedPdf(item: UnifiedPdfItem) {
+                            when {
+                                item.localEntry != null -> {
+                                    activePdfTopicName = item.topicName
+                                    activePdf = item.localEntry
+                                }
+                                downloadingPdfId == item.id -> Unit
+                                item.cloudPdf != null && item.cloudPdf.hasDriveFile -> {
+                                    activePdfTopicName = item.topicName
+                                    startDrivePdfDownload(item.cloudPdf)
+                                }
+                                item.cloudPdf != null -> {
+                                    unavailableCloudPdf = item.cloudPdf
                                 }
                             }
                         }
-                    }
+                        item { NotebookSections(0) { notebookSection = it } }
+                        currentUnified.resumeTarget?.let { target ->
+                            item(key = "library-resume") {
+                                LibraryResumeBar(
+                                    target = target,
+                                    downloadingPdfId = downloadingPdfId,
+                                    onActivate = ::openUnifiedPdf
+                                )
+                            }
+                        }
+                        item(key = "library-search") {
+                            OutlinedTextField(
+                                value = questionSearch,
+                                onValueChange = { questionSearch = it },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true,
+                                shape = RoundedCornerShape(14.dp),
+                                leadingIcon = { Icon(Icons.Outlined.Search, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                                placeholder = { Text("Buscar disciplina, assunto ou PDF") },
+                                trailingIcon = {
+                                    if (questionSearch.isNotBlank()) IconButton(onClick = { questionSearch = "" }) {
+                                        Icon(Icons.Outlined.Clear, "Limpar busca")
+                                    }
+                                }
+                            )
+                        }
+                        item(key = "library-actions") {
+                            LibraryQuickActionsBar(
+                                onPickNewPdf = { pendingCloudLink = null; activePdfTopicName = ""; pdfPicker.launch(arrayOf("application/pdf")) },
+                                onOpenWebLibrary = { onOpen(LIBRARY_URL) }
+                            )
+                        }
+                        val q = searchKey(questionSearch)
+                        val filteredDisciplines = plan.disciplines.filter { d ->
+                            q.isBlank() ||
+                                searchKey(d.name).contains(q) ||
+                                d.topics.any { t ->
+                                    searchKey(t.name).contains(q) ||
+                                        currentUnified.pdfsByTopic[t.id].orEmpty().any { searchKey(it.name).contains(q) } ||
+                                        notebookLinks[t.id].orEmpty().any { searchKey(it.label).contains(q) }
+                                }
+                        }
+                        val filteredUnlinked = currentUnified.unlinkedLocalPdfs.filter {
+                            q.isBlank() || searchKey(it.name).contains(q)
+                        }
+                        val filteredUnmatched = currentUnified.unmatchedCloudPdfs.filter {
+                            q.isBlank() || searchKey(it.name).contains(q)
+                        }
+                        if (filteredDisciplines.isEmpty() && filteredUnlinked.isEmpty() && filteredUnmatched.isEmpty()) {
+                            item { GabariteiCard { Text("Nenhum material ou assunto encontrado.", fontWeight = FontWeight.SemiBold) } }
+                        }
+                        val firstDiscId = filteredDisciplines.firstOrNull()?.id
+                        items(filteredDisciplines, key = { it.id }) { d ->
+                            var expanded by rememberSaveable(plan.id, d.id) { mutableStateOf(d.id == firstDiscId) }
+                            val accent = GabariteiTokens.disciplineAccent(d.id.ifBlank { d.name })
+                            val discMatch = q.isBlank() || searchKey(d.name).contains(q)
+                            val visibleTopics = d.topics.filter { t ->
+                                discMatch ||
+                                    searchKey(t.name).contains(q) ||
+                                    currentUnified.pdfsByTopic[t.id].orEmpty().any { searchKey(it.name).contains(q) } ||
+                                    notebookLinks[t.id].orEmpty().any { searchKey(it.label).contains(q) }
+                            }
+                            GabariteiCard(accentColor = accent, radius = 16.dp) {
+                                ExpandableTitle("${d.name} · ${d.topics.size}", expanded || q.isNotBlank()) { expanded = !expanded }
+                                if (expanded || q.isNotBlank()) {
+                                    visibleTopics.forEach { t ->
+                                        val options = notebookLinks[t.id].orEmpty().distinctBy { it.url }
+                                        val topicPdfs = currentUnified.pdfsByTopic[t.id].orEmpty()
+                                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                        UnifiedTopicBlock(
+                                            topic = t,
+                                            topicNote = if (options.size == 1 && options.single().id == "reference") t.note else "",
+                                            topicPdfs = topicPdfs,
+                                            questionLinks = options,
+                                            downloadingPdfId = downloadingPdfId,
+                                            onActivatePdf = ::openUnifiedPdf,
+                                            onRemoveLocalPdf = { entry -> pendingRemoval = entry },
+                                            onOpenLink = onOpen,
+                                            onEditLinks = { if (plan.enrolled) editLink = t else creatingPlan = plan }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        if (filteredUnlinked.isNotEmpty()) {
+                            item(key = "library-unlinked-local") {
+                                LibraryLoosePdfsSection(
+                                    title = "PDFs no aparelho (sem assunto)",
+                                    subtitle = "Arquivos abertos diretamente do celular, preservados aqui com progresso e anotações.",
+                                    items = filteredUnlinked,
+                                    downloadingPdfId = downloadingPdfId,
+                                    onActivatePdf = ::openUnifiedPdf,
+                                    onRemoveLocalPdf = { entry -> pendingRemoval = entry }
+                                )
+                            }
+                        }
+                        if (filteredUnmatched.isNotEmpty()) {
+                            item(key = "library-unmatched-cloud") {
+                                LibraryLoosePdfsSection(
+                                    title = "Outros PDFs do plano",
+                                    subtitle = "Materiais salvos no plano sem assunto correspondente ativo.",
+                                    items = filteredUnmatched,
+                                    downloadingPdfId = downloadingPdfId,
+                                    onActivatePdf = ::openUnifiedPdf,
+                                    onRemoveLocalPdf = { entry -> pendingRemoval = entry }
+                                )
+                            }
+                        }
                     }
                     3 -> {item{StatisticsScreen(outline?:plan,activities,progress,raw,sessions,onOpen,achievements){material->
                         startingMaterial=material.draft()
@@ -997,6 +1083,35 @@ private fun duration(seconds:Long):String = "%02d:%02d:%02d".format(seconds/3600
     if(confirmImport)AlertDialog(onDismissRequest={confirmImport=false},title={Text("Trazer os estudos locais?")},text={Text("Os $guestCount registros locais serão incluídos na conta ${account?.email.orEmpty()}. A cópia local será mantida e repetir a importação não duplicará os mesmos registros.")},confirmButton={TextButton(onClick={confirmImport=false;vm.importGuest()}){Text("Trazer estudos")}},dismissButton={TextButton(onClick={confirmImport=false}){Text("Cancelar")}})
     if(confirmLocal)AlertDialog(onDismissRequest={confirmLocal=false},title={Text("Reaplicar alterações locais?")},text={Text("Os registros e links pendentes serão aplicados sobre o histórico atual. Exclusões de planos e tópicos feitas no site continuam protegidas.")},confirmButton={TextButton(onClick={confirmLocal=false;vm.synchronize(true)}){Text("Reaplicar")}},dismissButton={TextButton(onClick={confirmLocal=false}){Text("Cancelar")}})
     if(confirmRemote)AlertDialog(onDismissRequest={confirmRemote=false},title={Text("Manter os dados do site?")},text={Text("As alterações pendentes serão guardadas em uma cópia local de recuperação e deixarão de ser enviadas. O app baixará o histórico do site.")},confirmButton={TextButton(onClick={confirmRemote=false;vm.keepRemote()}){Text("Manter versão do site")}},dismissButton={TextButton(onClick={confirmRemote=false}){Text("Cancelar")}})
+    pendingRemoval?.let { entry ->
+        fun resolveRemoval(confirmed: Boolean) {
+            pendingRemoval = null
+            localPdfs = LocalPdfStore.resolveRemoval(pdfDir, entry, confirmed)
+        }
+        AlertDialog(
+            onDismissRequest = { resolveRemoval(false) },
+            title = { Text("Remover PDF do aparelho?") },
+            text = { Text("Ao remover “${entry.name}”, você perderá os grifos, desenhos, notas, favoritos e o progresso local em todos os assuntos. As anotações só existem neste aparelho. Essa ação é permanente.") },
+            dismissButton = { TextButton(onClick = { resolveRemoval(false) }) { Text("Cancelar") } },
+            confirmButton = {
+                TextButton(onClick = { resolveRemoval(true) }) {
+                    Text("Remover cópia e anotações", color = MaterialTheme.colorScheme.error)
+                }
+            }
+        )
+    }
+    unavailableCloudPdf?.let { pdf ->
+        LibraryPdfUnavailableDialog(
+            pdf = pdf,
+            onDismiss = { unavailableCloudPdf = null },
+            onLinkLocalPdf = { target ->
+                pendingCloudLink = target
+                activePdfTopicName = plan?.topics?.find { it.id == target.topic }?.name.orEmpty()
+                pdfPicker.launch(arrayOf("application/pdf"))
+            },
+            onOpenWeb = onOpen
+        )
+    }
     driveFailure?.let { (failedPdf, reason) ->
         AlertDialog(
             onDismissRequest = { driveFailure = null },

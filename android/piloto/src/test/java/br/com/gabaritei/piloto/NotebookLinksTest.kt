@@ -101,4 +101,17 @@ class NotebookLinksTest {
         s.array("planos").getJSONObject(0).array("links").getJSONObject(0).put("topicoChave","plano:other:other")
         assertThrows(SyncConflict::class.java){StateCompat.apply(s.toString(),listOf(op("foreign","https://new.example","https://example.com")))}
     }
+    @Test fun videoLinksAreSeparatedAndFormattedWithYoutubeDuration(){
+        val s=state()
+        val links=s.array("planos").getJSONObject(0).array("links")
+        links.put(JSONObject().put("id","gran1").put("tipo","trilha").put("topicoChave","plano:d:t").put("nome","Gran").put("url",topic.link!!))
+        links.put(JSONObject().put("id","vid1").put("tipo","trilha").put("formato","video_comentado").put("topicoChave","plano:d:t").put("nome","Questões Crase (18.33 min) · Prof. Décio").put("url","https://www.youtube.com/watch?v=0sZJMsP5wVs"))
+        val available=NotebookLinks.available(s.toString(),plan,topic)
+        val videos=available.filter{it.isVideo}
+        val platforms=available.filterNot{it.isVideo}
+        assertEquals(1,videos.size)
+        assertEquals("Questões Crase · 18:20",NotebookLinks.videoDisplayLabel(videos.single()))
+        assertTrue(platforms.any{it.platform=="Gran Questões"})
+        assertEquals("2:49:06",NotebookLinks.formatDurationYoutube(10146))
+    }
 }

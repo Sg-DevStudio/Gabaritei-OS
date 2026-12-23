@@ -22,7 +22,8 @@ internal data class LocalPdfEntry(
     val favoritePages: Set<Int> = emptySet(),
     val planId: String = "",
     val topicId: String = "",
-    val updatedAt: String = ""
+    val updatedAt: String = "",
+    val lastReadAt: String = ""
 ) {
     val progressPercent: Int
         get() = if (totalPages <= 0) 0 else ((visitedPages.count { it in 1..totalPages } * 100.0) / totalPages).toInt().coerceIn(0, 100)
@@ -38,6 +39,7 @@ internal data class LocalPdfEntry(
         .put("planId", planId)
         .put("topicId", topicId)
         .put("updatedAt", updatedAt)
+        .put("lastReadAt", lastReadAt)
 
     companion object {
         fun fromJson(obj: JSONObject): LocalPdfEntry? {
@@ -51,6 +53,12 @@ internal data class LocalPdfEntry(
                     arr.optInt(i, -1).takeIf { it >= 1 && (total == 0 || it <= total) }
                 }.toSet()
             }
+            val updatedAt = obj.optString("updatedAt", "")
+            val lastReadAt = if (obj.has("lastReadAt")) {
+                obj.optString("lastReadAt", "")
+            } else {
+                updatedAt
+            }
             return LocalPdfEntry(
                 id = id,
                 name = obj.optString("name", "Material.pdf").ifBlank { "Material.pdf" },
@@ -61,7 +69,8 @@ internal data class LocalPdfEntry(
                 favoritePages = intSet("favoritePages"),
                 planId = obj.optString("planId", ""),
                 topicId = obj.optString("topicId", ""),
-                updatedAt = obj.optString("updatedAt", "")
+                updatedAt = updatedAt,
+                lastReadAt = lastReadAt
             )
         }
     }
@@ -88,20 +97,28 @@ internal object LocalPdfStore {
         (0 until arr.length()).mapNotNull { i ->
             arr.optJSONObject(i)?.let { LocalPdfEntry.fromJson(it) }
         }.filter { File(it.filePath).exists() }
-            .sortedByDescending { it.updatedAt }
+            .sortedWith(compareByDescending<LocalPdfEntry> { it.lastReadAt }.thenByDescending { it.updatedAt })
     }.getOrDefault(emptyList())
 
     fun save(dir: File, entry: LocalPdfEntry): List<LocalPdfEntry> {
         dir.mkdirs()
         val current = list(dir).filterNot { it.id == entry.id }
-        val updated = (listOf(entry) + current).sortedByDescending { it.updatedAt }
+        val updated = (listOf(entry) + current)
+            .sortedWith(compareByDescending<LocalPdfEntry> { it.lastReadAt }.thenByDescending { it.updatedAt })
         writeIndex(dir, updated)
         return updated
+    }
+
+    fun resolveRemoval(dir: File, entry: LocalPdfEntry, confirmed: Boolean): List<LocalPdfEntry> {
+        val items = list(dir)
+        if (!confirmed || entry !in items) return items
+        return remove(dir, entry.id)
     }
 
     fun remove(dir: File, id: String): List<LocalPdfEntry> {
         val current = list(dir)
         current.firstOrNull { it.id == id }?.let { runCatching { File(it.filePath).delete() } }
+        PdfAnnotationStore.remove(dir, id)
         val remaining = current.filterNot { it.id == id }
         writeIndex(dir, remaining)
         return remaining
@@ -209,7 +226,8 @@ internal object LocalPdfStore {
                 favoritePages = existing?.favoritePages.orEmpty().filter { it in 1..pageCount }.toSet(),
                 planId = planId.ifBlank { existing?.planId.orEmpty() },
                 topicId = topicId.ifBlank { existing?.topicId.orEmpty() },
-                updatedAt = Instant.now().toString()
+                updatedAt = Instant.now().toString(),
+                lastReadAt = existing?.lastReadAt.orEmpty()
             )
             save(dir, entry)
             return entry

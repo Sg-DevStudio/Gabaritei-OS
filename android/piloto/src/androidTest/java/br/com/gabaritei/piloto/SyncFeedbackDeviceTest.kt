@@ -45,7 +45,7 @@ class SyncFeedbackDeviceTest {
                     Scaffold(modifier=Modifier.widthIn(max=360.dp).fillMaxHeight(),topBar={StudyTopBar("Gabaritei OS","",state.value,pending.value,false,true,online.value,{},{})}){padding->
                         Box(Modifier.fillMaxSize().padding(padding),contentAlignment=Alignment.Center){if(intro)StudyLoading()else Text("Seu histórico continua salvo neste aparelho.",style=MaterialTheme.typography.bodyMedium)}
                     }
-                    if(menu.value)MoreNavigationSheet({menu.value=false},{destination=it},{},{},onEssays={destination=9})
+                    if(menu.value)MoreNavigationSheet({menu.value=false},{destination=it},{destination=-2},{destination=-1},onEssays={destination=9})
                 }}
             }}}
             waitFor("Preparando seus estudos…");val introSeen=SystemClock.elapsedRealtime();SystemClock.sleep(420);capture("brand-loading.png")
@@ -62,9 +62,17 @@ class SyncFeedbackDeviceTest {
             instrument.runOnMainSync{online.value=true};waitFor("Sincronizando…")
             instrument.runOnMainSync{state.value=SyncStatus("Sincronizado");pending.value=0};waitFor("Tudo atualizado");capture("sync-done.png")
             waitFor("Tudo atualizado",false)
-            val items=listOf("Planos de estudo" to 1,"Planejamento" to 5,"Redações" to 9,"Estatísticas" to 3,"Histórico" to 4)
+            val items=listOf("Planejamento" to 5, "Estatísticas" to 3, "Histórico" to 4, "Revisões" to 7,
+                "Planos" to 1, "Redações" to 9, "Lembretes" to -1, "Perfil" to -2)
             instrument.runOnMainSync{menu.value=true};waitFor("Histórico");SystemClock.sleep(400);capture("more-menu.png")
-            val tops=items.map{bounds(it.first).top};assertEquals(tops.sorted(),tops);assertEquals(tops.size,tops.distinct().size)
+            val rows=items.chunked(2).map { row ->
+                val left=bounds(row[0].first)
+                val right=bounds(row[1].first)
+                assertTrue(left.right <= right.left)
+                assertEquals(left.top,right.top)
+                left.top
+            }
+            assertTrue(rows.zipWithNext().all { (a,b) -> a < b })
             items.forEach{(label,id)->
                 instrument.runOnMainSync{menu.value=true};waitFor(label)
                 var node=nodeFor(label)!!
