@@ -6501,6 +6501,11 @@
   // Synchronize every linked plan before drawing the active one.
   function sincronizarPlanosDoCatalogo() {
     if (modoDemo || (!catalogoGlobalCarregado && !modoOfflineLocal) || !window.PlanosAtualizacao || document.querySelector('#modal-raiz .modal')) return;
+    const catRef = typeof catalogoGlobalEditais !== 'undefined' ? catalogoGlobalEditais : null;
+    const offFlag = typeof modoOfflineLocal !== 'undefined' && modoOfflineLocal ? '1' : '0';
+    const chaveSync = (catalogoGlobalCarregado ? '1' : '0') + '|' + offFlag + '|' + (state && state.planos ? state.planos.length : 0) + '|' + (state && state.config && state.config.rev || 0);
+    const cacheSync = sincronizarPlanosDoCatalogo._cache;
+    if (catRef && cacheSync && cacheSync.ref === catRef && cacheSync.chave === chaveSync) return;
     const catalogo = editaisDoCatalogo().filter(e => catalogoGlobalCarregado || ehEditalCpii(e.id, e.titulo));
     // O modelo histórico foi retirado do catálogo público. A referência continua
     // disponível para atualizar planos existentes, inclusive cópias importadas.
@@ -6511,6 +6516,7 @@
     });
     const preparo = { planos: state.planos, config: state.config };
     const resultado = window.PlanosAtualizacao.sincronizar(preparo, catalogo, D);
+    if (catRef && !resultado.mudou) sincronizarPlanosDoCatalogo._cache = { ref: catRef, chave: chaveSync };
     if (resultado.mudou) {
       const anterior = state;
       state = clonarJson(state);
@@ -7032,7 +7038,7 @@
       try { m.focus({ preventScroll: true }); } catch (err) { m.focus(); }
     }, 0);
     m.querySelector('#det-caderno').addEventListener('click', function () {
-      fecharModal(); location.hash = '#caderno-' + encodeURIComponent('edital:' + e.id);
+      fecharModal(); location.hash = '#cadernos';
     });
     m.querySelector('#det-fechar').addEventListener('click', fecharModal);
     m.querySelector('#det-iniciar').addEventListener('click', function () { criarPlanoDeEdital(e.id); });
@@ -9526,7 +9532,7 @@
       '<div class="plano-progresso num">' + progresso.pct + '%</div></div>' +
       '<div class="barra" style="margin:0.5rem 0 0.7rem"><span style="width:' + progresso.pct + '%"></span></div>' +
       '<div class="compact-actions plano-acoes-card">' +
-      '<a class="botao botao-mini botao-secundario" href="#caderno-' + encodeURIComponent(state.planoAtivoId) + '">Materiais e questões</a>' +
+      '<a class="botao botao-mini botao-secundario" href="#cadernos">Materiais e questões</a>' +
       '<button class="botao-mini" id="pl-acao-editar">Editar plano</button>' +
       '<button class="botao-mini botao-secundario" id="pl-acao-edital">Edital</button>' +
       '<button class="botao-mini botao-perigo" id="pl-acao-excluir">Excluir</button>' +
@@ -14043,7 +14049,7 @@
     planejamento: { render: telaPlanejamento, ligar: ligarPlanejamento },
     timer: { render: telaTimer, ligar: ligarTimer },
     edital: { render: telaEdital, ligar: ligarEdital },
-    caderno: { render: function () { return window.Trilha.render(estadoCaderno()); }, ligar: function () { window.Trilha.ligar(estadoCaderno(), { contato: abrirFeedback, salvar: salvar, render: render, abrirModal: abrirModal, fecharModal: fecharModal, toast: toast }); } },
+    caderno: { render: function () { return telas.cadernos.render(); }, ligar: function () { if (location.hash !== '#cadernos') { try { history.replaceState(history.state, '', '#cadernos'); } catch (_) {} } ligarCadernos(); } },
     simulados: { render: telaSimulados, ligar: ligarSimulados },
     stats: { render: telaStats, ligar: ligarStats },
     ferramentas: { render: telaFerramentas, ligar: ligarFerramentas },
@@ -14054,8 +14060,62 @@
     mais: { render: telaMais, ligar: ligarMais }
   };
 
-  function ligarCadernos(){window.QuestoesIAUI.mount(document.getElementById('questoes-ia'),{usuario:usuarioAtual,autorizarNotebook:autorizarNotebook,autorizarDrive:autorizarDrive,notificar:toast,planoAtivoId:function(){return state.planoAtivoId;},estadoCaderno:function(pid){return estadoCaderno(pid);},materiais:function(){if(!Array.isArray(state.materiais))state.materiais=[];return state.materiais;},salvarEstado:function(){if(!salvar())throw new Error('Armazenamento local cheio. Não foi possível salvar o progresso.');},alternarTopicoConcluido:function(planoId,disciplinaId,topicoId,concluido){const entrada=(state.planos||[]).find(function(p){return p.id===planoId;});const disc=entrada&&(entrada.disciplinas||[]).find(function(d){return d.id===disciplinaId;});const top=disc&&(disc.topicos||[]).find(function(t){return t.id===topicoId;});if(!top)return;if(concluido){top.status='teoria_concluida';top.reaberto=false;if(planoId===state.planoAtivoId)agendarRevisoesSeNecessario(top.id);}else{top.status='em_curso';top.reaberto=true;}salvar();},planos:function(){return state.planos.map(function(p){const ref=p.plano&&p.plano.origemEditalId?editalPorId(p.plano.origemEditalId):null;return {id:p.id,nome:p.plano&&p.plano.concurso||'Meu plano',foto:p.plano&&p.plano.foto||ref&&ref.foto||'',disciplinas:p.disciplinas||[]};});}});}
+  function ligarCadernos(){garantirScriptsCaderno(estadoCaderno(state.planoAtivoId),function(){const r=rotaAtual();if(r==='cadernos'||r==='caderno')render();});window.QuestoesIAUI.mount(document.getElementById('questoes-ia'),{usuario:usuarioAtual,autorizarNotebook:autorizarNotebook,autorizarDrive:autorizarDrive,notificar:toast,planoAtivoId:function(){return state.planoAtivoId;},estadoCaderno:function(pid){return estadoCaderno(pid);},materiais:function(){if(!Array.isArray(state.materiais))state.materiais=[];return state.materiais;},salvarEstado:function(){if(!salvar())throw new Error('Armazenamento local cheio. Não foi possível salvar o progresso.');},alternarTopicoConcluido:function(planoId,disciplinaId,topicoId,concluido){const entrada=(state.planos||[]).find(function(p){return p.id===planoId;});const disc=entrada&&(entrada.disciplinas||[]).find(function(d){return d.id===disciplinaId;});const top=disc&&(disc.topicos||[]).find(function(t){return t.id===topicoId;});if(!top)return;if(concluido){top.status='teoria_concluida';top.reaberto=false;if(planoId===state.planoAtivoId)agendarRevisoesSeNecessario(top.id);}else{top.status='em_curso';top.reaberto=true;}salvar();},planos:function(){return state.planos.map(function(p){const ref=p.plano&&p.plano.origemEditalId?editalPorId(p.plano.origemEditalId):null;return {id:p.id,nome:p.plano&&p.plano.concurso||'Meu plano',foto:p.plano&&p.plano.foto||ref&&ref.foto||'',disciplinas:p.disciplinas||[]};});}});}
 
+  const SCRIPTS_CADERNO = {
+    tjsp: { global: 'CadernoTJSPBase', src: 'data/caderno-tjsp.js?v=20261113-riscar-alternativas' },
+    trt4: { global: 'CadernoTRT4Base', src: 'data/caderno-trt4.js?v=20261113-riscar-alternativas' },
+    trt4Analista: { global: 'CadernoTRT4AnalistaBase', src: 'data/caderno-trt4-analista.js?v=20261113-riscar-alternativas' },
+    iffAnalista: { global: 'CadernoIFFAnalistaBase', src: 'data/caderno-iff-analista.js?v=20261215-iff-2026' },
+    iffTecnico: { global: 'CadernoIFFTecnicoBase', src: 'data/caderno-iff-tecnico.js?v=20261215-iff-2026' },
+    trf2Ref: { global: 'TrilhaReferencia', src: 'data/trilha-trf2.js' },
+    trf2Vinculos: { global: 'TrilhaVinculosTRF2', src: 'data/trilha-vinculos-trf2.js?v=20261113-riscar-alternativas' },
+    tec: { global: 'CadernoTEC', src: 'data/caderno-tec.js?v=20261215-iff-2026' },
+    qconcursos: { global: 'CadernoQconcursos', src: 'data/caderno-qconcursos.js?v=20261215-iff-2026' }
+  };
+  const promessasScriptCaderno = Object.create(null);
+  function carregarScriptUnico(src) {
+    if (promessasScriptCaderno[src]) return promessasScriptCaderno[src];
+    promessasScriptCaderno[src] = new Promise(function (resolve) {
+      const s = document.createElement('script');
+      s.src = src;
+      s.async = false;
+      s.onload = function () { resolve(true); };
+      s.onerror = function () { delete promessasScriptCaderno[src]; resolve(false); };
+      document.head.appendChild(s);
+    });
+    return promessasScriptCaderno[src];
+  }
+  function scriptsNecessariosCaderno(view) {
+    if (typeof document === 'undefined' || !document.head) return [];
+    const chaves = new Set(['tec', 'qconcursos']);
+    const titulo = String(view && view.plano && view.plano.concurso || '');
+    const norm = titulo.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
+    const origens = new Set();
+    if (view && view.plano && view.plano.origemEditalId) origens.add(view.plano.origemEditalId);
+    ((view && view.disciplinas) || []).forEach(function (d) {
+      (d.topicos || []).forEach(function (t) {
+        (t.editalOrigemIds || []).forEach(function (oid) { origens.add(oid); });
+      });
+    });
+    if ((/tjsp/.test(norm) && /escrevente/i.test(titulo) && /2026/.test(titulo)) || origens.has('edt-mqifhb2v-yh9ym')) chaves.add('tjsp');
+    if ((/trt\s*4/i.test(titulo) && /t[eé]cnico/i.test(titulo) && /administrativ/i.test(titulo) && /2026/.test(titulo) && !/pol[ií]cia/i.test(titulo)) || origens.has('edt-mqhyvmmq-v1pj6')) chaves.add('trt4');
+    if (/trt4.*analistajudiciarioareajudiciaria(?:edital)?2026$/.test(norm) || origens.has('edital-trt4-analista-judiciaria-2026')) chaves.add('trt4Analista');
+    if (/iff.*analistaemeducacao.*gestaopublica.*2026/.test(norm) || origens.has('edital-iff-analista-gestao-publica-2026')) chaves.add('iffAnalista');
+    if (/iff.*tecnicoemeducacao.*administrativa.*2026/.test(norm) || origens.has('edital-iff-tecnico-administrativa-2026')) chaves.add('iffTecnico');
+    if (/(?:trf\s*2|carreira\s+trf\b)/i.test(titulo) || origens.has('carreira-trf2-tjaa-2024')) { chaves.add('trf2Ref'); chaves.add('trf2Vinculos'); }
+    return Array.from(chaves).map(function (k) { return SCRIPTS_CADERNO[k]; }).filter(function (item) {
+      return item && !window[item.global];
+    });
+  }
+  function garantirScriptsCaderno(view, aoPronto) {
+    const pendentes = scriptsNecessariosCaderno(view);
+    if (!pendentes.length) return true;
+    Promise.all(pendentes.map(function (item) { return carregarScriptUnico(item.src); })).then(function () {
+      if (typeof aoPronto === 'function') aoPronto();
+    });
+    return false;
+  }
   let cadernoPlanoId = null;
   function estadoCaderno() {
     const id = String(arguments.length && arguments[0] !== undefined ? arguments[0] : (cadernoPlanoId || ''));
@@ -14108,7 +14168,7 @@
       cadernoPlanoId = decodeURIComponent(r.slice('caderno-'.length));
       return 'caderno';
     }
-    if (r === 'trilha') { cadernoPlanoId = state.planoAtivoId; return 'caderno'; }
+    if (r === 'trilha' || r === 'caderno') { cadernoPlanoId = state.planoAtivoId; return 'caderno'; }
     if (r.indexOf('disciplina-') === 0) {
       disciplinaDetalheId = decodeURIComponent(r.slice('disciplina-'.length));
       return 'disciplina';
@@ -14169,7 +14229,7 @@
   function atualizarContextoPlano() {
     const noCaderno = rotaAtual() === 'caderno';
     const planoContexto = noCaderno ? estadoCaderno().plano : state.plano;
-    const nomeRota = { cadernos: 'Caderno de questões', redacoes: 'Redações', hoje: 'Hoje', planejamento: 'Planejamento', planos: 'Planos', timer: 'Timer', revisoes: 'Revisões', simulados: 'Simulados', stats: 'Desempenho', novidades: 'Novidades', ferramentas: 'Ferramentas', ajustes: 'Configurações' };
+    const nomeRota = { caderno: 'Materiais e questões', cadernos: 'Materiais e questões', redacoes: 'Redações', hoje: 'Hoje', planejamento: 'Planejamento', planos: 'Planos', timer: 'Timer', revisoes: 'Revisões', simulados: 'Simulados', stats: 'Desempenho', novidades: 'Novidades', ferramentas: 'Ferramentas', ajustes: 'Configurações' };
     const tituloTopo = document.getElementById('topbar-rota');
     if (tituloTopo) tituloTopo.textContent = nomeRota[rotaAtual()] || 'Meus estudos';
     const raiz = document.getElementById('plano-contexto');

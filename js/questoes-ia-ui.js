@@ -731,7 +731,45 @@
     modalQuestoes.addEventListener('click', (ev) => { if (ev.target === modalQuestoes) modalQuestoes.close(); });
     modalQuestoes.addEventListener('close', () => {
       modalQBody.querySelectorAll('iframe.mat-q-video-frame').forEach(f => f.remove());
+      if (typeof renderAssuntosPdfs === 'function') renderAssuntosPdfs();
     });
+
+    // Player 1-clique para vídeos de questões comentadas direto da lista
+    let modalVideoDireto = root.querySelector('#qia-modal-video-direto');
+    if (!modalVideoDireto) {
+      modalVideoDireto = document.createElement('dialog');
+      modalVideoDireto.id = 'qia-modal-video-direto';
+      modalVideoDireto.className = 'mat-modal mat-video-direto-modal';
+      modalVideoDireto.innerHTML =
+        '<div class="mat-modal-head"><div><small data-mat-vd-disc></small><h3 data-mat-vd-titulo></h3></div><button type="button" class="mat-modal-x" data-mat-vd-fechar aria-label="Fechar">×</button></div>' +
+        '<div class="mat-video-direto-body"><div class="mat-q-video-stage" data-mat-vd-stage></div><div class="mat-video-direto-foot"><small data-mat-vd-meta></small><a class="botao-mini botao-secundario" data-mat-vd-origem target="_blank" rel="noopener noreferrer">Abrir no YouTube ↗</a></div></div>';
+      root.appendChild(modalVideoDireto);
+      modalVideoDireto.querySelector('[data-mat-vd-fechar]').onclick = () => modalVideoDireto.close();
+      modalVideoDireto.addEventListener('click', (ev) => { if (ev.target === modalVideoDireto) modalVideoDireto.close(); });
+      modalVideoDireto.addEventListener('close', () => {
+        const st = modalVideoDireto.querySelector('[data-mat-vd-stage]');
+        if (st) st.innerHTML = '';
+      });
+    }
+    function abrirVideoDireto(dados) {
+      const T = window.Trilha;
+      const embedBase = T && T.urlSegura ? T.urlSegura(dados.embedUrl || '') : '';
+      const hrefOrig = T && T.urlSegura ? T.urlSegura(dados.href || '') : '';
+      if (!embedBase) { if (hrefOrig) window.open(hrefOrig, '_blank', 'noopener,noreferrer'); return; }
+      const sep = embedBase.includes('?') ? '&' : '?';
+      const hashIdx = embedBase.indexOf('#');
+      const srcComAutoplay = hashIdx >= 0
+        ? embedBase.slice(0, hashIdx) + (embedBase.slice(0, hashIdx).includes('?') ? '&' : '?') + 'autoplay=1' + embedBase.slice(hashIdx)
+        : embedBase + sep + 'autoplay=1';
+      modalVideoDireto.querySelector('[data-mat-vd-disc]').textContent = dados.disciplinaNome || '';
+      modalVideoDireto.querySelector('[data-mat-vd-titulo]').textContent = dados.titulo || 'Vídeo de questões comentadas';
+      modalVideoDireto.querySelector('[data-mat-vd-meta]').textContent = dados.meta || '';
+      const origLink = modalVideoDireto.querySelector('[data-mat-vd-origem]');
+      if (origLink) { origLink.href = hrefOrig || embedBase; origLink.hidden = !hrefOrig; }
+      const st = modalVideoDireto.querySelector('[data-mat-vd-stage]');
+      st.innerHTML = '<iframe class="mat-q-video-frame" src="' + esc(srcComAutoplay) + '" title="' + esc(dados.titulo || 'Vídeo de questões') + '" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>';
+      modalVideoDireto.showModal();
+    }
 
     let alvoQuestoes = null;
     let subtopicoSelIdx = 0;
@@ -879,6 +917,9 @@
         : (totalCadernos ? totalCadernos + (totalCadernos === 1 ? ' caderno salvo na conta' : ' cadernos salvos na conta') : 'Nenhum caderno salvo ainda');
 
       modalQBody.innerHTML =
+        '<div class="mat-q-sec mat-q-sec-materiais">' +
+          '<div class="mat-q-sec-head"><span class="mat-q-label">Materiais deste assunto</span><div class="mat-q-materiais-btns"><button type="button" class="botao-mini botao-secundario" data-mat-q-add-pdf>+ PDF</button><button type="button" class="botao-mini botao-secundario" data-mat-q-add-video>+ Vídeo</button></div></div>' +
+        '</div>' +
         subsHtml +
         '<div class="mat-q-sec">' +
           '<div class="mat-q-sec-head"><span class="mat-q-label">Plataformas externas</span><button type="button" class="botao-mini botao-secundario" data-mat-q-add-link>+ Adicionar link</button></div>' +
@@ -905,6 +946,10 @@
       modalQBody.querySelectorAll('[data-mat-q-sub]').forEach(b => {
         b.onclick = () => { subtopicoSelIdx = Number(b.dataset.matQSub); editandoLink = null; renderModalQuestoes(); };
       });
+      const addPdfModalBtn = modalQBody.querySelector('[data-mat-q-add-pdf]');
+      if (addPdfModalBtn) addPdfModalBtn.onclick = () => { const a = Object.assign({}, alvoQuestoes); modalQuestoes.close(); abrirModalPdf(a); };
+      const addVideoModalBtn = modalQBody.querySelector('[data-mat-q-add-video]');
+      if (addVideoModalBtn) addVideoModalBtn.onclick = () => { const a = Object.assign({}, alvoQuestoes); modalQuestoes.close(); abrirModalVideo(a); };
       const addLinkBtn = modalQBody.querySelector('[data-mat-q-add-link]');
       if (addLinkBtn) addLinkBtn.onclick = () => { editandoLink = { atual: null }; renderModalQuestoes(); };
       modalQBody.querySelectorAll('[data-mat-q-play-embed]').forEach(btn => {
@@ -1109,6 +1154,7 @@
         return;
       }
 
+      const cadStatePlano = typeof ctx.estadoCaderno === 'function' ? ctx.estadoCaderno(planoAtual.id) : null;
       listHost.innerHTML = visiveis.map(({ disc, idx, topicosAll, topicosFiltrados }) => {
         const cor = disc.cor || coresPadrao[idx % coresPadrao.length];
         const concluidos = topicosAll.filter(t => t.status === 'teoria_concluida' || t.status === 'dominado').length;
@@ -1232,13 +1278,46 @@
               '<div class="mat-topic-sub">' + statusTxt + '</div>' +
               teoriaHtml +
             '</div>' +
-            '<div class="mat-topic-actions">' +
-              '<div class="mat-topic-add-btns">' +
-                '<button type="button" class="botao-mini botao-secundario" data-mat-add-pdf data-plano-id="' + esc(planoAtual.id) + '" data-disc-id="' + esc(disc.id) + '" data-disc-nome="' + esc(disc.nome) + '" data-topico-id="' + esc(top.id) + '" data-topico-nome="' + esc(top.nome) + '" aria-label="Adicionar PDF em ' + esc(top.nome) + '">+ PDF</button>' +
-                '<button type="button" class="botao-mini botao-secundario" data-mat-add-video data-plano-id="' + esc(planoAtual.id) + '" data-disc-id="' + esc(disc.id) + '" data-disc-nome="' + esc(disc.nome) + '" data-topico-id="' + esc(top.id) + '" data-topico-nome="' + esc(top.nome) + '" aria-label="Adicionar videoaula em ' + esc(top.nome) + '">+ Vídeo</button>' +
-              '</div>' +
-              '<button type="button" class="botao-mini mat-resolver-btn" data-mat-resolver data-plano-id="' + esc(planoAtual.id) + '" data-disc-id="' + esc(disc.id) + '" data-disc-nome="' + esc(disc.nome) + '" data-topico-id="' + esc(top.id) + '" data-topico-nome="' + esc(top.nome) + '" aria-label="Resolver questões de ' + esc(top.nome) + '">Resolver questões</button>' +
-            '</div></div>';
+            (() => {
+              const T = window.Trilha;
+              const cadState = cadStatePlano;
+              const op = T && typeof T.opcoesTopico === 'function' && cadState
+                ? T.opcoesTopico(cadState, disc.id, disc.nome, top.id, top.nome)
+                : null;
+              const sub0 = op && op.subtopicos && op.subtopicos[0];
+              const allLinks = (sub0 && sub0.links) || [];
+              const vids = [];
+              const plats = [];
+              allLinks.forEach(lnk => {
+                const href = T && T.urlSegura ? T.urlSegura(lnk.url) : '';
+                if (!href) return;
+                if (lnk.formato === 'video_comentado') vids.push({ lnk, href });
+                else plats.push({ lnk, href, prov: T && T.provedor ? T.provedor(lnk) : '' });
+              });
+              const gearSvg = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.4 1.15.04.01.07.01.11.01H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
+              const gearBtn = '<button type="button" class="mat-topic-gear-btn" data-mat-resolver data-plano-id="' + esc(planoAtual.id) + '" data-disc-id="' + esc(disc.id) + '" data-disc-nome="' + esc(disc.nome) + '" data-topico-id="' + esc(top.id) + '" data-topico-nome="' + esc(top.nome) + '" title="Configurar links, materiais e praticar com IA" aria-label="Configurar links, materiais e questões de ' + esc(top.nome) + '">' + gearSvg + '</button>';
+              const videosHtml = vids.length ? '<div class="mat-topic-video-strip' + (vids.length > 1 ? ' is-multi' : '') + '">' + vids.slice(0, 2).map(v => {
+                const info = T && typeof T.infoVideo === 'function' ? T.infoVideo(v.href, v.lnk.nome || '') : { thumb: '', embedUrl: '', inicioTexto: '', duracaoTexto: '', tituloLimpo: v.lnk.nome || 'Vídeo de questões' };
+                const tit = info.tituloLimpo || v.lnk.nome || 'Vídeo de questões';
+                const badge = info.inicioTexto ? ('▶ ' + info.inicioTexto) : info.duracaoTexto;
+                const meta = [info.inicioTexto ? ('Começar em ' + info.inicioTexto) : '', info.duracaoTexto ? ('Duração ' + info.duracaoTexto) : ''].filter(Boolean).join(' · ');
+                const inner = (info.thumb ? '<img class="mat-topic-video-thumb" src="' + esc(info.thumb) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">' : '') +
+                  '<span class="mat-topic-video-play" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span>' +
+                  (badge ? '<span class="mat-topic-video-tempo">' + esc(badge) + '</span>' : '');
+                return info.embedUrl
+                  ? '<button type="button" class="mat-topic-video-mini" data-mat-vd-embed="' + esc(info.embedUrl) + '" data-mat-vd-href="' + esc(v.href) + '" data-mat-vd-titulo="' + esc(tit) + '" data-mat-vd-disc="' + esc(disc.nome) + '" data-mat-vd-meta="' + esc(meta) + '" title="' + esc(tit) + '" aria-label="Assistir ' + esc(tit) + '">' + inner + '</button>'
+                  : '<a class="mat-topic-video-mini" href="' + esc(v.href) + '" target="_blank" rel="noopener noreferrer" title="' + esc(tit) + '" aria-label="Abrir vídeo ' + esc(tit) + '">' + inner + '</a>';
+              }).join('') + (vids.length > 2 ? '<button type="button" class="mat-topic-video-more" data-mat-resolver data-plano-id="' + esc(planoAtual.id) + '" data-disc-id="' + esc(disc.id) + '" data-disc-nome="' + esc(disc.nome) + '" data-topico-id="' + esc(top.id) + '" data-topico-nome="' + esc(top.nome) + '" title="Ver todos os vídeos">+' + (vids.length - 2) + '</button>' : '') + '</div>' : '';
+              const platsHtml = plats.length ? '<div class="mat-topic-plat-row">' + plats.map(p => {
+                const tip = T && T.dicaLink ? T.dicaLink(p.lnk) : nomePlataforma(p.prov, p.lnk.nome);
+                return '<a class="mat-topic-plat-btn" href="' + esc(p.href) + '" target="_blank" rel="noopener noreferrer" title="' + esc(tip) + '" aria-label="' + esc(nomePlataforma(p.prov, p.lnk.nome)) + ' — ' + esc(top.nome) + '">' + logoPlataforma(p.prov) + '</a>';
+              }).join('') + '</div>' : '';
+              return '<div class="mat-topic-actions mat-topic-actions-direto">' +
+                '<div class="mat-topic-gear-row">' + gearBtn + '</div>' +
+                videosHtml +
+                platsHtml +
+              '</div></div>';
+            })()
         }).join('');
 
         const resumoMidia = totalPdfsDisc + (totalPdfsDisc === 1 ? ' PDF' : ' PDFs') +
@@ -1287,6 +1366,16 @@
           disciplinaNome: btn.dataset.discNome,
           topicoId: btn.dataset.topicoId,
           topicoNome: btn.dataset.topicoNome
+        });
+      });
+
+      listHost.querySelectorAll('[data-mat-vd-embed]').forEach(btn => {
+        btn.onclick = () => abrirVideoDireto({
+          embedUrl: btn.dataset.matVdEmbed,
+          href: btn.dataset.matVdHref,
+          titulo: btn.dataset.matVdTitulo,
+          disciplinaNome: btn.dataset.matVdDisc,
+          meta: btn.dataset.matVdMeta
         });
       });
 

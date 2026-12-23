@@ -15,6 +15,8 @@
   let leituraBloqueada = false;
   // Base lida por esta aba: a cópia compartilhada pode ter mudado desde então.
   const basesLocais = new WeakMap();
+  const ultimosJsonLocais = new WeakMap();
+  const _cacheAcentos = new Map();
 
   function agoraISO() {
     return new Date().toISOString();
@@ -44,7 +46,7 @@
 
   function assinaturaSemCampos(obj, campos) {
     if (!obj || typeof obj !== 'object') return JSON.stringify(obj);
-    const copia = clonarJson(obj);
+    const copia = Array.isArray(obj) ? obj.slice() : Object.assign({}, obj);
     (campos || []).forEach(function (campo) { delete copia[campo]; });
     return stringifyEstavel(copia);
   }
@@ -183,7 +185,9 @@
   };
 
   function corrigirAcentosTexto(valor) {
-    if (typeof valor !== 'string') return valor;
+    if (typeof valor !== 'string' || !valor) return valor;
+    const cached = _cacheAcentos.get(valor);
+    if (cached !== undefined) return cached;
     let texto = valor;
     REGRAS_ACENTOS_PT.forEach(function (r) { texto = texto.replace(r.re, r.para); });
     texto = texto
@@ -196,6 +200,9 @@
       .replace(/\b4a Região\b/g, '4ª Região')
       .replace(/\b13o\b/g, '13º')
       .replace(/\boxido-redução\b/gi, function (m) { return m[0] === 'O' ? 'Óxido-redução' : 'óxido-redução'; });
+    if (_cacheAcentos.size > 6000) _cacheAcentos.clear();
+    _cacheAcentos.set(valor, texto);
+    if (texto !== valor) _cacheAcentos.set(texto, texto);
     return texto;
   }
 
@@ -488,6 +495,7 @@
       const state = bruto ? migrar(JSON.parse(bruto)) : estadoVazio();
       leituraBloqueada = false;
       basesLocais.set(state, paraPersistencia(state));
+      if (bruto) ultimosJsonLocais.set(state, bruto);
       return state;
     } catch (e) {
       console.error('Falha ao ler o estado salvo; preservando a cópia original.', e);
@@ -732,7 +740,7 @@
         plano.atualizadoEm = agora; // compatibilidade com versões antigas do app
         plano.estruturaRev = (parseInt(plano.estruturaRev, 10) || 0) + 1;
       }
-      plano.estruturaHash = assinaturaPlano(plano);
+      plano.estruturaHash = assinatura;
     });
   }
 
@@ -763,19 +771,26 @@
   function salvar(state, opcoes) {
     opcoes = opcoes || {};
     if (leituraBloqueada) return { ok: false, erro: 'A cópia local não pôde ser lida. Exporte os dados para recuperação antes de substituí-la.' };
-    const anterior = lerPersistidoCru();
+    let brutoAnterior = null;
+    try { brutoAnterior = localStorage.getItem(CHAVE); } catch (e) { brutoAnterior = null; }
     const baseDaAba = basesLocais.get(state);
+    const mesmaCopiaLocal = !!(baseDaAba && brutoAnterior && ultimosJsonLocais.get(state) === brutoAnterior);
+    let anterior = null;
+    if (!mesmaCopiaLocal && brutoAnterior) {
+      try { anterior = JSON.parse(brutoAnterior); } catch (e) { anterior = null; }
+    }
     migrar(state);
     if (opcoes.marcarAlterado !== false) {
       const agora = agoraISO();
-      registrarEntidadesExcluidas(state, baseDaAba || anterior, agora);
-      carimbarItensAlterados(state, baseDaAba || anterior, agora);
+      const referencia = baseDaAba || anterior;
+      registrarEntidadesExcluidas(state, referencia, agora);
+      carimbarItensAlterados(state, referencia, agora);
       carimbarEstruturasAlteradas(state, agora);
       state.config.atualizadoEm = agora;
       // Contador de revisão monotônico: desempata a escolha da "base" da mescla
       // sem depender do relógio do aparelho (relógio errado não engana o sync).
       state.config.rev = (parseInt(state.config.rev, 10) || 0) + 1;
-      if (baseDaAba && anterior && !estadosEquivalentes(baseDaAba, anterior)) {
+      if (!mesmaCopiaLocal && baseDaAba && anterior && !estadosEquivalentes(baseDaAba, anterior)) {
         const reconciliado = mesclarEstados(state, anterior);
         Object.keys(state).forEach(function (chave) { delete state[chave]; });
         Object.assign(state, reconciliado);
@@ -783,10 +798,16 @@
       }
     }
     // Não duplica o plano ativo no JSON salvo: os slots são recriados no carregar().
-    const copia = paraPersistencia(state);
+    const copia = Object.assign({}, state);
+    delete copia.plano;
+    delete copia.disciplinas;
+    delete copia.cronogramas;
+    delete copia.links;
     try {
-      localStorage.setItem(CHAVE, JSON.stringify(copia));
-      basesLocais.set(state, clonarJson(copia));
+      const serializado = JSON.stringify(copia);
+      localStorage.setItem(CHAVE, serializado);
+      ultimosJsonLocais.set(state, serializado);
+      basesLocais.set(state, JSON.parse(serializado));
       return { ok: true };
     } catch (e) {
       // Quota estourada (estado grande, ex.: fotos de edital em data URL): não
