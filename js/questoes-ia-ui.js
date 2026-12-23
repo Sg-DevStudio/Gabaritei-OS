@@ -1155,6 +1155,7 @@
       }
 
       const cadStatePlano = typeof ctx.estadoCaderno === 'function' ? ctx.estadoCaderno(planoAtual.id) : null;
+      const gsCadernoPlano = window.Trilha && typeof window.Trilha.grupos === 'function' && cadStatePlano && cadStatePlano.plano ? window.Trilha.grupos(cadStatePlano) : null;
       listHost.innerHTML = visiveis.map(({ disc, idx, topicosAll, topicosFiltrados }) => {
         const cor = disc.cor || coresPadrao[idx % coresPadrao.length];
         const concluidos = topicosAll.filter(t => t.status === 'teoria_concluida' || t.status === 'dominado').length;
@@ -1282,7 +1283,7 @@
               const T = window.Trilha;
               const cadState = cadStatePlano;
               const op = T && typeof T.opcoesTopico === 'function' && cadState
-                ? T.opcoesTopico(cadState, disc.id, disc.nome, top.id, top.nome)
+                ? T.opcoesTopico(cadState, disc.id, disc.nome, top.id, top.nome, gsCadernoPlano)
                 : null;
               const sub0 = op && op.subtopicos && op.subtopicos[0];
               const allLinks = (sub0 && sub0.links) || [];

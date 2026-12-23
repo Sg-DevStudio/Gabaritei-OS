@@ -180,6 +180,24 @@
     if (provedor(l) === 'qconcursos') return 'qconcursos-link banco-logo-link';
     return '';
   }
+  const _cacheIndiceVinculos = typeof WeakMap === 'function' ? new WeakMap() : null;
+  function indiceVinculosPorNome(obj) {
+    if (!obj || typeof obj !== 'object') return null;
+    if (_cacheIndiceVinculos && _cacheIndiceVinculos.has(obj)) return _cacheIndiceVinculos.get(obj);
+    const map = new Map();
+    const entries = Object.entries(obj);
+    for (let i = 0; i < entries.length; i++) {
+      const pair = entries[i];
+      const v = pair[1];
+      if (!v) continue;
+      const k = normal(v.nome);
+      let arr = map.get(k);
+      if (!arr) { arr = []; map.set(k, arr); }
+      arr.push(pair);
+    }
+    if (_cacheIndiceVinculos) _cacheIndiceVinculos.set(obj, map);
+    return map;
+  }
   function grupos(state) {
     const caderno = ehIFFAnalista(state) ? 'TrilhaVinculosIFFAnalista' : ehIFFTecnico(state) ? 'TrilhaVinculosIFFTecnico' : ehTRT4Analista(state) ? 'TrilhaVinculosTRT4Analista' : ehTRT4(state) ? 'TrilhaVinculosTRT4' : ehTJSP(state) ? 'TrilhaVinculosTJSP' : ehTrf2(state) ? 'TrilhaVinculosTRF2' : '';
     const porOrigem = {
@@ -188,20 +206,33 @@
       'edital-iff-tecnico-administrativa-2026': 'TrilhaVinculosIFFTecnico',
     };
     const mapa = state.plano && state.plano.mapaEdital || {};
-    return (state.disciplinas || []).filter(d => !d.removidoDoEdital).map(d => ({ nome: d.nome, topicos: (d.topicos || []).filter(t => !t.removidoDoEdital).map(t => {
-      const chave = (state.cadernoEstruturaId ? 'base:' + state.cadernoEstruturaId + ':' : 'plano:') + d.id + ':' + t.id;
-      const alternativas = [chave, 'plano:' + d.id + ':' + t.id, d.id + ':' + t.id];
-      const discLocal = (mapa.disciplinas || {})[d.id], topLocal = (mapa.topicos || {})[d.id + ':' + t.id];
-      if (discLocal && topLocal) alternativas.push('plano:' + discLocal + ':' + topLocal);
-      const ds = (state.cadernoDisciplinasSalvas || []).find(x => x.id === d.id);
-      if (ds && (ds.topicos || []).some(x => x.id === t.id && normal(x.nome) === normal(t.nome))) alternativas.push('plano:' + d.id + ':' + t.id);
-      const cadernos = caderno ? [caderno] : (t.editalOrigemIds || []).map(id => porOrigem[id]).filter(Boolean);
-      const banco = cadernos.find(nome => Object.values(window[nome] || {}).some(v => normal(v.nome) === normal(t.nome || t.titulo)));
-      const matches = Object.entries(window[banco] || {}).filter(([,v]) => normal(v.nome) === normal(t.nome || t.titulo));
-      const q = matches.length === 1 && window.CadernoQconcursos && (window.CadernoQconcursos.cadernos[banco] || {})[matches[0][0]];
-      const tec = matches.length === 1 && window.CadernoTEC && (window.CadernoTEC.cadernos[banco] || {})[matches[0][0]];
-      return { chave, alternativas: Array.from(new Set(alternativas)), nome: t.nome || t.titulo || t.id, banco, vinculos: matches.length === 1 ? matches[0][1] : null, qconcursos: q && normal(q.nome) === normal(t.nome || t.titulo) ? q : null, tec: tec && normal(tec.nome) === normal(t.nome || t.titulo) ? tec : null };
-    }) }));
+    const salvasPorId = new Map();
+    (state.cadernoDisciplinasSalvas || []).forEach(x => { if (x && x.id) salvasPorId.set(x.id, x); });
+    const gs = (state.disciplinas || []).filter(d => !d.removidoDoEdital).map(d => {
+      const ds = salvasPorId.get(d.id);
+      const dsTops = ds && ds.topicos ? new Map(ds.topicos.map(x => [x.id, normal(x.nome)])) : null;
+      return { nome: d.nome, _norm: normal(d.nome), topicos: (d.topicos || []).filter(t => !t.removidoDoEdital).map(t => {
+        const nomeTop = t.nome || t.titulo || t.id;
+        const normTop = normal(t.nome || t.titulo);
+        const chave = (state.cadernoEstruturaId ? 'base:' + state.cadernoEstruturaId + ':' : 'plano:') + d.id + ':' + t.id;
+        const alternativas = [chave, 'plano:' + d.id + ':' + t.id, d.id + ':' + t.id];
+        const discLocal = (mapa.disciplinas || {})[d.id], topLocal = (mapa.topicos || {})[d.id + ':' + t.id];
+        if (discLocal && topLocal) alternativas.push('plano:' + discLocal + ':' + topLocal);
+        if (dsTops && dsTops.get(t.id) === normal(t.nome)) alternativas.push('plano:' + d.id + ':' + t.id);
+        const cadernos = caderno ? [caderno] : (t.editalOrigemIds || []).map(id => porOrigem[id]).filter(Boolean);
+        let banco = undefined, matches = [];
+        for (let i = 0; i < cadernos.length; i++) {
+          const nome = cadernos[i];
+          const idx = indiceVinculosPorNome(window[nome]);
+          const found = idx && idx.get(normTop);
+          if (found && found.length) { banco = nome; matches = found; break; }
+        }
+        const q = matches.length === 1 && window.CadernoQconcursos && (window.CadernoQconcursos.cadernos[banco] || {})[matches[0][0]];
+        const tec = matches.length === 1 && window.CadernoTEC && (window.CadernoTEC.cadernos[banco] || {})[matches[0][0]];
+        return { chave, alternativas: Array.from(new Set(alternativas)), nome: nomeTop, _norm: normTop, banco, vinculos: matches.length === 1 ? matches[0][1] : null, qconcursos: q && normal(q.nome) === normTop ? q : null, tec: tec && normal(tec.nome) === normTop ? tec : null };
+      }) };
+    });
+    return gs;
   }
   function padrao(t, state) {
     let ref = t.referencia;
@@ -447,21 +478,21 @@
       };
     });
   }
-  function opcoesTopico(state, disciplinaId, disciplinaNome, topicoId, topicoNome) {
-    const gs = state && state.plano ? grupos(state) : [];
+  function opcoesTopico(state, disciplinaId, disciplinaNome, topicoId, topicoNome, gsPre) {
+    const gs = Array.isArray(gsPre) ? gsPre : (state && state.plano ? grupos(state) : []);
     const normDisc = normal(disciplinaNome);
     const normTop = normal(topicoNome);
     const chaveEsperada = (state && state.cadernoEstruturaId ? 'base:' + state.cadernoEstruturaId + ':' : 'plano:') + disciplinaId + ':' + topicoId;
     const chavePlano = 'plano:' + disciplinaId + ':' + topicoId;
-    const grupo = gs.find(g => normal(g.nome) === normDisc) || gs.find(g => g.topicos.some(t => t.chave === chaveEsperada || t.chave === chavePlano || (t.alternativas && t.alternativas.includes(chavePlano))));
+    const grupo = gs.find(g => (g._norm || normal(g.nome)) === normDisc) || gs.find(g => g.topicos.some(t => t.chave === chaveEsperada || t.chave === chavePlano || (t.alternativas && t.alternativas.includes(chavePlano))));
     let encontrados = [];
     if (grupo) {
-      const exato = grupo.topicos.find(t => t.chave === chaveEsperada || t.chave === chavePlano || (t.alternativas && t.alternativas.includes(chavePlano)) || normal(t.nome) === normTop);
+      const exato = grupo.topicos.find(t => t.chave === chaveEsperada || t.chave === chavePlano || (t.alternativas && t.alternativas.includes(chavePlano)) || (t._norm || normal(t.nome)) === normTop);
       if (exato) encontrados = [exato];
       else {
         const tokens = normTop.length >= 6 ? [normTop] : [];
         encontrados = grupo.topicos.filter(t => {
-          const nt = normal(t.nome);
+          const nt = t._norm || normal(t.nome);
           return nt && normTop && (nt.includes(normTop) || normTop.includes(nt) || tokens.some(k => nt.includes(k)));
         });
       }
@@ -533,5 +564,5 @@
     const ativo = Array.isArray(state.planos) ? state.planos.find(p => p.id === state.planoAtivoId) : null;
     if (ativo) ativo.links = state.links;
   }
-  window.Trilha = { render: render, ligar: ligar, urlSegura: urlSegura, infoVideo: infoVideo, formatarTempoYoutube: formatarTempoYoutube, opcoesTopico: opcoesTopico, provedor: provedor, dicaLink: dicaLink, rotuloLink: rotuloLink, salvarLink: salvarLink, removerLink: removerLink };
+  window.Trilha = { render: render, ligar: ligar, grupos: grupos, urlSegura: urlSegura, infoVideo: infoVideo, formatarTempoYoutube: formatarTempoYoutube, opcoesTopico: opcoesTopico, provedor: provedor, dicaLink: dicaLink, rotuloLink: rotuloLink, salvarLink: salvarLink, removerLink: removerLink };
 })();

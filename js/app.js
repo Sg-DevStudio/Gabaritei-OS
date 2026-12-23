@@ -14074,14 +14074,15 @@
     qconcursos: { global: 'CadernoQconcursos', src: 'data/caderno-qconcursos.js?v=20261215-iff-2026' }
   };
   const promessasScriptCaderno = Object.create(null);
+  const scriptsConcluidosCaderno = Object.create(null);
   function carregarScriptUnico(src) {
     if (promessasScriptCaderno[src]) return promessasScriptCaderno[src];
     promessasScriptCaderno[src] = new Promise(function (resolve) {
       const s = document.createElement('script');
       s.src = src;
       s.async = false;
-      s.onload = function () { resolve(true); };
-      s.onerror = function () { delete promessasScriptCaderno[src]; resolve(false); };
+      s.onload = function () { scriptsConcluidosCaderno[src] = true; resolve(true); };
+      s.onerror = function () { scriptsConcluidosCaderno[src] = true; resolve(false); };
       document.head.appendChild(s);
     });
     return promessasScriptCaderno[src];
@@ -14105,7 +14106,7 @@
     if (/iff.*tecnicoemeducacao.*administrativa.*2026/.test(norm) || origens.has('edital-iff-tecnico-administrativa-2026')) chaves.add('iffTecnico');
     if (/(?:trf\s*2|carreira\s+trf\b)/i.test(titulo) || origens.has('carreira-trf2-tjaa-2024')) { chaves.add('trf2Ref'); chaves.add('trf2Vinculos'); }
     return Array.from(chaves).map(function (k) { return SCRIPTS_CADERNO[k]; }).filter(function (item) {
-      return item && !window[item.global];
+      return item && !window[item.global] && !scriptsConcluidosCaderno[item.src];
     });
   }
   function garantirScriptsCaderno(view, aoPronto) {
