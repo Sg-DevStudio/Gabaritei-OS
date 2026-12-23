@@ -3,8 +3,16 @@
   'use strict';
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const normal = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const _cacheUrlSegura = new Map();
   function urlSegura(s) {
-    try { const u = new URL(s); return /^https?:$/.test(u.protocol) && !u.username && !u.password ? u.href : ''; } catch (_) { return ''; }
+    if (typeof s !== 'string' || !s) return '';
+    const cached = _cacheUrlSegura.get(s);
+    if (cached !== undefined) return cached;
+    let res = '';
+    try { const u = new URL(s); res = /^https?:$/.test(u.protocol) && !u.username && !u.password ? u.href : ''; } catch (_) { res = ''; }
+    if (_cacheUrlSegura.size > 3000) _cacheUrlSegura.clear();
+    _cacheUrlSegura.set(s, res);
+    return res;
   }
   function formatarTempoYoutube(segundos) {
     const total = Math.max(0, Math.round(Number(segundos) || 0));
@@ -67,69 +75,89 @@
     limpo = limpo.replace(/\s{2,}/g, ' ').replace(/\s+([·,\-–])/g, ' $1').trim();
     return { tituloLimpo: limpo || bruto, duracaoSegundos, duracaoTexto };
   }
-  function infoVideo(url, titulo) {
-    const segura = urlSegura(url);
-    const metaTitulo = analisarTituloVideo(titulo);
-    const base = {
-      provider: '', id: '', thumb: '', embedUrl: '',
-      inicioSegundos: 0, inicioTexto: '',
-      duracaoSegundos: metaTitulo.duracaoSegundos,
-      duracaoTexto: metaTitulo.duracaoTexto,
-      tituloLimpo: metaTitulo.tituloLimpo
-    };
-    if (!segura) return base;
-    const inicio = extrairInicioUrl(segura);
-    if (inicio) {
-      base.inicioSegundos = inicio.segundos;
-      base.inicioTexto = inicio.texto;
+  const _cacheInfoVideo = new Map();
+  function infoVideo(url, titulo, opcoes) {
+    const bloquearEmbed = !!(opcoes && (opcoes.embeddable === false || opcoes.abrirExterno === true || opcoes.somenteExterno === true));
+    const chave = String(url || '') + '\u0000' + String(titulo || '');
+    let res = _cacheInfoVideo.get(chave);
+    if (!res) {
+      const segura = urlSegura(url);
+      const metaTitulo = analisarTituloVideo(titulo);
+      const base = {
+        provider: '', id: '', thumb: '', embedUrl: '',
+        inicioSegundos: 0, inicioTexto: '',
+        duracaoSegundos: metaTitulo.duracaoSegundos,
+        duracaoTexto: metaTitulo.duracaoTexto,
+        tituloLimpo: metaTitulo.tituloLimpo
+      };
+      if (!segura) {
+        res = base;
+      } else {
+        const inicio = extrairInicioUrl(segura);
+        if (inicio) {
+          base.inicioSegundos = inicio.segundos;
+          base.inicioTexto = inicio.texto;
+        }
+        try {
+          const u = new URL(segura);
+          const host = u.hostname.replace(/^www\./, '').toLowerCase();
+          let ytId = '';
+          if (host === 'youtu.be') {
+            ytId = (u.pathname.split('/').filter(Boolean)[0] || '').trim();
+          } else if (host === 'youtube.com' || host === 'm.youtube.com' || host === 'music.youtube.com' || host === 'youtube-nocookie.com') {
+            if (u.pathname === '/watch') ytId = (u.searchParams.get('v') || '').trim();
+            else {
+              const m = u.pathname.match(/^\/(?:embed|shorts|live|v)\/([\w-]{11})/);
+              if (m) ytId = m[1];
+            }
+          }
+          if (/^[\w-]{11}$/.test(ytId)) {
+            const startParam = base.inicioSegundos > 0 ? '&start=' + base.inicioSegundos : '';
+            res = Object.assign(base, {
+              provider: 'youtube',
+              id: ytId,
+              thumb: 'https://i.ytimg.com/vi/' + ytId + '/mqdefault.jpg',
+              embedUrl: 'https://www.youtube-nocookie.com/embed/' + ytId + '?rel=0&modestbranding=1' + startParam
+            });
+          } else if (host === 'vimeo.com' || host === 'player.vimeo.com') {
+            const mv = u.pathname.match(/\/(?:video\/)?(\d{6,12})/);
+            if (mv) {
+              const hashT = base.inicioSegundos > 0 ? '#t=' + base.inicioSegundos + 's' : '';
+              res = Object.assign(base, {
+                provider: 'vimeo',
+                id: mv[1],
+                thumb: '',
+                embedUrl: 'https://player.vimeo.com/video/' + mv[1] + hashT
+              });
+            }
+          }
+        } catch (_) {}
+        if (!res) res = Object.assign(base, { provider: 'externo' });
+      }
+      if (_cacheInfoVideo.size > 2000) _cacheInfoVideo.clear();
+      _cacheInfoVideo.set(chave, res);
     }
-    try {
-      const u = new URL(segura);
-      const host = u.hostname.replace(/^www\./, '').toLowerCase();
-      let ytId = '';
-      if (host === 'youtu.be') {
-        ytId = (u.pathname.split('/').filter(Boolean)[0] || '').trim();
-      } else if (host === 'youtube.com' || host === 'm.youtube.com' || host === 'music.youtube.com' || host === 'youtube-nocookie.com') {
-        if (u.pathname === '/watch') ytId = (u.searchParams.get('v') || '').trim();
-        else {
-          const m = u.pathname.match(/^\/(?:embed|shorts|live|v)\/([\w-]{11})/);
-          if (m) ytId = m[1];
-        }
-      }
-      if (/^[\w-]{11}$/.test(ytId)) {
-        const startParam = base.inicioSegundos > 0 ? '&start=' + base.inicioSegundos : '';
-        return Object.assign(base, {
-          provider: 'youtube',
-          id: ytId,
-          thumb: 'https://i.ytimg.com/vi/' + ytId + '/mqdefault.jpg',
-          embedUrl: 'https://www.youtube-nocookie.com/embed/' + ytId + '?rel=0&modestbranding=1' + startParam
-        });
-      }
-      if (host === 'vimeo.com' || host === 'player.vimeo.com') {
-        const mv = u.pathname.match(/\/(?:video\/)?(\d{6,12})/);
-        if (mv) {
-          const hashT = base.inicioSegundos > 0 ? '#t=' + base.inicioSegundos + 's' : '';
-          return Object.assign(base, {
-            provider: 'vimeo',
-            id: mv[1],
-            thumb: '',
-            embedUrl: 'https://player.vimeo.com/video/' + mv[1] + hashT
-          });
-        }
-      }
-    } catch (_) {}
-    return Object.assign(base, { provider: 'externo' });
+    return bloquearEmbed && res.embedUrl ? Object.assign({}, res, { embedUrl: '' }) : res;
   }
+  const _cacheProvedor = new Map();
   function provedor(link) {
-    if (link.formato === 'video_comentado') return '';
+    if (!link || link.formato === 'video_comentado') return '';
+    const uStr = link.url;
+    if (typeof uStr !== 'string' || !uStr) return '';
+    const cached = _cacheProvedor.get(uStr);
+    if (cached !== undefined) return cached;
+    let res = '';
     try {
-      const u = new URL(link.url);
-      if (u.protocol !== 'https:') return '';
-      if (u.hostname === 'questoes.grancursosonline.com.br') return 'gran';
-      if (['www.qconcursos.com','qconcursos.com'].includes(u.hostname)) return 'qconcursos';
-      if (['www.tecconcursos.com.br','tecconcursos.com.br'].includes(u.hostname)) return 'tec';
+      const u = new URL(uStr);
+      if (u.protocol === 'https:') {
+        if (u.hostname === 'questoes.grancursosonline.com.br') res = 'gran';
+        else if (u.hostname === 'www.qconcursos.com' || u.hostname === 'qconcursos.com') res = 'qconcursos';
+        else if (u.hostname === 'www.tecconcursos.com.br' || u.hostname === 'tecconcursos.com.br') res = 'tec';
+      }
     } catch (_) {}
-    return '';
+    if (_cacheProvedor.size > 3000) _cacheProvedor.clear();
+    _cacheProvedor.set(uStr, res);
+    return res;
   }
   function rotuloLink(link) {
     try { const u = new URL(link.url); if (u.hostname === 'questoes.grancursosonline.com.br') return u.pathname.replace(/\/$/,'') === '/questoes' ? (link.semResultadosNoRecorte ? 'Consultar no Gran' : 'Resolver no Gran') : 'Ver catálogo no Gran'; } catch (_) {}
@@ -208,10 +236,15 @@
     const mapa = state.plano && state.plano.mapaEdital || {};
     const salvasPorId = new Map();
     (state.cadernoDisciplinasSalvas || []).forEach(x => { if (x && x.id) salvasPorId.set(x.id, x); });
+    const porNormDisc = new Map();
+    const porChaveGrupo = new Map();
     const gs = (state.disciplinas || []).filter(d => !d.removidoDoEdital).map(d => {
       const ds = salvasPorId.get(d.id);
       const dsTops = ds && ds.topicos ? new Map(ds.topicos.map(x => [x.id, normal(x.nome)])) : null;
-      return { nome: d.nome, _norm: normal(d.nome), topicos: (d.topicos || []).filter(t => !t.removidoDoEdital).map(t => {
+      const porChaveTop = new Map();
+      const porNormTop = new Map();
+      const normDisc = normal(d.nome);
+      const topicos = (d.topicos || []).filter(t => !t.removidoDoEdital).map(t => {
         const nomeTop = t.nome || t.titulo || t.id;
         const normTop = normal(t.nome || t.titulo);
         const chave = (state.cadernoEstruturaId ? 'base:' + state.cadernoEstruturaId + ':' : 'plano:') + d.id + ':' + t.id;
@@ -229,8 +262,31 @@
         }
         const q = matches.length === 1 && window.CadernoQconcursos && (window.CadernoQconcursos.cadernos[banco] || {})[matches[0][0]];
         const tec = matches.length === 1 && window.CadernoTEC && (window.CadernoTEC.cadernos[banco] || {})[matches[0][0]];
-        return { chave, alternativas: Array.from(new Set(alternativas)), nome: nomeTop, _norm: normTop, banco, vinculos: matches.length === 1 ? matches[0][1] : null, qconcursos: q && normal(q.nome) === normTop ? q : null, tec: tec && normal(tec.nome) === normTop ? tec : null };
-      }) };
+        const item = { chave, alternativas: Array.from(new Set(alternativas)), nome: nomeTop, _norm: normTop, banco, vinculos: matches.length === 1 ? matches[0][1] : null, qconcursos: q && normal(q.nome) === normTop ? q : null, tec: tec && normal(tec.nome) === normTop ? tec : null };
+        for (let a = 0; a < item.alternativas.length; a++) {
+          if (!porChaveTop.has(item.alternativas[a])) porChaveTop.set(item.alternativas[a], item);
+        }
+        if (normTop && !porNormTop.has(normTop)) porNormTop.set(normTop, item);
+        return item;
+      });
+      const grupoObj = { nome: d.nome, _norm: normDisc, topicos };
+      Object.defineProperty(grupoObj, '_idx', { value: { porChaveTop, porNormTop }, enumerable: false });
+      if (normDisc && !porNormDisc.has(normDisc)) porNormDisc.set(normDisc, grupoObj);
+      for (const k of porChaveTop.keys()) {
+        if (!porChaveGrupo.has(k)) porChaveGrupo.set(k, grupoObj);
+      }
+      return grupoObj;
+    });
+    const temBancaFixa = !!(state && state.plano && (ehTrf2(state) || ehTJSP(state) || ehTRT4(state) || ehTRT4Analista(state) || ehIFFAnalista(state) || ehIFFTecnico(state)));
+    Object.defineProperty(gs, '_idx', {
+      value: {
+        porNormDisc,
+        porChaveGrupo,
+        ehTrf2: ehTrf2(state),
+        temBancaFixa,
+        rotuloBancas: temBancaFixa ? rotuloBancas(state) : ''
+      },
+      enumerable: false
     });
     return gs;
   }
@@ -249,36 +305,58 @@
       const u = new URL(l.url); u.searchParams.set('banca', t.banco?.startsWith('TrilhaVinculosIFF') ? '982' : bancasCaderno(state));
       return {id:'referencia-' + t.chave + '-' + i,nome:(l.code == null && !l.filtroAmplo ? 'Ver catálogo: ' : 'Resolver: ') + l.nome,url:u.href,semResultadosNoRecorte:!!l.semResultadosNoRecorte,aviso:l.aviso || (l.code == null && !l.filtroAmplo ? 'Catálogo; sem filtro específico' : l.exact ? '' : 'Categoria ampla')};
     }) : [padrao(t,state)].filter(Boolean);
-    const categoria = t.qconcursos && window.CadernoQconcursos && window.CadernoQconcursos.categorias[t.qconcursos.categoria];
-    if (categoria && urlSegura(categoria.url)) gran.push({id:'qconcursos-' + t.chave,nome:categoria.nome,url:categoria.url,provedorOriginal:'qconcursos',aviso:'Categoria: ' + categoria.nome + '. ' + (t.qconcursos.cobertura === 'assunto' ? '' : 'Recorte relacionado: confira as partes do subtópico contempladas. ') + 'Todas as bancas e anos.'});
-    const assuntosTEC = t.tec && window.CadernoTEC && t.tec.assuntos.map(id => window.CadernoTEC.assuntos[id]);
-    if (assuntosTEC && assuntosTEC.length && assuntosTEC.every(Boolean)) {
-      // Tipos e IDs lidos nos links oficiais. A seleção composta foi conferida
-      // no próprio filtro; nenhum ID do Gran/Qconcursos é reaproveitado aqui.
-      const url = new URL('https://www.tecconcursos.com.br/questoes/filtrar');
-      url.searchParams.set('formato','OBJETIVA');
-      t.tec.assuntos.forEach((id,i) => { url.searchParams.set('f['+i+'].tipo','ASSUNTO'); url.searchParams.set('f['+i+'].id',id); });
-      const nomes = assuntosTEC.map(a => a.nome).join('; ');
-      gran.push({id:'tec-' + t.chave,nome:nomes,url:url.href,provedorOriginal:'tec',aviso:'Assuntos: ' + nomes + '. ' + (t.tec.cobertura === 'assunto' ? '' : 'Recorte relacionado: confira o conteúdo contemplado. ') + 'Questões objetivas, todas as bancas e anos.'});
-    }
-    return gran;
+    return gran.concat(defaultsPlataformasExtras(t));
   }
-  function links(state, t) {
+  function defaultsPlataformasExtras(t, tocados) {
+    const extras = [];
+    if (!tocados || !tocados.has('qconcursos')) {
+      const categoria = t.qconcursos && window.CadernoQconcursos && window.CadernoQconcursos.categorias[t.qconcursos.categoria];
+      if (categoria && urlSegura(categoria.url)) {
+        extras.push({id:'qconcursos-' + t.chave,nome:categoria.nome,url:categoria.url,provedorOriginal:'qconcursos',aviso:'Categoria: ' + categoria.nome + '. ' + (t.qconcursos.cobertura === 'assunto' ? '' : 'Recorte relacionado: confira as partes do subtópico contempladas. ') + 'Todas as bancas e anos.'});
+      }
+    }
+    if (!tocados || !tocados.has('tec')) {
+      const assuntosTEC = t.tec && window.CadernoTEC && t.tec.assuntos.map(id => window.CadernoTEC.assuntos[id]);
+      if (assuntosTEC && assuntosTEC.length && assuntosTEC.every(Boolean)) {
+        const url = new URL('https://www.tecconcursos.com.br/questoes/filtrar');
+        url.searchParams.set('formato','OBJETIVA');
+        t.tec.assuntos.forEach((id,i) => { url.searchParams.set('f['+i+'].tipo','ASSUNTO'); url.searchParams.set('f['+i+'].id',id); });
+        const nomes = assuntosTEC.map(a => a.nome).join('; ');
+        extras.push({id:'tec-' + t.chave,nome:nomes,url:url.href,provedorOriginal:'tec',aviso:'Assuntos: ' + nomes + '. ' + (t.tec.cobertura === 'assunto' ? '' : 'Recorte relacionado: confira o conteúdo contemplado. ') + 'Questões objetivas, todas as bancas e anos.'});
+      }
+    }
+    return extras;
+  }
+  function temDefaults(state, t) {
+    if (t.vinculos && t.vinculos.links && t.vinculos.links.length) return true;
+    if (t.qconcursos && window.CadernoQconcursos && window.CadernoQconcursos.categorias[t.qconcursos.categoria]) return true;
+    if (t.tec && window.CadernoTEC && t.tec.assuntos && t.tec.assuntos.length && t.tec.assuntos.every(id => !!window.CadernoTEC.assuntos[id])) return true;
+    return !!padrao(t, state);
+  }
+  function links(state, t, ehTrf2Flag) {
+    // A lista pode ser editada no lugar sem mudar de tamanho. A ordem das chaves
+    // legadas e atuais precisa continuar sendo a da lista do aluno.
     const chavesAceitas = new Set([t.chave].concat(t.alternativas || []));
     let pessoais = (state.links || []).filter(l => l.tipo === 'trilha' && chavesAceitas.has(l.topicoChave));
     // Preserva os links pessoais da antiga seção de referência quando o tópico
     // tem correspondência única, sem duplicar disciplinas fora do edital.
-    if (!pessoais.length && ehTrf2(state)) {
+    const isTrf2 = typeof ehTrf2Flag === 'boolean' ? ehTrf2Flag : ehTrf2(state);
+    if (!pessoais.length && isTrf2) {
+      const normT = t._norm || normal(t.nome);
       const chaves = [];
-      (window.TrilhaReferencia || []).forEach((d, i) => d.topics.forEach((r, j) => { if (normal(r.name) === normal(t.nome)) chaves.push('ref:trf2-2024:' + i + ':' + j); }));
+      (window.TrilhaReferencia || []).forEach((d, i) => d.topics.forEach((r, j) => { if (normal(r.name) === normT) chaves.push('ref:trf2-2024:' + i + ':' + j); }));
       if (chaves.length === 1) pessoais = (state.links || []).filter(l => l.tipo === 'trilha' && l.topicoChave === chaves[0]);
     }
-    const base = defaults(state,t);
-    // Novas plataformas chegam também a quem tem links pessoais. A edição
-    // ou remoção explícita de um provedor impede a restauração do seu padrão.
-    const tocados = new Set(pessoais.map(l => l.provedorOriginal || provedor(l)));
-    const novos = base.filter(l => ['qconcursos','tec'].includes(provedor(l)) && !tocados.has(provedor(l)));
-    const lista = pessoais.length ? pessoais.map(l => Object.assign({},l,{pessoal:true,semResultadosNoRecorte:false})).concat(novos) : base;
+    let lista;
+    if (pessoais.length) {
+      // Novas plataformas chegam também a quem tem links pessoais. A edição
+      // ou remoção explícita de um provedor impede a restauração do seu padrão.
+      const tocados = new Set(pessoais.map(l => l.provedorOriginal || provedor(l)));
+      const novos = defaultsPlataformasExtras(t, tocados);
+      lista = pessoais.map(l => Object.assign({},l,{pessoal:true,semResultadosNoRecorte:false})).concat(novos);
+    } else {
+      lista = defaults(state, t);
+    }
     return lista.filter(l => !l.oculto).sort((a, b) => Number(!!b.principal) - Number(!!a.principal));
   }
   function renderAcessos(t, ls) {
@@ -315,7 +393,7 @@
       const segura = urlSegura(l.url);
       let controle = '<span>Link inválido</span>';
       if (segura) {
-        const info = infoVideo(segura, l.nome || '');
+        const info = infoVideo(segura, l.nome || '', l);
         const titulo = info.tituloLimpo || l.nome || 'Vídeo de questões comentadas';
         const partesTempo = [];
         if (info.inicioTexto) partesTempo.push('Começar em ' + info.inicioTexto);
@@ -480,14 +558,20 @@
   }
   function opcoesTopico(state, disciplinaId, disciplinaNome, topicoId, topicoNome, gsPre) {
     const gs = Array.isArray(gsPre) ? gsPre : (state && state.plano ? grupos(state) : []);
+    const gsIdx = gs && gs._idx;
     const normDisc = normal(disciplinaNome);
     const normTop = normal(topicoNome);
     const chaveEsperada = (state && state.cadernoEstruturaId ? 'base:' + state.cadernoEstruturaId + ':' : 'plano:') + disciplinaId + ':' + topicoId;
     const chavePlano = 'plano:' + disciplinaId + ':' + topicoId;
-    const grupo = gs.find(g => (g._norm || normal(g.nome)) === normDisc) || gs.find(g => g.topicos.some(t => t.chave === chaveEsperada || t.chave === chavePlano || (t.alternativas && t.alternativas.includes(chavePlano))));
+    const grupo = gsIdx
+      ? (gsIdx.porNormDisc.get(normDisc) || gsIdx.porChaveGrupo.get(chaveEsperada) || gsIdx.porChaveGrupo.get(chavePlano))
+      : (gs.find(g => (g._norm || normal(g.nome)) === normDisc) || gs.find(g => g.topicos.some(t => t.chave === chaveEsperada || t.chave === chavePlano || (t.alternativas && t.alternativas.includes(chavePlano)))));
     let encontrados = [];
     if (grupo) {
-      const exato = grupo.topicos.find(t => t.chave === chaveEsperada || t.chave === chavePlano || (t.alternativas && t.alternativas.includes(chavePlano)) || (t._norm || normal(t.nome)) === normTop);
+      const gIdx = grupo._idx;
+      const exato = gIdx
+        ? (gIdx.porChaveTop.get(chaveEsperada) || gIdx.porChaveTop.get(chavePlano) || gIdx.porNormTop.get(normTop))
+        : grupo.topicos.find(t => t.chave === chaveEsperada || t.chave === chavePlano || (t.alternativas && t.alternativas.includes(chavePlano)) || (t._norm || normal(t.nome)) === normTop);
       if (exato) encontrados = [exato];
       else {
         const tokens = normTop.length >= 6 ? [normTop] : [];
@@ -498,15 +582,17 @@
       }
     }
     if (!encontrados.length) {
-      const fallback = { chave: chavePlano, alternativas: [chavePlano, disciplinaId + ':' + topicoId], nome: topicoNome || topicoId, vinculos: null, qconcursos: null, tec: null };
+      const fallback = { chave: chavePlano, alternativas: [chavePlano, disciplinaId + ':' + topicoId], nome: topicoNome || topicoId, _norm: normTop, vinculos: null, qconcursos: null, tec: null };
       encontrados = [fallback];
     }
-    const temBancaFixa = state && state.plano && (ehTrf2(state) || ehTJSP(state) || ehTRT4(state) || ehTRT4Analista(state) || ehIFFAnalista(state) || ehIFFTecnico(state));
-    const bancas = temBancaFixa ? rotuloBancas(state) : '';
+    const bancas = gsIdx
+      ? gsIdx.rotuloBancas
+      : ((state && state.plano && (ehTrf2(state) || ehTJSP(state) || ehTRT4(state) || ehTRT4Analista(state) || ehIFFAnalista(state) || ehIFFTecnico(state))) ? rotuloBancas(state) : '');
+    const ehTrf2Flag = gsIdx ? gsIdx.ehTrf2 : undefined;
     return {
       rotuloBancas: bancas,
       subtopicos: encontrados.map(t => {
-        const ls = state && state.plano ? links(state, t) : [];
+        const ls = state && state.plano ? links(state, t, ehTrf2Flag) : [];
         const temGran = ls.some(l => provedor(l) === 'gran');
         const temQc = ls.some(l => provedor(l) === 'qconcursos');
         const temTec = ls.some(l => provedor(l) === 'tec');
@@ -514,7 +600,7 @@
           chave: t.chave,
           nome: t.nome,
           links: ls,
-          rotuloGran: state && state.plano && defaults(state, t).length ? rotuloFiltroGran(state, t) : '',
+          rotuloGran: state && state.plano && temDefaults(state, t) ? rotuloFiltroGran(state, t) : '',
           pendenteGran: !temGran && !!(t.vinculos && t.vinculos.links && t.vinculos.links.every(l => l.code == null && !l.filtroAmplo)),
           pendenteQconcursos: !temQc && !!(t.vinculos && !t.qconcursos),
           pendenteTec: !temTec && !!(window.CadernoTEC && t.vinculos && !t.tec),
@@ -540,7 +626,8 @@
       defaults(state, t).forEach(ref => state.links.push(Object.assign({}, ref, { id: 'trilha-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8), tipo: 'trilha', topicoChave: chave })));
     }
     const id = atual && atual.id !== 'referencia' ? atual.id : 'trilha-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
-    const item = { id: id, tipo: 'trilha', ...(video ? { formato: 'video_comentado' } : {}), topicoChave: chave, nome: nome, url: url, provedorOriginal: (atual && (atual.provedorOriginal || provedor(atual))) || provedor({ url: url }), principal: !!dados.principal, atualizadoEm: new Date().toISOString() };
+    const preservarEmbeddable = atual && atual.url === url && atual.embeddable === false;
+    const item = { id: id, tipo: 'trilha', ...(video ? { formato: 'video_comentado' } : {}), ...(preservarEmbeddable ? { embeddable: false } : {}), topicoChave: chave, nome: nome, url: url, provedorOriginal: (atual && (atual.provedorOriginal || provedor(atual))) || provedor({ url: url }), principal: !!dados.principal, atualizadoEm: new Date().toISOString() };
     if (item.principal) state.links.splice(0, state.links.length, ...state.links.map(l => l.tipo === 'trilha' && l.topicoChave === chave ? Object.assign({}, l, { principal: false }) : l));
     const i = state.links.findIndex(l => l.id === id);
     if (i < 0) state.links.push(item); else state.links[i] = item;

@@ -727,11 +727,15 @@
     const modalQDisc = modalQuestoes.querySelector('[data-mat-q-disc]');
     const modalQTopico = modalQuestoes.querySelector('[data-mat-q-topico]');
     const modalQBody = modalQuestoes.querySelector('[data-mat-q-body]');
+    let modalQuestoesMutou = false;
     modalQuestoes.querySelector('[data-mat-q-fechar]').onclick = () => modalQuestoes.close();
     modalQuestoes.addEventListener('click', (ev) => { if (ev.target === modalQuestoes) modalQuestoes.close(); });
     modalQuestoes.addEventListener('close', () => {
       modalQBody.querySelectorAll('iframe.mat-q-video-frame').forEach(f => f.remove());
-      if (typeof renderAssuntosPdfs === 'function') renderAssuntosPdfs();
+      if (modalQuestoesMutou && typeof renderAssuntosPdfs === 'function') {
+        modalQuestoesMutou = false;
+        renderAssuntosPdfs();
+      }
     });
 
     // Player 1-clique para vídeos de questões comentadas direto da lista
@@ -791,9 +795,13 @@
     function renderModalQuestoes() {
       if (!alvoQuestoes) return;
       const T = window.Trilha;
-      const cadernoState = typeof ctx.estadoCaderno === 'function' ? ctx.estadoCaderno(alvoQuestoes.planoId) : null;
+      const usarCacheModal = !modalQuestoesMutou && renderCtxAtual && renderCtxAtual.planoId === alvoQuestoes.planoId && renderCtxAtual.cadStatePlano && renderCtxAtual.gsCadernoPlano;
+      const cadernoState = usarCacheModal
+        ? renderCtxAtual.cadStatePlano
+        : (typeof ctx.estadoCaderno === 'function' ? ctx.estadoCaderno(alvoQuestoes.planoId) : null);
+      const gsPreModal = usarCacheModal ? renderCtxAtual.gsCadernoPlano : undefined;
       const opcoes = T && typeof T.opcoesTopico === 'function' && cadernoState
-        ? T.opcoesTopico(cadernoState, alvoQuestoes.disciplinaId, alvoQuestoes.disciplinaNome, alvoQuestoes.topicoId, alvoQuestoes.topicoNome)
+        ? T.opcoesTopico(cadernoState, alvoQuestoes.disciplinaId, alvoQuestoes.disciplinaNome, alvoQuestoes.topicoId, alvoQuestoes.topicoNome, gsPreModal)
         : { rotuloBancas: '', subtopicos: [{ chave: 'plano:' + alvoQuestoes.disciplinaId + ':' + alvoQuestoes.topicoId, nome: alvoQuestoes.topicoNome, links: [], pendenteGran: false, pendenteQconcursos: false, pendenteTec: false, _topico: null }] };
       const subs = opcoes.subtopicos || [];
       if (subtopicoSelIdx >= subs.length) subtopicoSelIdx = 0;
@@ -831,7 +839,7 @@
         }
         const tip = T && T.dicaLink ? T.dicaLink(lnk) : titulo;
         if (video) {
-          const info = T && typeof T.infoVideo === 'function' ? T.infoVideo(href, lnk.nome || '') : { provider: '', thumb: '', embedUrl: '', inicioTexto: '', duracaoTexto: '', tituloLimpo: titulo };
+          const info = T && typeof T.infoVideo === 'function' ? T.infoVideo(href, lnk.nome || '', lnk) : { provider: '', thumb: '', embedUrl: '', inicioTexto: '', duracaoTexto: '', tituloLimpo: titulo };
           const tituloExib = info.tituloLimpo || titulo;
           const partesTempo = [];
           if (info.inicioTexto) partesTempo.push('Começar em ' + info.inicioTexto);
@@ -839,7 +847,10 @@
           const tempoTexto = partesTempo.join(' · ');
           const badgeCurto = info.inicioTexto ? ('▶ ' + info.inicioTexto) : info.duracaoTexto;
           const rotuloPlay = 'Reproduzir vídeo: ' + tituloExib + (tempoTexto ? ' — ' + tempoTexto : '');
-          const labelOrigem = info.provider === 'youtube' ? 'Abrir no YouTube ↗' : 'Abrir original ↗';
+          const ehYoutube = info.provider === 'youtube';
+          const btnOrigemHtml = ehYoutube
+            ? '<a class="botao-mini botao-secundario mat-q-video-origem is-youtube" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer" aria-label="Abrir no YouTube" title="Abrir no YouTube"><svg aria-hidden="true" focusable="false" width="16" height="12" viewBox="0 0 20 14"><rect width="20" height="14" rx="4" fill="#e52330"/><path d="M8 3.7 13.7 7 8 10.3Z" fill="#fff"/></svg><span>YouTube</span></a>'
+            : '<a class="botao-mini botao-secundario mat-q-video-origem" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">Abrir original ↗</a>';
           const posterInner =
             (info.thumb ? '<img class="mat-q-video-thumb" src="' + esc(info.thumb) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">' : '') +
             '<span class="mat-q-video-play" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span>' +
@@ -856,7 +867,7 @@
                   '<small class="mat-q-video-sub">' + esc(tempoTexto || (lnk.principal ? 'Link principal' : 'Vídeo salvo')) + '</small>' +
                 '</div>' +
                 '<div class="mat-q-video-acoes">' +
-                  '<a class="botao-mini botao-secundario mat-q-video-origem" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">' + labelOrigem + '</a>' +
+                  btnOrigemHtml +
                   '<button type="button" class="mat-q-plat-edit mat-q-video-edit" data-mat-q-edit-link="' + idx + '" title="Editar ou remover link" aria-label="Editar link">✎</button>' +
                 '</div>' +
               '</div>' +
@@ -986,6 +997,7 @@
               if (!T?.removerLink || !cadernoState) throw new Error('Não foi possível remover o link.');
               T.removerLink(cadernoState, subAtual, editandoLink.atual);
               ctx.salvarEstado?.();
+              modalQuestoesMutou = true;
               editandoLink = null;
               renderModalQuestoes();
               ctx.notificar?.('Link removido.', 'sucesso');
@@ -1007,6 +1019,7 @@
               principal: linkForm.elements.principal.checked
             });
             ctx.salvarEstado?.();
+            modalQuestoesMutou = true;
             editandoLink = null;
             renderModalQuestoes();
             ctx.notificar?.('Link salvo neste assunto.', 'sucesso');
@@ -1043,6 +1056,7 @@
       alvoQuestoes = alvo;
       subtopicoSelIdx = 0;
       editandoLink = null;
+      modalQuestoesMutou = false;
       renderModalQuestoes();
       modalQuestoes.showModal();
     }
@@ -1050,9 +1064,228 @@
     // Estado persistente da visão única (sobrevive a re-renders de sincronização)
     let buscaMat = s.buscaMat || '';
     let disciplinaAtivaId = s.disciplinaAtivaId || '';
-    const normTexto = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    let renderCtxAtual = null;
+    let buscaTimer = null;
+    const _cacheNormMat = new Map();
+    const normTexto = v => {
+      const str = String(v || '');
+      if (!str) return '';
+      const cached = _cacheNormMat.get(str);
+      if (cached !== undefined) return cached;
+      const out = str.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+      if (_cacheNormMat.size > 4000) _cacheNormMat.clear();
+      _cacheNormMat.set(str, out);
+      return out;
+    };
+    const GEAR_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.4 1.15.04.01.07.01.11.01H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
 
-    function renderAssuntosPdfs() {
+    function indexarMateriaisDoPlano(listaMat, planoId) {
+      const mapa = new Map();
+      if (!M || !Array.isArray(listaMat) || !listaMat.length) return mapa;
+      const pid = String(planoId);
+      for (let i = 0; i < listaMat.length; i++) {
+        const m = listaMat[i];
+        if (!m || m.excluidoEm || !Array.isArray(m.vinculos)) continue;
+        let vistosTop = null;
+        for (let j = 0; j < m.vinculos.length; j++) {
+          const v = m.vinculos[j];
+          if (!v || v.planoId !== pid) continue;
+          const tid = String(v.topicoId);
+          if (m.vinculos.length > 1) {
+            if (!vistosTop) vistosTop = new Set();
+            if (vistosTop.has(tid)) continue;
+            vistosTop.add(tid);
+          }
+          let arr = mapa.get(tid);
+          if (!arr) { arr = []; mapa.set(tid, arr); }
+          arr.push(m);
+        }
+      }
+      return mapa;
+    }
+
+    function renderLinhasDisciplina(planoAtual, disc, topicosLista, matsPorTopico, cadStatePlano, gsCadernoPlano) {
+      const T = window.Trilha;
+      const pid = String(planoAtual.id);
+      return topicosLista.map(top => {
+        const done = top.status === 'teoria_concluida' || top.status === 'dominado';
+        const materiais = matsPorTopico.get(String(top.id)) || [];
+        const pdfs = [];
+        const videos = [];
+        for (let i = 0; i < materiais.length; i++) {
+          if (materiais[i].url) videos.push(materiais[i]);
+          else pdfs.push(materiais[i]);
+        }
+        const removerVinculo = (mat, rotulo) => '<button type="button" class="mat-pdf-unlink" data-mat-desvincular="' + esc(mat.id) + '" data-plano-id="' + esc(planoAtual.id) + '" data-disc-id="' + esc(disc.id) + '" data-topico-id="' + esc(top.id) + '" aria-label="' + rotulo + ': ' + esc(mat.nome) + '" title="Remover vínculo deste assunto">×</button>';
+
+        const editalRefRaw = top.editalRef || top.origem || materiais.map(m => m.vinculos.find(v => v.planoId === pid && v.topicoId === String(top.id))?.editalRef).find(Boolean) || '';
+        const editalTags = [];
+        if (/TRF\s*2/i.test(editalRefRaw)) editalTags.push('TRF2');
+        if (/IFF/i.test(editalRefRaw)) editalTags.push('IFF');
+        const editalHtml = editalTags.length
+          ? '<span class="mat-edital-tags" title="' + esc(editalRefRaw) + '">' +
+              editalTags.map(tag => '<span class="mat-edital-tag is-' + tag.toLowerCase() + '">' + tag + '</span>').join('') +
+            '</span>'
+          : '';
+
+        const pdfCards = pdfs.map(mat => {
+          const vinculo = mat.vinculos.find(v => v.planoId === pid && v.topicoId === String(top.id));
+          const prog = M.progressoLeitura(vinculo?.leitura || mat);
+          const nPlanos = M.contarPlanosVinculados(mat);
+          const anots = (mat.marcacoes || []).length;
+          const pagInicial = typeof M.paginaInicialDoVinculo === 'function' ? M.paginaInicialDoVinculo(mat, vinculo) : (prog.paginaAtual || 1);
+          const pct = prog.totalPaginas ? Math.max(0, Math.min(100, Number(prog.pct) || 0)) : 0;
+          const statusLeitura = prog.totalPaginas
+            ? (prog.lidas > 0 || prog.paginaAtual > 1
+              ? 'Retomar p. ' + prog.paginaAtual + '/' + prog.totalPaginas + ' (' + pct + '%)'
+              : (pagInicial > 1
+                ? 'Iniciar p. ' + pagInicial + '/' + prog.totalPaginas
+                : prog.totalPaginas + ' págs.'))
+            : (pagInicial > 1 ? 'Abrir p. ' + pagInicial : 'Abrir no leitor');
+          const extrasMeta = [
+            anots ? anots + (anots === 1 ? ' marcação' : ' marcações') : '',
+            nPlanos > 1 ? '<span class="mat-reuse-badge">Em ' + nPlanos + ' planos</span>' : ''
+          ].filter(Boolean);
+          const nbLinkHtml = /^https:\/\/notebook\.google\.com\/notebook\/[\w-]+$/.test(mat.notebook?.url || '')
+            ? '<a class="mat-nb-link mat-pdf-book-nb" target="_blank" rel="noopener noreferrer" href="' + esc(mat.notebook.url) + '">Caderno ↗</a>'
+            : '';
+          const progCls = pct >= 100 ? ' is-complete' : (pct > 0 ? ' is-started' : '');
+          return '<article class="mat-media-card mat-media-pdf mat-pdf-book">' +
+            '<span class="mat-pdf-book-spine" aria-hidden="true"></span>' +
+            '<div class="mat-pdf-book-surface">' +
+              '<button type="button" class="mat-pdf-book-open" data-disc-id="' + esc(disc.id) + '" data-topico-id="' + esc(top.id) + '" data-plano-id="' + esc(planoAtual.id) + '" data-mat-abrir="' + esc(mat.id) + '" data-mat-abrir-pag="' + pagInicial + '" data-mat-sub="' + esc(disc.nome + ' · ' + top.nome) + '" title="' + esc(mat.nome) + '" aria-label="Abrir PDF ' + esc(mat.nome) + ' de ' + esc(top.nome) + '">' +
+                '<span class="mat-pdf-book-head"><span class="mat-pdf-badge">PDF</span></span>' +
+                '<strong class="mat-pdf-book-title">' + esc(mat.nome) + '</strong>' +
+                '<span class="mat-pdf-book-footer">' +
+                  '<small class="mono mat-pdf-book-status">' + statusLeitura + '</small>' +
+                  (extrasMeta.length ? '<small class="mat-pdf-book-extra">' + extrasMeta.join(' · ') + '</small>' : '') +
+                  '<span class="mat-pdf-book-progress' + progCls + '" aria-hidden="true"><span class="mat-pdf-book-progress-bar" style="width:' + pct + '%"></span></span>' +
+                '</span>' +
+              '</button>' +
+              removerVinculo(mat, 'Desvincular PDF') +
+              nbLinkHtml +
+            '</div>' +
+          '</article>';
+        }).join('');
+
+        const renderVideoChip = (mat) => {
+          const vinculo = mat.vinculos.find(v => v.planoId === pid && v.topicoId === String(top.id));
+          const url = M.urlMaterialSegura(mat.url);
+          const cobertura = vinculo?.tipo === 'videoaula' ? (vinculo.cobertura || 'direta') : '';
+          const tipo = cobertura === 'modulo' ? 'Módulo' : cobertura === 'parcial' ? 'Cobertura parcial' : cobertura === 'direta' ? 'Aula direta' : 'Link';
+          const badgeCls = cobertura === 'modulo' ? ' is-modulo' : cobertura === 'parcial' ? ' is-parcial' : cobertura === 'direta' ? ' is-video' : '';
+          const recorteLine = vinculo?.recorte ? '<div class="mat-video-nota">' + esc(vinculo.recorte) + '</div>' : '';
+          const conteudo = '<span class="mat-pdf-badge' + badgeCls + '">' + tipo + '</span><span class="mat-pdf-chip-info"><strong>' + esc(mat.nome) + '</strong><small>' +
+            (url ? 'Abrir em nova aba ↗' : 'Endereço indisponível') + '</small></span>';
+          const extras = Array.isArray(vinculo?.aulasExtras) ? vinculo.aulasExtras.filter(x => x && M.urlMaterialSegura(x.url)) : [];
+          const extrasHtml = extras.length
+            ? '<details class="mat-video-extras"><summary>+ ' + extras.length + (extras.length === 1 ? ' aula complementar' : ' aulas deste tópico') + '</summary><div class="mat-video-extras-lista">' +
+                extras.map(ex => '<a href="' + esc(M.urlMaterialSegura(ex.url)) + '" target="_blank" rel="noopener noreferrer">' + esc(ex.titulo) + ' ↗</a>').join('') +
+              '</div></details>'
+            : '';
+          return '<div class="mat-media-card mat-media-video">' +
+            '<div class="mat-pdf-chip-wrap">' +
+            (url ? '<a class="mat-pdf-chip mat-link-chip" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer" aria-label="Assistir ' + esc(mat.nome) + ' de ' + esc(top.nome) + ' (abre em nova aba)">' + conteudo + '</a>' :
+              '<span class="mat-pdf-chip">' + conteudo + '</span>') +
+            removerVinculo(mat, 'Desvincular ' + tipo.toLowerCase()) + '</div>' +
+            recorteLine + extrasHtml +
+          '</div>';
+        };
+
+        let videoColHtml = '';
+        if (videos.length > 0) {
+          const primeiro = renderVideoChip(videos[0]);
+          const restantes = videos.slice(1);
+          const acordeaoRestantes = restantes.length
+            ? '<details class="mat-video-extras"><summary>+ ' + restantes.length + (restantes.length === 1 ? ' aula deste tópico' : ' aulas deste tópico') + '</summary><div class="mat-video-extras-cards">' +
+                restantes.map(renderVideoChip).join('') +
+              '</div></details>'
+            : '';
+          videoColHtml = '<div class="mat-teoria-col mat-teoria-col-video">' + primeiro + acordeaoRestantes + '</div>';
+        } else {
+          const notaSemVideo = top.semVideoNota || pdfs.map(m => m.vinculos.find(v => v.planoId === pid && v.topicoId === String(top.id))?.semVideoNota).find(Boolean) || '';
+          if (notaSemVideo) {
+            videoColHtml = '<div class="mat-teoria-col mat-teoria-col-video"><p class="mat-sem-video-nota">' + esc(notaSemVideo) + '</p></div>';
+          }
+        }
+
+        const pdfColHtml = pdfCards ? '<div class="mat-teoria-col mat-teoria-col-pdf">' + pdfCards + '</div>' : '';
+        const teoriaHtml = (pdfColHtml || videoColHtml)
+          ? '<div class="mat-teoria-grid' + (pdfColHtml && videoColHtml ? ' has-two-cols' : '') + '">' + pdfColHtml + videoColHtml + '</div>'
+          : '';
+
+        const statusTxt = done ? 'Concluído' : (top.status === 'em_curso' ? 'Em andamento' : 'Pendente');
+        const op = T && typeof T.opcoesTopico === 'function' && cadStatePlano
+          ? T.opcoesTopico(cadStatePlano, disc.id, disc.nome, top.id, top.nome, gsCadernoPlano)
+          : null;
+        const sub0 = op && op.subtopicos && op.subtopicos[0];
+        const allLinks = (sub0 && sub0.links) || [];
+        const vids = [];
+        const plats = [];
+        for (let i = 0; i < allLinks.length; i++) {
+          const lnk = allLinks[i];
+          const href = T && T.urlSegura ? T.urlSegura(lnk.url) : '';
+          if (!href) continue;
+          if (lnk.formato === 'video_comentado') vids.push({ lnk, href });
+          else plats.push({ lnk, href, prov: T && T.provedor ? T.provedor(lnk) : '' });
+        }
+        const gearBtn = '<button type="button" class="mat-topic-gear-btn" data-mat-resolver data-plano-id="' + esc(planoAtual.id) + '" data-disc-id="' + esc(disc.id) + '" data-disc-nome="' + esc(disc.nome) + '" data-topico-id="' + esc(top.id) + '" data-topico-nome="' + esc(top.nome) + '" title="Configurar links, materiais e praticar com IA" aria-label="Configurar links, materiais e questões de ' + esc(top.nome) + '">' + GEAR_SVG + '</button>';
+        const videosHtml = vids.length ? '<div class="mat-topic-video-strip' + (vids.length > 1 ? ' is-multi' : '') + '">' + vids.slice(0, 2).map(v => {
+          const info = T && typeof T.infoVideo === 'function' ? T.infoVideo(v.href, v.lnk.nome || '', v.lnk) : { thumb: '', embedUrl: '', inicioTexto: '', duracaoTexto: '', tituloLimpo: v.lnk.nome || 'Vídeo de questões' };
+          const tit = info.tituloLimpo || v.lnk.nome || 'Vídeo de questões';
+          const badge = info.inicioTexto ? ('▶ ' + info.inicioTexto) : info.duracaoTexto;
+          const meta = [info.inicioTexto ? ('Começar em ' + info.inicioTexto) : '', info.duracaoTexto ? ('Duração ' + info.duracaoTexto) : ''].filter(Boolean).join(' · ');
+          const inner = (info.thumb ? '<img class="mat-topic-video-thumb" src="' + esc(info.thumb) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">' : '') +
+            '<span class="mat-topic-video-play" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span>' +
+            (badge ? '<span class="mat-topic-video-tempo">' + esc(badge) + '</span>' : '');
+          return info.embedUrl
+            ? '<button type="button" class="mat-topic-video-mini" data-mat-vd-embed="' + esc(info.embedUrl) + '" data-mat-vd-href="' + esc(v.href) + '" data-mat-vd-titulo="' + esc(tit) + '" data-mat-vd-disc="' + esc(disc.nome) + '" data-mat-vd-meta="' + esc(meta) + '" title="' + esc(tit) + '" aria-label="Assistir ' + esc(tit) + '">' + inner + '</button>'
+            : '<a class="mat-topic-video-mini" href="' + esc(v.href) + '" target="_blank" rel="noopener noreferrer" title="' + esc(tit) + '" aria-label="Abrir vídeo ' + esc(tit) + '">' + inner + '</a>';
+        }).join('') + (vids.length > 2 ? '<button type="button" class="mat-topic-video-more" data-mat-resolver data-plano-id="' + esc(planoAtual.id) + '" data-disc-id="' + esc(disc.id) + '" data-disc-nome="' + esc(disc.nome) + '" data-topico-id="' + esc(top.id) + '" data-topico-nome="' + esc(top.nome) + '" title="Ver todos os vídeos">+' + (vids.length - 2) + '</button>' : '') + '</div>' : '';
+        const platsHtml = plats.length ? '<div class="mat-topic-plat-row">' + plats.map(p => {
+          const tip = T && T.dicaLink ? T.dicaLink(p.lnk) : nomePlataforma(p.prov, p.lnk.nome);
+          return '<a class="mat-topic-plat-btn" href="' + esc(p.href) + '" target="_blank" rel="noopener noreferrer" title="' + esc(tip) + '" aria-label="' + esc(nomePlataforma(p.prov, p.lnk.nome)) + ' — ' + esc(top.nome) + '">' + logoPlataforma(p.prov) + '</a>';
+        }).join('') + '</div>' : '';
+        return '<div class="mat-topic-row' + (done ? ' is-done' : '') + '">' +
+          '<label class="mat-check-wrap"><input type="checkbox" class="mat-check" data-mat-check data-plano-id="' + esc(planoAtual.id) + '" data-disc-id="' + esc(disc.id) + '" data-topico-id="' + esc(top.id) + '" aria-label="Marcar ' + esc(top.nome) + ' como concluído"' + (done ? ' checked' : '') + '></label>' +
+          '<div class="mat-topic-main">' +
+            '<div class="mat-topic-head-line"><div class="mat-topic-title">' + esc(top.nome) + '</div>' + editalHtml + '</div>' +
+            '<div class="mat-topic-sub">' + statusTxt + '</div>' +
+            teoriaHtml +
+          '</div>' +
+          '<div class="mat-topic-actions mat-topic-actions-direto">' +
+            videosHtml +
+            platsHtml +
+            '<div class="mat-topic-gear-row">' + gearBtn + '</div>' +
+          '</div></div>';
+      }).join('');
+    }
+
+    function hidratarDisciplinaEl(det) {
+      if (!det || !renderCtxAtual) return;
+      const body = det.querySelector('.mat-disc-body[data-mat-lazy="1"]');
+      if (!body) return;
+      const entry = renderCtxAtual.visiveisPorId.get(det.dataset.matDiscId);
+      if (!entry) return;
+      const rows = renderLinhasDisciplina(
+        renderCtxAtual.planoAtual,
+        entry.disc,
+        entry.topicosFiltrados,
+        renderCtxAtual.matsPorTopico,
+        renderCtxAtual.cadStatePlano,
+        renderCtxAtual.gsCadernoPlano
+      );
+      body.removeAttribute('data-mat-lazy');
+      body.innerHTML = rows || '<p class="sub">Sem tópicos cadastrados nesta disciplina.</p>';
+    }
+
+    function atualizarIndiceAtivo(indexHost, idAtivo) {
+      if (!indexHost) return;
+      indexHost.querySelectorAll('[data-mat-ir-disc]').forEach(b => b.classList.toggle('is-active', b.dataset.matIrDisc === idAtivo));
+    }
+
+    function renderAssuntosPdfs(filtrar = false) {
+      if (buscaTimer !== null) { clearTimeout(buscaTimer); buscaTimer = null; }
       const host = root.querySelector('#mat-topicos-raiz');
       const planosHost = root.querySelector('#qia-planos');
       if (!host) return;
@@ -1060,11 +1293,14 @@
       if (!planos.length) {
         host.innerHTML = '<div class="estudo-vazio"><strong>Comece pelo seu plano</strong><p>Escolha um edital na aba Planos para organizar seus PDFs e praticar questões por assunto.</p></div>';
         planosHost.innerHTML = '';
+        renderCtxAtual = null;
         return;
       }
       const planoAtual = planos.find(p => p.id === planoSelecionadoId) || planos[0];
       planoSelecionadoId = planoAtual.id;
       const listaMat = ctx.materiais ? ctx.materiais() : [];
+      const anterior = filtrar === true && renderCtxAtual?.planoAtual === planoAtual ? renderCtxAtual : null;
+      const matsPorTopico = anterior ? anterior.matsPorTopico : indexarMateriaisDoPlano(listaMat, planoAtual.id);
       const coresPadrao = ['#2454D6', '#7C3AED', '#2E7D68', '#D97706', '#0891B2', '#DC2626'];
       const discs = (planoAtual.disciplinas || []).filter(d => d && d.id !== 'ORF');
 
@@ -1098,7 +1334,175 @@
         const selPlano = host.querySelector('[data-mat-plano-select]');
         if (selPlano) selPlano.onchange = () => { planoSelecionadoId = selPlano.value; s.planoSelecionadoId = planoSelecionadoId; disciplinaAtivaId = ''; s.disciplinaAtivaId = ''; renderAssuntosPdfs(); };
         const inputBusca = host.querySelector('[data-mat-busca]');
-        if (inputBusca) inputBusca.oninput = () => { buscaMat = inputBusca.value; s.buscaMat = buscaMat; renderAssuntosPdfs(); };
+        if (inputBusca) inputBusca.oninput = () => {
+          buscaMat = inputBusca.value;
+          s.buscaMat = buscaMat;
+          // Agrupa as primeiras teclas, que em geral correspondem a quase todo o plano.
+          // Termos específicos e limpeza da busca não precisam esperar outro quadro.
+          if (buscaTimer !== null) { clearTimeout(buscaTimer); buscaTimer = null; }
+          const tamanho = buscaMat.trim().length;
+          if (!tamanho || tamanho >= 3) { renderAssuntosPdfs(true); return; }
+          buscaTimer = setTimeout(() => { buscaTimer = null; if (ativo()) renderAssuntosPdfs(true); }, 80);
+        };
+
+        const idxHostDeleg = host.querySelector('[data-mat-index-lista]');
+        const lstHostDeleg = host.querySelector('[data-mat-disc-lista]');
+
+        if (idxHostDeleg) {
+          idxHostDeleg.addEventListener('click', (ev) => {
+            const btn = ev.target.closest('[data-mat-ir-disc]');
+            if (!btn) return;
+            const id = btn.dataset.matIrDisc;
+            disciplinaAtivaId = id;
+            s.disciplinaAtivaId = id;
+            if (buscaMat) {
+              buscaMat = '';
+              s.buscaMat = '';
+              const inputBuscaEl = host.querySelector('[data-mat-busca]');
+              if (inputBuscaEl) inputBuscaEl.value = '';
+              renderAssuntosPdfs();
+            } else {
+              atualizarIndiceAtivo(idxHostDeleg, id);
+              const alvoEl = lstHostDeleg.querySelector('[data-mat-disc-id="' + CSS.escape(id) + '"]');
+              if (alvoEl) {
+                lstHostDeleg.querySelectorAll('.mat-disc-card[open]').forEach(d => { if (d !== alvoEl) d.open = false; });
+                hidratarDisciplinaEl(alvoEl);
+                alvoEl.open = true;
+              } else {
+                renderAssuntosPdfs();
+              }
+            }
+            const alvoFinal = lstHostDeleg.querySelector('[data-mat-disc-id="' + CSS.escape(id) + '"]');
+            if (alvoFinal) alvoFinal.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          });
+        }
+
+        if (lstHostDeleg) {
+          lstHostDeleg.addEventListener('toggle', (ev) => {
+            const det = ev.target;
+            if (!det || !det.classList || !det.classList.contains('mat-disc-card')) return;
+            if (det.open) {
+              hidratarDisciplinaEl(det);
+              if (!buscaMat) {
+                disciplinaAtivaId = det.dataset.matDiscId;
+                s.disciplinaAtivaId = disciplinaAtivaId;
+                atualizarIndiceAtivo(idxHostDeleg, disciplinaAtivaId);
+              }
+            }
+          }, true);
+
+          lstHostDeleg.addEventListener('change', (ev) => {
+            const chk = ev.target.closest('[data-mat-check]');
+            if (!chk) return;
+            const concluido = !!chk.checked;
+            if (typeof ctx.alternarTopicoConcluido === 'function') {
+              ctx.alternarTopicoConcluido(chk.dataset.planoId, chk.dataset.discId, chk.dataset.topicoId, concluido);
+            }
+            const row = chk.closest('.mat-topic-row');
+            if (row) {
+              row.classList.toggle('is-done', concluido);
+              const sub = row.querySelector('.mat-topic-sub');
+              if (sub) sub.textContent = concluido ? 'Concluído' : 'Em andamento';
+            }
+            const card = chk.closest('.mat-disc-card');
+            const entry = card && renderCtxAtual && renderCtxAtual.visiveisPorId.get(card.dataset.matDiscId);
+            if (card && entry) {
+              const concluidos = entry.topicosAll.filter(t => t.status === 'teoria_concluida' || t.status === 'dominado').length;
+              const infoSmall = card.querySelector('.mat-disc-head-info small');
+              if (infoSmall) infoSmall.textContent = concluidos + '/' + entry.topicosAll.length + ' tópicos concluídos · ' + entry.resumoMidia;
+            }
+          });
+
+          lstHostDeleg.addEventListener('click', (ev) => {
+            const btnPdf = ev.target.closest('[data-mat-add-pdf]');
+            if (btnPdf) {
+              abrirModalPdf({
+                planoId: btnPdf.dataset.planoId,
+                disciplinaId: btnPdf.dataset.discId,
+                disciplinaNome: btnPdf.dataset.discNome,
+                topicoId: btnPdf.dataset.topicoId,
+                topicoNome: btnPdf.dataset.topicoNome
+              });
+              return;
+            }
+            const btnVid = ev.target.closest('[data-mat-add-video]');
+            if (btnVid) {
+              abrirModalVideo({
+                planoId: btnVid.dataset.planoId,
+                disciplinaId: btnVid.dataset.discId,
+                disciplinaNome: btnVid.dataset.discNome,
+                topicoId: btnVid.dataset.topicoId,
+                topicoNome: btnVid.dataset.topicoNome
+              });
+              return;
+            }
+            const btnEmbed = ev.target.closest('[data-mat-vd-embed]');
+            if (btnEmbed) {
+              abrirVideoDireto({
+                embedUrl: btnEmbed.dataset.matVdEmbed,
+                href: btnEmbed.dataset.matVdHref,
+                titulo: btnEmbed.dataset.matVdTitulo,
+                disciplinaNome: btnEmbed.dataset.matVdDisc,
+                meta: btnEmbed.dataset.matVdMeta
+              });
+              return;
+            }
+            const btnResolver = ev.target.closest('[data-mat-resolver]');
+            if (btnResolver) {
+              abrirModalQuestoes({
+                planoId: btnResolver.dataset.planoId,
+                disciplinaId: btnResolver.dataset.discId,
+                disciplinaNome: btnResolver.dataset.discNome,
+                topicoId: btnResolver.dataset.topicoId,
+                topicoNome: btnResolver.dataset.topicoNome
+              });
+              return;
+            }
+            const btnAbrir = ev.target.closest('[data-mat-abrir]');
+            if (btnAbrir) {
+              ev.preventDefault();
+              ev.stopPropagation();
+              if (btnAbrir.dataset.discId) {
+                disciplinaAtivaId = btnAbrir.dataset.discId;
+                s.disciplinaAtivaId = disciplinaAtivaId;
+              }
+              const mat = (ctx.materiais ? ctx.materiais() : []).find(x => x && x.id === btnAbrir.dataset.matAbrir);
+              if (!mat || mat.url || !window.GabariteiPdfReader) return;
+              const pagAlvo = parseInt(btnAbrir.dataset.matAbrirPag, 10) || undefined;
+              window.GabariteiPdfReader.abrir({
+                material: mat,
+                vinculo: mat.vinculos.find(v => v.planoId === btnAbrir.dataset.planoId && v.topicoId === btnAbrir.dataset.topicoId),
+                pagina: pagAlvo,
+                subtitulo: btnAbrir.dataset.matSub || '',
+                autorizarDrive: ctx.autorizarDrive,
+                onNotificar: ctx.notificar,
+                onSalvarEstado: () => {
+                  if (typeof ctx.salvarEstado === 'function') ctx.salvarEstado();
+                  renderAssuntosPdfs();
+                  atualizarPillDrive();
+                },
+                onEnviarNotebook: file => abrirNotebookComArquivo(file, mat)
+              }).catch(err => ctx.notificar?.(err.message || 'Não foi possível abrir o PDF.', 'erro'));
+              return;
+            }
+            const btnDesv = ev.target.closest('[data-mat-desvincular]');
+            if (btnDesv) {
+              const mat = (ctx.materiais ? ctx.materiais() : []).find(x => x && x.id === btnDesv.dataset.matDesvincular);
+              if (!mat || !M) return;
+              const { vinculos, atualizadoEm } = mat;
+              M.desvincularMaterial(mat, { planoId: btnDesv.dataset.planoId, disciplinaId: btnDesv.dataset.discId, topicoId: btnDesv.dataset.topicoId });
+              try {
+                ctx.salvarEstado();
+              } catch (err) {
+                Object.assign(mat, { vinculos, atualizadoEm });
+                ctx.notificar?.(err.message, 'erro');
+                return;
+              }
+              renderAssuntosPdfs();
+              if (typeof ctx.notificar === 'function') ctx.notificar('Vínculo removido. O material segue disponível na biblioteca.', 'sucesso');
+            }
+          });
+        }
       } else {
         const selPlano = host.querySelector('[data-mat-plano-select]');
         if (selPlano && selPlano.value !== planoAtual.id) selPlano.value = planoAtual.id;
@@ -1108,6 +1512,7 @@
       const listHost = host.querySelector('[data-mat-disc-lista]');
 
       const visiveis = [];
+      const visiveisPorId = new Map();
       discs.forEach((disc, idx) => {
         const topicosAll = (disc.topicos || []).filter(t => t && !t.orfao);
         const matchDisc = buscando && normTexto(disc.nome).includes(termo);
@@ -1115,36 +1520,41 @@
           ? topicosAll.filter(top => {
               if (matchDisc) return true;
               if (normTexto(top.nome).includes(termo)) return true;
-              const materiais = M ? M.materiaisDoTopico(listaMat, planoAtual.id, disc.id, top.id) : [];
+              const materiais = matsPorTopico.get(String(top.id)) || [];
               return materiais.some(mat => normTexto(mat.nome).includes(termo));
             })
           : topicosAll;
         if (!buscando || topicosFiltrados.length > 0 || matchDisc) {
-          visiveis.push({ disc, idx, topicosAll, topicosFiltrados });
+          let totalPdfsDisc = 0;
+          let totalVideosDisc = 0;
+          for (let i = 0; i < topicosAll.length; i++) {
+            const mats = matsPorTopico.get(String(topicosAll[i].id)) || [];
+            for (let j = 0; j < mats.length; j++) {
+              if (mats[j].url) totalVideosDisc++;
+              else totalPdfsDisc++;
+            }
+          }
+          const resumoMidia = totalPdfsDisc + (totalPdfsDisc === 1 ? ' PDF' : ' PDFs') +
+            (totalVideosDisc > 0 ? ' · ' + totalVideosDisc + (totalVideosDisc === 1 ? ' aula/link' : ' aulas/links') : (totalPdfsDisc === 1 ? ' vinculado' : ' vinculados'));
+          const entry = { disc, idx, topicosAll, topicosFiltrados, resumoMidia };
+          visiveis.push(entry);
+          visiveisPorId.set(disc.id, entry);
         }
       });
 
       if (indexHost) {
-        indexHost.innerHTML = discs.map(disc => {
-          const qtd = (disc.topicos || []).filter(t => t && !t.orfao).length;
-          const ativa = disc.id === disciplinaAtivaId;
-          return '<button type="button" class="mat-disc-index-item' + (ativa ? ' is-active' : '') + '" data-mat-ir-disc="' + esc(disc.id) + '">' +
-            '<span>' + esc(disc.nome) + '</span><small>' + qtd + '</small></button>';
-        }).join('');
-        indexHost.querySelectorAll('[data-mat-ir-disc]').forEach(btn => {
-          btn.onclick = () => {
-            const id = btn.dataset.matIrDisc;
-            disciplinaAtivaId = id;
-            if (buscaMat) {
-              buscaMat = '';
-              const inputBusca = host.querySelector('[data-mat-busca]');
-              if (inputBusca) inputBusca.value = '';
-            }
-            renderAssuntosPdfs();
-            const alvoEl = listHost.querySelector('[data-mat-disc-id="' + CSS.escape(id) + '"]');
-            if (alvoEl) alvoEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          };
-        });
+        const chaveIndice = planoAtual.id + ':' + discs.map(d => d.id + '=' + ((d.topicos || []).filter(t => t && !t.orfao).length)).join('|');
+        if (indexHost.dataset.matIdxKey !== chaveIndice) {
+          indexHost.dataset.matIdxKey = chaveIndice;
+          indexHost.innerHTML = discs.map(disc => {
+            const qtd = (disc.topicos || []).filter(t => t && !t.orfao).length;
+            const ativa = disc.id === disciplinaAtivaId;
+            return '<button type="button" class="mat-disc-index-item' + (ativa ? ' is-active' : '') + '" data-mat-ir-disc="' + esc(disc.id) + '">' +
+              '<span>' + esc(disc.nome) + '</span><small>' + qtd + '</small></button>';
+          }).join('');
+        } else {
+          atualizarIndiceAtivo(indexHost, disciplinaAtivaId);
+        }
       }
 
       const primeiraVisivelId = visiveis[0] ? visiveis[0].disc.id : '';
@@ -1153,290 +1563,27 @@
       if (!visiveis.length) {
         listHost.innerHTML = '<div class="card estudo-vazio"><strong>Nenhum resultado encontrado</strong><p>Tente outro termo para buscar por disciplina, tópico ou material vinculado.</p></div>';
         planosHost.innerHTML = '';
+        renderCtxAtual = null;
         return;
       }
 
-      const cadStatePlano = typeof ctx.estadoCaderno === 'function' ? ctx.estadoCaderno(planoAtual.id) : null;
-      const gsCadernoPlano = window.Trilha && typeof window.Trilha.grupos === 'function' && cadStatePlano && cadStatePlano.plano ? window.Trilha.grupos(cadStatePlano) : null;
-      listHost.innerHTML = visiveis.map(({ disc, idx, topicosAll, topicosFiltrados }) => {
+      const cadStatePlano = anterior ? anterior.cadStatePlano : (typeof ctx.estadoCaderno === 'function' ? ctx.estadoCaderno(planoAtual.id) : null);
+      const gsCadernoPlano = anterior ? anterior.gsCadernoPlano : (window.Trilha && typeof window.Trilha.grupos === 'function' && cadStatePlano && cadStatePlano.plano ? window.Trilha.grupos(cadStatePlano) : null);
+      renderCtxAtual = { planoId: planoAtual.id, planoAtual, visiveisPorId, matsPorTopico, cadStatePlano, gsCadernoPlano };
+
+      listHost.innerHTML = visiveis.map(({ disc, idx, topicosAll, topicosFiltrados, resumoMidia }) => {
         const cor = disc.cor || coresPadrao[idx % coresPadrao.length];
         const concluidos = topicosAll.filter(t => t.status === 'teoria_concluida' || t.status === 'dominado').length;
-        let totalPdfsDisc = 0;
-        let totalVideosDisc = 0;
-        topicosAll.forEach(top => {
-          const mats = M ? M.materiaisDoTopico(listaMat, planoAtual.id, disc.id, top.id) : [];
-          totalPdfsDisc += mats.filter(m => !m.url).length;
-          totalVideosDisc += mats.filter(m => !!m.url).length;
-        });
         const expandida = buscando || disc.id === abertaPadraoId;
+        const bodyHtml = expandida
+          ? '<div class="mat-disc-body">' + (renderLinhasDisciplina(planoAtual, disc, topicosFiltrados, matsPorTopico, cadStatePlano, gsCadernoPlano) || '<p class="sub">Sem tópicos cadastrados nesta disciplina.</p>') + '</div>'
+          : '<div class="mat-disc-body" data-mat-lazy="1"></div>';
 
-        const rows = topicosFiltrados.map(top => {
-          const done = top.status === 'teoria_concluida' || top.status === 'dominado';
-          const materiais = M ? M.materiaisDoTopico(listaMat, planoAtual.id, disc.id, top.id) : [];
-          const pdfs = materiais.filter(m => !m.url);
-          const videos = materiais.filter(m => !!m.url);
-          const removerVinculo = (mat, rotulo) => '<button type="button" class="mat-pdf-unlink" data-mat-desvincular="' + esc(mat.id) + '" data-plano-id="' + esc(planoAtual.id) + '" data-disc-id="' + esc(disc.id) + '" data-topico-id="' + esc(top.id) + '" aria-label="' + rotulo + ': ' + esc(mat.nome) + '" title="Remover vínculo deste assunto">×</button>';
-
-          const editalRefRaw = top.editalRef || top.origem || materiais.map(m => m.vinculos.find(v => v.planoId === planoAtual.id && v.topicoId === top.id)?.editalRef).find(Boolean) || '';
-          const editalTags = [];
-          if (/TRF\s*2/i.test(editalRefRaw)) editalTags.push('TRF2');
-          if (/IFF/i.test(editalRefRaw)) editalTags.push('IFF');
-          const editalHtml = editalTags.length
-            ? '<span class="mat-edital-tags" title="' + esc(editalRefRaw) + '">' +
-                editalTags.map(tag => '<span class="mat-edital-tag is-' + tag.toLowerCase() + '">' + tag + '</span>').join('') +
-              '</span>'
-            : '';
-
-          const pdfCards = pdfs.map(mat => {
-            const vinculo = mat.vinculos.find(v => v.planoId === planoAtual.id && v.topicoId === top.id);
-            const prog = M.progressoLeitura(vinculo?.leitura || mat);
-            const nPlanos = M.contarPlanosVinculados(mat);
-            const anots = (mat.marcacoes || []).length;
-            const pagInicial = typeof M.paginaInicialDoVinculo === 'function' ? M.paginaInicialDoVinculo(mat, vinculo) : (prog.paginaAtual || 1);
-            const pct = prog.totalPaginas ? Math.max(0, Math.min(100, Number(prog.pct) || 0)) : 0;
-            const statusLeitura = prog.totalPaginas
-              ? (prog.lidas > 0 || prog.paginaAtual > 1
-                ? 'Retomar p. ' + prog.paginaAtual + '/' + prog.totalPaginas + ' (' + pct + '%)'
-                : (pagInicial > 1
-                  ? 'Iniciar p. ' + pagInicial + '/' + prog.totalPaginas
-                  : prog.totalPaginas + ' págs.'))
-              : (pagInicial > 1 ? 'Abrir p. ' + pagInicial : 'Abrir no leitor');
-            const extrasMeta = [
-              anots ? anots + (anots === 1 ? ' marcação' : ' marcações') : '',
-              nPlanos > 1 ? '<span class="mat-reuse-badge">Em ' + nPlanos + ' planos</span>' : ''
-            ].filter(Boolean);
-            const nbLinkHtml = /^https:\/\/notebook\.google\.com\/notebook\/[\w-]+$/.test(mat.notebook?.url || '')
-              ? '<a class="mat-nb-link mat-pdf-book-nb" target="_blank" rel="noopener noreferrer" href="' + esc(mat.notebook.url) + '">Caderno ↗</a>'
-              : '';
-            const progCls = pct >= 100 ? ' is-complete' : (pct > 0 ? ' is-started' : '');
-            return '<article class="mat-media-card mat-media-pdf mat-pdf-book">' +
-              '<span class="mat-pdf-book-spine" aria-hidden="true"></span>' +
-              '<div class="mat-pdf-book-surface">' +
-                '<button type="button" class="mat-pdf-book-open" data-disc-id="' + esc(disc.id) + '" data-topico-id="' + esc(top.id) + '" data-plano-id="' + esc(planoAtual.id) + '" data-mat-abrir="' + esc(mat.id) + '" data-mat-abrir-pag="' + pagInicial + '" data-mat-sub="' + esc(disc.nome + ' · ' + top.nome) + '" title="' + esc(mat.nome) + '" aria-label="Abrir PDF ' + esc(mat.nome) + ' de ' + esc(top.nome) + '">' +
-                  '<span class="mat-pdf-book-head"><span class="mat-pdf-badge">PDF</span></span>' +
-                  '<strong class="mat-pdf-book-title">' + esc(mat.nome) + '</strong>' +
-                  '<span class="mat-pdf-book-footer">' +
-                    '<small class="mono mat-pdf-book-status">' + statusLeitura + '</small>' +
-                    (extrasMeta.length ? '<small class="mat-pdf-book-extra">' + extrasMeta.join(' · ') + '</small>' : '') +
-                    '<span class="mat-pdf-book-progress' + progCls + '" aria-hidden="true"><span class="mat-pdf-book-progress-bar" style="width:' + pct + '%"></span></span>' +
-                  '</span>' +
-                '</button>' +
-                removerVinculo(mat, 'Desvincular PDF') +
-                nbLinkHtml +
-              '</div>' +
-            '</article>';
-          }).join('');
-
-          const renderVideoChip = (mat) => {
-            const vinculo = mat.vinculos.find(v => v.planoId === planoAtual.id && v.topicoId === top.id);
-            const url = M.urlMaterialSegura(mat.url);
-            const cobertura = vinculo?.tipo === 'videoaula' ? (vinculo.cobertura || 'direta') : '';
-            const tipo = cobertura === 'modulo' ? 'Módulo' : cobertura === 'parcial' ? 'Cobertura parcial' : cobertura === 'direta' ? 'Aula direta' : 'Link';
-            const badgeCls = cobertura === 'modulo' ? ' is-modulo' : cobertura === 'parcial' ? ' is-parcial' : cobertura === 'direta' ? ' is-video' : '';
-            const recorteLine = vinculo?.recorte ? '<div class="mat-video-nota">' + esc(vinculo.recorte) + '</div>' : '';
-            const conteudo = '<span class="mat-pdf-badge' + badgeCls + '">' + tipo + '</span><span class="mat-pdf-chip-info"><strong>' + esc(mat.nome) + '</strong><small>' +
-              (url ? 'Abrir em nova aba ↗' : 'Endereço indisponível') + '</small></span>';
-            const extras = Array.isArray(vinculo?.aulasExtras) ? vinculo.aulasExtras.filter(x => x && M.urlMaterialSegura(x.url)) : [];
-            const extrasHtml = extras.length
-              ? '<details class="mat-video-extras"><summary>+ ' + extras.length + (extras.length === 1 ? ' aula complementar' : ' aulas deste tópico') + '</summary><div class="mat-video-extras-lista">' +
-                  extras.map(ex => '<a href="' + esc(M.urlMaterialSegura(ex.url)) + '" target="_blank" rel="noopener noreferrer">' + esc(ex.titulo) + ' ↗</a>').join('') +
-                '</div></details>'
-              : '';
-            return '<div class="mat-media-card mat-media-video">' +
-              '<div class="mat-pdf-chip-wrap">' +
-              (url ? '<a class="mat-pdf-chip mat-link-chip" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer" aria-label="Assistir ' + esc(mat.nome) + ' de ' + esc(top.nome) + ' (abre em nova aba)">' + conteudo + '</a>' :
-                '<span class="mat-pdf-chip">' + conteudo + '</span>') +
-              removerVinculo(mat, 'Desvincular ' + tipo.toLowerCase()) + '</div>' +
-              recorteLine + extrasHtml +
-            '</div>';
-          };
-
-          let videoColHtml = '';
-          if (videos.length > 0) {
-            const primeiro = renderVideoChip(videos[0]);
-            const restantes = videos.slice(1);
-            const acordeaoRestantes = restantes.length
-              ? '<details class="mat-video-extras"><summary>+ ' + restantes.length + (restantes.length === 1 ? ' aula deste tópico' : ' aulas deste tópico') + '</summary><div class="mat-video-extras-cards">' +
-                  restantes.map(renderVideoChip).join('') +
-                '</div></details>'
-              : '';
-            videoColHtml = '<div class="mat-teoria-col mat-teoria-col-video">' + primeiro + acordeaoRestantes + '</div>';
-          } else {
-            const notaSemVideo = top.semVideoNota || pdfs.map(m => m.vinculos.find(v => v.planoId === planoAtual.id && v.topicoId === top.id)?.semVideoNota).find(Boolean) || '';
-            if (notaSemVideo) {
-              videoColHtml = '<div class="mat-teoria-col mat-teoria-col-video"><p class="mat-sem-video-nota">' + esc(notaSemVideo) + '</p></div>';
-            }
-          }
-
-          const pdfColHtml = pdfCards ? '<div class="mat-teoria-col mat-teoria-col-pdf">' + pdfCards + '</div>' : '';
-          const teoriaHtml = (pdfColHtml || videoColHtml)
-            ? '<div class="mat-teoria-grid' + (pdfColHtml && videoColHtml ? ' has-two-cols' : '') + '">' + pdfColHtml + videoColHtml + '</div>'
-            : '';
-
-          const statusTxt = done ? 'Concluído' : (top.status === 'em_curso' ? 'Em andamento' : 'Pendente');
-          return '<div class="mat-topic-row' + (done ? ' is-done' : '') + '">' +
-            '<label class="mat-check-wrap"><input type="checkbox" class="mat-check" data-mat-check data-plano-id="' + esc(planoAtual.id) + '" data-disc-id="' + esc(disc.id) + '" data-topico-id="' + esc(top.id) + '" aria-label="Marcar ' + esc(top.nome) + ' como concluído"' + (done ? ' checked' : '') + '></label>' +
-            '<div class="mat-topic-main">' +
-              '<div class="mat-topic-head-line"><div class="mat-topic-title">' + esc(top.nome) + '</div>' + editalHtml + '</div>' +
-              '<div class="mat-topic-sub">' + statusTxt + '</div>' +
-              teoriaHtml +
-            '</div>' +
-            (() => {
-              const T = window.Trilha;
-              const cadState = cadStatePlano;
-              const op = T && typeof T.opcoesTopico === 'function' && cadState
-                ? T.opcoesTopico(cadState, disc.id, disc.nome, top.id, top.nome, gsCadernoPlano)
-                : null;
-              const sub0 = op && op.subtopicos && op.subtopicos[0];
-              const allLinks = (sub0 && sub0.links) || [];
-              const vids = [];
-              const plats = [];
-              allLinks.forEach(lnk => {
-                const href = T && T.urlSegura ? T.urlSegura(lnk.url) : '';
-                if (!href) return;
-                if (lnk.formato === 'video_comentado') vids.push({ lnk, href });
-                else plats.push({ lnk, href, prov: T && T.provedor ? T.provedor(lnk) : '' });
-              });
-              const gearSvg = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.4 1.15.04.01.07.01.11.01H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
-              const gearBtn = '<button type="button" class="mat-topic-gear-btn" data-mat-resolver data-plano-id="' + esc(planoAtual.id) + '" data-disc-id="' + esc(disc.id) + '" data-disc-nome="' + esc(disc.nome) + '" data-topico-id="' + esc(top.id) + '" data-topico-nome="' + esc(top.nome) + '" title="Configurar links, materiais e praticar com IA" aria-label="Configurar links, materiais e questões de ' + esc(top.nome) + '">' + gearSvg + '</button>';
-              const videosHtml = vids.length ? '<div class="mat-topic-video-strip' + (vids.length > 1 ? ' is-multi' : '') + '">' + vids.slice(0, 2).map(v => {
-                const info = T && typeof T.infoVideo === 'function' ? T.infoVideo(v.href, v.lnk.nome || '') : { thumb: '', embedUrl: '', inicioTexto: '', duracaoTexto: '', tituloLimpo: v.lnk.nome || 'Vídeo de questões' };
-                const tit = info.tituloLimpo || v.lnk.nome || 'Vídeo de questões';
-                const badge = info.inicioTexto ? ('▶ ' + info.inicioTexto) : info.duracaoTexto;
-                const meta = [info.inicioTexto ? ('Começar em ' + info.inicioTexto) : '', info.duracaoTexto ? ('Duração ' + info.duracaoTexto) : ''].filter(Boolean).join(' · ');
-                const inner = (info.thumb ? '<img class="mat-topic-video-thumb" src="' + esc(info.thumb) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">' : '') +
-                  '<span class="mat-topic-video-play" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span>' +
-                  (badge ? '<span class="mat-topic-video-tempo">' + esc(badge) + '</span>' : '');
-                return info.embedUrl
-                  ? '<button type="button" class="mat-topic-video-mini" data-mat-vd-embed="' + esc(info.embedUrl) + '" data-mat-vd-href="' + esc(v.href) + '" data-mat-vd-titulo="' + esc(tit) + '" data-mat-vd-disc="' + esc(disc.nome) + '" data-mat-vd-meta="' + esc(meta) + '" title="' + esc(tit) + '" aria-label="Assistir ' + esc(tit) + '">' + inner + '</button>'
-                  : '<a class="mat-topic-video-mini" href="' + esc(v.href) + '" target="_blank" rel="noopener noreferrer" title="' + esc(tit) + '" aria-label="Abrir vídeo ' + esc(tit) + '">' + inner + '</a>';
-              }).join('') + (vids.length > 2 ? '<button type="button" class="mat-topic-video-more" data-mat-resolver data-plano-id="' + esc(planoAtual.id) + '" data-disc-id="' + esc(disc.id) + '" data-disc-nome="' + esc(disc.nome) + '" data-topico-id="' + esc(top.id) + '" data-topico-nome="' + esc(top.nome) + '" title="Ver todos os vídeos">+' + (vids.length - 2) + '</button>' : '') + '</div>' : '';
-              const platsHtml = plats.length ? '<div class="mat-topic-plat-row">' + plats.map(p => {
-                const tip = T && T.dicaLink ? T.dicaLink(p.lnk) : nomePlataforma(p.prov, p.lnk.nome);
-                return '<a class="mat-topic-plat-btn" href="' + esc(p.href) + '" target="_blank" rel="noopener noreferrer" title="' + esc(tip) + '" aria-label="' + esc(nomePlataforma(p.prov, p.lnk.nome)) + ' — ' + esc(top.nome) + '">' + logoPlataforma(p.prov) + '</a>';
-              }).join('') + '</div>' : '';
-              return '<div class="mat-topic-actions mat-topic-actions-direto">' +
-                videosHtml +
-                platsHtml +
-                '<div class="mat-topic-gear-row">' + gearBtn + '</div>' +
-              '</div></div>';
-            })()
-        }).join('');
-
-        const resumoMidia = totalPdfsDisc + (totalPdfsDisc === 1 ? ' PDF' : ' PDFs') +
-          (totalVideosDisc > 0 ? ' · ' + totalVideosDisc + (totalVideosDisc === 1 ? ' aula/link' : ' aulas/links') : (totalPdfsDisc === 1 ? ' vinculado' : ' vinculados'));
         return '<details class="card mat-disc-card" data-mat-disc-id="' + esc(disc.id) + '" style="--disc-cor:' + esc(cor) + '"' + (expandida ? ' open' : '') + '>' +
           '<summary class="mat-disc-head" style="--disc-cor:' + esc(cor) + '"><span class="mat-disc-bar" aria-hidden="true"></span><div class="mat-disc-head-info"><strong>' + esc(disc.nome) + '</strong><small>' + concluidos + '/' + topicosAll.length + ' tópicos concluídos · ' + resumoMidia + '</small></div><span class="mat-disc-chevron" aria-hidden="true">▸</span></summary>' +
-          '<div class="mat-disc-body">' + (rows || '<p class="sub">Sem tópicos cadastrados nesta disciplina.</p>') + '</div></details>';
+          bodyHtml + '</details>';
       }).join('');
       planosHost.innerHTML = '';
-
-      listHost.querySelectorAll('.mat-disc-card').forEach(det => {
-        det.addEventListener('toggle', () => {
-          if (det.open && !buscando) {
-            disciplinaAtivaId = det.dataset.matDiscId;
-            s.disciplinaAtivaId = disciplinaAtivaId;
-            if (indexHost) {
-              indexHost.querySelectorAll('[data-mat-ir-disc]').forEach(b => b.classList.toggle('is-active', b.dataset.matIrDisc === disciplinaAtivaId));
-            }
-          }
-        });
-      });
-
-      listHost.querySelectorAll('[data-mat-check]').forEach(chk => {
-        chk.onchange = () => {
-          if (typeof ctx.alternarTopicoConcluido === 'function') {
-            ctx.alternarTopicoConcluido(chk.dataset.planoId, chk.dataset.discId, chk.dataset.topicoId, chk.checked);
-          }
-          renderAssuntosPdfs();
-        };
-      });
-
-      listHost.querySelectorAll('[data-mat-add-pdf]').forEach(btn => {
-        btn.onclick = () => abrirModalPdf({
-          planoId: btn.dataset.planoId,
-          disciplinaId: btn.dataset.discId,
-          disciplinaNome: btn.dataset.discNome,
-          topicoId: btn.dataset.topicoId,
-          topicoNome: btn.dataset.topicoNome
-        });
-      });
-
-      listHost.querySelectorAll('[data-mat-add-video]').forEach(btn => {
-        btn.onclick = () => abrirModalVideo({
-          planoId: btn.dataset.planoId,
-          disciplinaId: btn.dataset.discId,
-          disciplinaNome: btn.dataset.discNome,
-          topicoId: btn.dataset.topicoId,
-          topicoNome: btn.dataset.topicoNome
-        });
-      });
-
-      listHost.querySelectorAll('[data-mat-vd-embed]').forEach(btn => {
-        btn.onclick = () => abrirVideoDireto({
-          embedUrl: btn.dataset.matVdEmbed,
-          href: btn.dataset.matVdHref,
-          titulo: btn.dataset.matVdTitulo,
-          disciplinaNome: btn.dataset.matVdDisc,
-          meta: btn.dataset.matVdMeta
-        });
-      });
-
-      listHost.querySelectorAll('[data-mat-resolver]').forEach(btn => {
-        btn.onclick = () => abrirModalQuestoes({
-          planoId: btn.dataset.planoId,
-          disciplinaId: btn.dataset.discId,
-          disciplinaNome: btn.dataset.discNome,
-          topicoId: btn.dataset.topicoId,
-          topicoNome: btn.dataset.topicoNome
-        });
-      });
-
-      listHost.querySelectorAll('[data-mat-abrir]').forEach(btn => {
-        btn.onclick = (ev) => {
-          ev.preventDefault();
-          ev.stopPropagation();
-          if (btn.dataset.discId) {
-            disciplinaAtivaId = btn.dataset.discId;
-            s.disciplinaAtivaId = disciplinaAtivaId;
-          }
-          const mat = (ctx.materiais ? ctx.materiais() : []).find(x => x && x.id === btn.dataset.matAbrir);
-          if (!mat || mat.url || !window.GabariteiPdfReader) return;
-          const pagAlvo = parseInt(btn.dataset.matAbrirPag, 10) || undefined;
-          window.GabariteiPdfReader.abrir({
-            material: mat,
-            vinculo: mat.vinculos.find(v => v.planoId === btn.dataset.planoId && v.topicoId === btn.dataset.topicoId),
-            pagina: pagAlvo,
-            subtitulo: btn.dataset.matSub || '',
-            autorizarDrive: ctx.autorizarDrive,
-            onNotificar: ctx.notificar,
-            onSalvarEstado: () => {
-              if (typeof ctx.salvarEstado === 'function') ctx.salvarEstado();
-              renderAssuntosPdfs();
-              atualizarPillDrive();
-            },
-            onEnviarNotebook: file => abrirNotebookComArquivo(file, mat)
-          }).catch(err => ctx.notificar?.(err.message || 'Não foi possível abrir o PDF.', 'erro'));
-        };
-      });
-
-      listHost.querySelectorAll('[data-mat-desvincular]').forEach(btn => {
-        btn.onclick = () => {
-          const mat = (ctx.materiais ? ctx.materiais() : []).find(x => x && x.id === btn.dataset.matDesvincular);
-          if (!mat || !M) return;
-          const { vinculos, atualizadoEm } = mat;
-          M.desvincularMaterial(mat, { planoId: btn.dataset.planoId, disciplinaId: btn.dataset.discId, topicoId: btn.dataset.topicoId });
-          try {
-            ctx.salvarEstado();
-          } catch (err) {
-            Object.assign(mat, { vinculos, atualizadoEm });
-            ctx.notificar?.(err.message, 'erro');
-            return;
-          }
-          renderAssuntosPdfs();
-          if (typeof ctx.notificar === 'function') ctx.notificar('Vínculo removido. O material segue disponível na biblioteca.', 'sucesso');
-        };
-      });
     }
 
 

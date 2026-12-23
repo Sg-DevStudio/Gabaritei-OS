@@ -5391,11 +5391,24 @@
     html += estatisticasMateriaisHtml();
     const horasDisc = dadosHorasPorDisciplina();
     const topicosDesempenho = dadosTopicosDesempenho(statsTopicosFiltro);
-    const resumoDisciplinas = state.disciplinas.filter(function (d) { return d.id !== 'ORF'; }).map(function (d) {
-      const pct = D.desempenhoDisciplina(state, d);
-      return nomeDiscCurto(d.nome) + ': ' + (pct == null ? 'sem questões' : pct + '%');
+    const serieSem = D.serieSemanal(state, hoje, 8);
+    const dadosDisc = state.disciplinas.filter(function (d) { return d.id !== 'ORF'; }).map(function (d) {
+      return { id: d.id, nome: d.nome, sigla: d.id, pct: D.desempenhoDisciplina(state, d), cor: d.cor };
+    });
+    telaStats._snap = {
+      rev: state && state.config ? state.config.rev : -1,
+      planoId: state && state.planoAtivoId || '',
+      hoje: hoje,
+      filtro: JSON.stringify(statsTopicosFiltro),
+      serie: serieSem,
+      horasDisc: horasDisc,
+      dadosDisc: dadosDisc,
+      topicosDesempenho: topicosDesempenho
+    };
+    const resumoDisciplinas = dadosDisc.map(function (d) {
+      return nomeDiscCurto(d.nome) + ': ' + (d.pct == null ? 'sem questões' : d.pct + '%');
     }).join('; ') || 'sem disciplinas com questões';
-    const resumoSemanas = D.serieSemanal(state, hoje, 8).map(function (s) {
+    const resumoSemanas = serieSem.map(function (s) {
       return (s.inicio || 'semana') + ': ' + (s.horas || 0) + 'h';
     }).join('; ') || 'sem semanas registradas';
     const resumoTopicos = topicosDesempenho.map(function (t) {
@@ -5441,21 +5454,28 @@
     });
     if (!window.Graficos.disponivel()) return;
     const hoje = D.hojeISO();
-    const serie = D.serieSemanal(state, hoje, 8);
+    const snap = telaStats._snap &&
+      telaStats._snap.rev === (state && state.config ? state.config.rev : -1) &&
+      telaStats._snap.planoId === (state && state.planoAtivoId || '') &&
+      telaStats._snap.hoje === hoje &&
+      telaStats._snap.filtro === JSON.stringify(statsTopicosFiltro)
+      ? telaStats._snap : null;
+    telaStats._snap = null; // só reutilizar os cálculos na montagem da mesma tela
+    const serie = snap ? snap.serie : D.serieSemanal(state, hoje, 8);
     const c1 = raiz.querySelector('#graf-evolucao');
     if (c1) window.Graficos.evolucaoSemanal(c1, serie);
     const cHoras = raiz.querySelector('#graf-horas-disc');
-    if (cHoras) window.Graficos.disciplinasHoras(cHoras, dadosHorasPorDisciplina());
+    if (cHoras) window.Graficos.disciplinasHoras(cHoras, snap ? snap.horasDisc : dadosHorasPorDisciplina());
     const c2 = raiz.querySelector('#graf-meta');
     if (c2 && state.disciplinas.length > 0) {
-      const dados = state.disciplinas.filter(function (d) { return d.id !== 'ORF'; }).map(function (d) {
+      const dados = snap ? snap.dadosDisc : state.disciplinas.filter(function (d) { return d.id !== 'ORF'; }).map(function (d) {
         return { sigla: d.id, pct: D.desempenhoDisciplina(state, d), cor: d.cor };
       });
       window.Graficos.desempenhoPorDisciplina(c2, dados);
     }
     const cTopicos = raiz.querySelector('#graf-topicos');
     if (cTopicos) {
-      window.Graficos.topicosDesempenho(cTopicos, dadosTopicosDesempenho(statsTopicosFiltro));
+      window.Graficos.topicosDesempenho(cTopicos, snap ? snap.topicosDesempenho : dadosTopicosDesempenho(statsTopicosFiltro));
     }
     const topDisc = raiz.querySelector('#stats-topicos-disc');
     const topOrdem = raiz.querySelector('#stats-topicos-ordem');

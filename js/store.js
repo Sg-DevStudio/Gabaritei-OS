@@ -44,6 +44,37 @@
     return JSON.stringify(ordenarChaves(valor));
   }
 
+  // Compara estruturas JSON sem serializar cada registro. Só o carimbo da raiz é ignorado.
+  function valoresIguais(a, b, ignorarCarimbo) {
+    if (a === b) return true;
+    if (a == null || b == null || typeof a !== 'object' || typeof b !== 'object') {
+      return typeof a === 'number' && typeof b === 'number' && isNaN(a) && isNaN(b);
+    }
+    const aArr = Array.isArray(a);
+    if (aArr !== Array.isArray(b)) return false;
+    if (aArr) {
+      if (a.length !== b.length) return false;
+      for (let i = 0; i < a.length; i++) {
+        if (!valoresIguais(a[i], b[i])) return false;
+      }
+      return true;
+    }
+    const ksA = Object.keys(a);
+    const ksB = Object.keys(b);
+    let countA = 0;
+    for (let i = 0; i < ksA.length; i++) {
+      const k = ksA[i];
+      if ((ignorarCarimbo && k === 'atualizadoEm') || a[k] === undefined) continue;
+      countA++;
+      if (!Object.prototype.hasOwnProperty.call(b, k) || !valoresIguais(a[k], b[k])) return false;
+    }
+    let countB = 0;
+    for (let i = 0; i < ksB.length; i++) {
+      if ((!ignorarCarimbo || ksB[i] !== 'atualizadoEm') && b[ksB[i]] !== undefined) countB++;
+    }
+    return countA === countB;
+  }
+
   function assinaturaSemCampos(obj, campos) {
     if (!obj || typeof obj !== 'object') return JSON.stringify(obj);
     const copia = Array.isArray(obj) ? obj.slice() : Object.assign({}, obj);
@@ -55,10 +86,6 @@
     return assinaturaSemCampos(plano, [
       'atualizadoEm', 'estruturaAtualizadaEm', 'estruturaRev', 'estruturaHash'
     ]);
-  }
-
-  function assinaturaItem(item) {
-    return assinaturaSemCampos(item, ['atualizadoEm']);
   }
 
   function hashTexto(texto) {
@@ -494,7 +521,12 @@
       bruto = localStorage.getItem(CHAVE);
       const state = bruto ? migrar(JSON.parse(bruto)) : estadoVazio();
       leituraBloqueada = false;
-      basesLocais.set(state, paraPersistencia(state));
+      const copiaBase = Object.assign({}, state);
+      delete copiaBase.plano;
+      delete copiaBase.disciplinas;
+      delete copiaBase.cronogramas;
+      delete copiaBase.links;
+      basesLocais.set(state, JSON.parse(JSON.stringify(copiaBase)));
       if (bruto) ultimosJsonLocais.set(state, bruto);
       return state;
     } catch (e) {
@@ -574,7 +606,7 @@
       (state[nome] || []).forEach(function (item) {
         if (!item || !item.id) return;
         const antigo = antigos[item.id];
-        if (!antigo || assinaturaItem(item) !== assinaturaItem(antigo)) item.atualizadoEm = agora;
+        if (!antigo || !valoresIguais(item, antigo, true)) item.atualizadoEm = agora;
       });
     });
 
@@ -582,7 +614,7 @@
     (state.agenda || []).forEach(function (item) {
       if (!agendaPersistente(item) || !item.id) return;
       const antigo = agendasAntigas[item.id];
-      if (!antigo || assinaturaItem(item) !== assinaturaItem(antigo)) item.atualizadoEm = agora;
+      if (!antigo || !valoresIguais(item, antigo, true)) item.atualizadoEm = agora;
     });
 
     const decksAntigos = mapaPorId(anterior && anterior.flashcards);
@@ -592,7 +624,7 @@
       (deck.cards || []).forEach(function (card) {
         if (!card || !card.id) return;
         const antigo = cardsAntigos[card.id];
-        if (!antigo || assinaturaItem(card) !== assinaturaItem(antigo)) card.atualizadoEm = agora;
+        if (!antigo || !valoresIguais(card, antigo, true)) card.atualizadoEm = agora;
       });
     });
   }
@@ -647,7 +679,7 @@
     });
     new Set(Object.keys(item).concat(Object.keys(antigo || {}))).forEach(function (chave) {
       if (ignorar.has(chave)) return;
-      if (antigo && stringifyEstavel(item[chave]) === stringifyEstavel(antigo[chave])) return;
+      if (antigo && valoresIguais(item[chave], antigo[chave])) return;
       campos[chave] = { rev: ((campos[chave] && campos[chave].rev) || 0) + 1, em: agora };
       item.atualizadoEm = agora;
     });

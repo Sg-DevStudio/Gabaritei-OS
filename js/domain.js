@@ -353,46 +353,94 @@
   // `feitas`/`certas` seguem vitalícios: alimentam a pizza de acertos/erros e os
   // totais, que devem mostrar tudo o que o aluno já fez.
   const JANELA_Q_DESEMPENHO = 20;
-  function desempenhoTopico(sessoes, topicoId) {
-    let feitas = 0, certas = 0;
-    const doTopico = [];
-    for (const s of sessoes) {
-      if (s.topicoId === topicoId && s.qFeitas > 0) { feitas += s.qFeitas; certas += s.qCertas; doTopico.push(s); }
+  function calcularDesempenhoDaLista(doTopico) {
+    if (!doTopico || !doTopico.length) {
+      return { feitas: 0, certas: 0, pct: null, recentesFeitas: 0, recentesCertas: 0 };
     }
-    // janela: sessões mais recentes primeiro, acumulando até ~20 questões (sem
-    // partir sessão — a que cruza o limite entra inteira).
+    let feitas = 0, certas = 0;
+    for (let i = 0; i < doTopico.length; i++) {
+      feitas += doTopico[i].qFeitas;
+      certas += doTopico[i].qCertas;
+    }
     let jf = 0, jc = 0;
-    doTopico
-      .map(function (s, index) { return { s: s, index: index }; })
-      .sort(function (a, b) {
-        return String(b.s.data || '').localeCompare(String(a.s.data || '')) ||
-          String(b.s.registradoEm || '').localeCompare(String(a.s.registradoEm || '')) || b.index - a.index;
-      })
-      .some(function (item) { const s = item.s; jf += s.qFeitas; jc += s.qCertas; return jf >= JANELA_Q_DESEMPENHO; });
+    if (doTopico.length === 1) {
+      jf = feitas;
+      jc = certas;
+    } else {
+      doTopico
+        .map(function (s, index) { return { s: s, index: index }; })
+        .sort(function (a, b) {
+          return String(b.s.data || '').localeCompare(String(a.s.data || '')) ||
+            String(b.s.registradoEm || '').localeCompare(String(a.s.registradoEm || '')) || b.index - a.index;
+        })
+        .some(function (item) { const s = item.s; jf += s.qFeitas; jc += s.qCertas; return jf >= JANELA_Q_DESEMPENHO; });
+    }
     const pct = jf > 0 ? Math.round((jc / jf) * 100)
       : (feitas > 0 ? Math.round((certas / feitas) * 100) : null);
     return { feitas, certas, pct, recentesFeitas: jf, recentesCertas: jc };
   }
 
+  function agruparSessoesPorTopico(sessoes) {
+    const porTopico = new Map();
+    for (let i = 0; i < sessoes.length; i++) {
+      const s = sessoes[i];
+      if (!s || !s.topicoId || !(s.qFeitas > 0)) continue;
+      let arr = porTopico.get(s.topicoId);
+      if (!arr) { arr = []; porTopico.set(s.topicoId, arr); }
+      arr.push(s);
+    }
+    return porTopico;
+  }
+
+  function desempenhoTopico(sessoes, topicoId) {
+    const doTopico = [];
+    for (let i = 0; i < sessoes.length; i++) {
+      const s = sessoes[i];
+      if (s.topicoId === topicoId && s.qFeitas > 0) doTopico.push(s);
+    }
+    return calcularDesempenhoDaLista(doTopico);
+  }
+
   // Critério operacional explícito, não uma probabilidade de aprovação.
   function diagnosticoAprendizagem(state, hoje) {
     hoje = hoje || hojeISO();
-    const sessoes = doPlanoAtivo(state, state.sessoes || []).filter(function (s) { return s.data <= hoje && s.data >= addDias(hoje, -30); });
+    const limiteInicio = addDias(hoje, -30);
+    const sessoes = doPlanoAtivo(state, state.sessoes || []).filter(function (s) { return s.data <= hoje && s.data >= limiteInicio; });
+    const porTopico = agruparSessoesPorTopico(sessoes);
+    const atrasadasSet = new Set();
+    const revs = revisoesVisiveis(state);
+    for (let i = 0; i < revs.length; i++) {
+      const r = revs[i];
+      if (!r.dataConcluida && r.dataAgendada < hoje) atrasadasSet.add(r.topicoId);
+    }
     const meta = Number(state.plano && state.plano.meta && state.plano.meta.corte_pct) || 70;
     const itens = [];
+    let avaliados = 0, evidenciados = 0;
     (state.disciplinas || []).forEach(function (d) {
       if (d.id === 'ORF') return;
-      (d.topicos || []).filter(function (t) { return !t.orfao; }).forEach(function (t) {
-        const dt = desempenhoTopico(sessoes, t.id);
-        const dias = new Set(sessoes.filter(function (s) { return s.topicoId === t.id && s.qFeitas > 0; }).map(function (s) { return s.data; })).size;
-        const atrasada = revisoesVisiveis(state).some(function (r) { return r.topicoId === t.id && !r.dataConcluida && r.dataAgendada < hoje; });
-        const suficiente = dt.recentesFeitas >= 20 && dias >= 2;
-        itens.push({ topicoId: t.id, nome: t.nome, pct: dt.pct, feitas: dt.recentesFeitas,
-          situacao: !suficiente ? 'diagnostico' : dt.pct < meta ? 'recuperar' : atrasada ? 'revisar' : 'manter' });
-      });
+      const tops = d.topicos || [];
+      for (let i = 0; i < tops.length; i++) {
+        const t = tops[i];
+        if (!t || t.orfao) continue;
+        const doTopico = porTopico.get(t.id);
+        const dt = calcularDesempenhoDaLista(doTopico);
+        let diasCount = 0;
+        if (doTopico && doTopico.length) {
+          if (doTopico.length === 1) diasCount = 1;
+          else {
+            const diasSet = new Set();
+            for (let j = 0; j < doTopico.length; j++) diasSet.add(doTopico[j].data);
+            diasCount = diasSet.size;
+          }
+        }
+        const atrasada = atrasadasSet.has(t.id);
+        const suficiente = dt.recentesFeitas >= 20 && diasCount >= 2;
+        const situacao = !suficiente ? 'diagnostico' : dt.pct < meta ? 'recuperar' : atrasada ? 'revisar' : 'manter';
+        if (dt.recentesFeitas > 0) avaliados++;
+        if (situacao === 'manter') evidenciados++;
+        itens.push({ topicoId: t.id, nome: t.nome, pct: dt.pct, feitas: dt.recentesFeitas, situacao: situacao });
+      }
     });
-    const avaliados = itens.filter(function (i) { return i.feitas > 0; }).length;
-    const evidenciados = itens.filter(function (i) { return i.situacao === 'manter'; }).length;
     return { itens: itens, total: itens.length, avaliados: avaliados, evidenciados: evidenciados,
       pct: itens.length ? Math.round(evidenciados / itens.length * 100) : 0 };
   }
@@ -422,13 +470,13 @@
     return { situacao: dt.pct >= meta ? 'melhora' : 'reforcar', mensagem: dt.pct + '% nas últimas ' + dt.recentesFeitas + ' questões — ' + (dt.pct >= meta ? 'melhora observada; mantenha as revisões.' : 'abaixo da meta; retome a dificuldade.') };
   }
 
-  function desempenhoDisciplina(state, disciplina) {
+  function desempenhoDisciplina(state, disciplina, porTopicoPre) {
     // média ponderada pela incidência, só entre tópicos com registro
-    const sessoes = sessoesDoPlano(state);
+    const porTopico = porTopicoPre || agruparSessoesPorTopico(sessoesDoPlano(state));
     let somaPesos = 0, soma = 0;
     for (const t of disciplina.topicos) {
       if (t.orfao) continue;
-      const d = desempenhoTopico(sessoes, t.id);
+      const d = calcularDesempenhoDaLista(porTopico.get(t.id));
       if (d.pct !== null) {
         const peso = t.incidencia_pct || 1;
         soma += d.pct * peso;
@@ -439,9 +487,10 @@
   }
 
   function desempenhoGeral(state) {
+    const porTopico = agruparSessoesPorTopico(sessoesDoPlano(state));
     let soma = 0, somaPesos = 0;
     for (const d of state.disciplinas) {
-      const pct = desempenhoDisciplina(state, d);
+      const pct = desempenhoDisciplina(state, d, porTopico);
       if (pct !== null) { soma += pct * (d.peso || 1); somaPesos += (d.peso || 1); }
     }
     return somaPesos > 0 ? Math.round(soma / somaPesos) : null;
@@ -1644,11 +1693,11 @@
   // ---------- Piores tópicos (para simulado → fila, F3) ----------
   function pioresTopicos(state, n) {
     const lista = [];
-    const sessoes = sessoesDoPlano(state);
+    const porTopico = agruparSessoesPorTopico(sessoesDoPlano(state));
     for (const d of state.disciplinas) {
       for (const t of d.topicos) {
         if (t.orfao) continue;
-        const desemp = desempenhoTopico(sessoes, t.id);
+        const desemp = calcularDesempenhoDaLista(porTopico.get(t.id));
         if (desemp.pct !== null && desemp.feitas >= 5) {
           lista.push({ topico: t, disciplina: d, pct: desemp.pct, feitas: desemp.feitas });
         }

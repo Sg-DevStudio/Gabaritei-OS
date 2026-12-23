@@ -12227,6 +12227,7 @@ body.pdf-reader-open #fab-rapido {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.65rem;
+  align-items: start;
 }
 .mat-q-video-list.is-single {
   grid-template-columns: minmax(0, 270px);
@@ -12244,18 +12245,23 @@ body.pdf-reader-open #fab-rapido {
   height: 36px;
 }
 .mat-q-video-meta {
-  flex-direction: column;
+  display: flex;
+  flex-flow: column nowrap;
   align-items: stretch;
-  gap: 0.45rem;
+  justify-content: flex-start;
+  gap: 6px;
   padding: 0.55rem 0.65rem;
+}
+.mat-q-video-info {
+  flex: 0 0 auto;
 }
 .mat-q-video-titulo {
   font-size: 0.8rem;
   line-height: 1.3;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+  display: block;
+  -webkit-line-clamp: unset;
+  overflow: visible;
+  overflow-wrap: anywhere;
 }
 .mat-q-video-sub {
   font-size: 0.72rem;
@@ -12263,16 +12269,95 @@ body.pdf-reader-open #fab-rapido {
 .mat-q-video-acoes {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.4rem;
+  justify-content: flex-start;
+  gap: 6px;
 }
 .mat-q-video-origem {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
   font-size: 0.72rem;
+  line-height: 1.25;
   padding: 0.28rem 0.55rem;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  min-height: 44px;
+}
+.mat-q-video-edit {
+  flex: 0 0 40px;
+  padding: 0;
+  height: 44px;
+}
+/* Refinamento exclusivo do link do YouTube. Preserva as demais origens. */
+.mat-q-video-origem.is-youtube {
+  position: relative;
+  align-self: flex-start;
+  flex: none;
+  width: max-content;
+  height: auto;
+  min-width: 0;
+  min-height: 0;
+  gap: 4px;
+  padding: 2px 5px;
+  border: 1px solid var(--grafite-claro, var(--linha));
+  border-radius: 8px;
+  background: var(--papel-elevado, var(--papel-card));
+  color: var(--tinta);
+  font-family: var(--fonte-ui, inherit);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.33333;
+  white-space: nowrap;
+}
+.mat-q-video-origem.is-youtube svg { flex: none; }
+.mat-q-video-origem.is-youtube:hover {
+  background: var(--caneta-suave, rgba(36, 84, 214, 0.1));
+  border-color: var(--caneta);
+}
+.mat-q-video-origem.is-youtube:focus-visible {
+  outline: 2px solid var(--caneta);
+  outline-offset: 2px;
+}
+.mat-q-video-origem.is-youtube:active {
+  background: var(--barra-fundo, rgba(148, 163, 184, 0.2));
+}
+/* Duas colunas quando cabem. O vídeo único mantém a largura atual. */
+.mat-q-sec:has(> .mat-q-video-list) {
+  container: videos / inline-size;
 }
 @media (max-width: 520px) {
   .mat-q-video-list,
   .mat-q-video-list.is-single {
     grid-template-columns: 1fr;
   }
+}
+@media (max-width: 600px), (pointer: coarse) {
+  /* A linha do lápis reserva 44px. Estende o toque apenas para baixo. */
+  .mat-q-video-origem.is-youtube::after {
+    content: "";
+    position: absolute;
+    inset: -1px -1px auto;
+    height: 44px;
+  }
+}
+@container videos (min-width: 16.65rem) {
+  .mat-q-video-list:not(.is-single) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container videos (16.65rem <= width < 25rem) {
+  .mat-q-video-list:not(.is-single) .mat-q-video-meta { padding: 8px 6px; }
+  .mat-q-video-list:not(.is-single) .mat-q-video-acoes { gap: 4px; }
+  .mat-q-video-list:not(.is-single) .mat-q-video-origem:not(.is-youtube) { padding: 3px 2px; flex: 1; text-wrap: balance; }
+  .mat-q-video-list:not(.is-single) .mat-q-video-origem.is-youtube {
+    font-size: 0.71875rem;
+    gap: 3px;
+    padding-inline: 3px;
+    text-wrap: nowrap;
+  }
+  .mat-q-video-list:not(.is-single) .mat-q-video-origem.is-youtube svg { width: 14px; }
+  .mat-q-video-list:not(.is-single) .mat-q-video-badge { bottom: 4px; right: 4px; font-size: 0.65rem; padding: 1px 4px; }
+  .mat-q-video-list:not(.is-single) .mat-q-video-play { width: 24px; height: 24px; }
 }

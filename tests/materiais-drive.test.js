@@ -842,7 +842,9 @@ test('Modal Resolver questões renderiza player 16:9 sob demanda com link origin
   assert.match(qiaSrc, /class="mat-q-video-card" data-mat-q-video-card/);
   assert.match(qiaSrc, /data-mat-q-play-embed="/);
   assert.match(qiaSrc, /class="mat-q-video-frame"/);
-  assert.match(qiaSrc, /Abrir no YouTube ↗/);
+  assert.match(qiaSrc, /mat-q-video-origem is-youtube" href="' \+ esc\(href\) \+ '" target="_blank" rel="noopener noreferrer" aria-label="Abrir no YouTube"/);
+  assert.match(qiaSrc, /<svg aria-hidden="true"[^>]*>[\s\S]*?<\/svg><span>YouTube<\/span>/);
+  assert.match(qiaSrc, /Abrir original ↗/);
   assert.match(qiaSrc, /data-mat-q-edit-link="/);
   assert.match(qiaSrc, /modalQuestoes\.addEventListener\('close',[\s\S]*?iframe\.mat-q-video-frame/);
   assert.match(cssSrc, /\.mat-q-video-stage\s*\{[\s\S]*?aspect-ratio:\s*16\s*\/\s*9;/);
