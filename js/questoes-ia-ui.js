@@ -917,16 +917,6 @@
         : (totalCadernos ? totalCadernos + (totalCadernos === 1 ? ' caderno salvo na conta' : ' cadernos salvos na conta') : 'Nenhum caderno salvo ainda');
 
       modalQBody.innerHTML =
-        '<div class="mat-q-sec mat-q-sec-materiais">' +
-          '<div class="mat-q-sec-head"><span class="mat-q-label">Materiais deste assunto</span><div class="mat-q-materiais-btns"><button type="button" class="botao-mini botao-secundario" data-mat-q-add-pdf>+ PDF</button><button type="button" class="botao-mini botao-secundario" data-mat-q-add-video>+ Vídeo</button></div></div>' +
-        '</div>' +
-        subsHtml +
-        '<div class="mat-q-sec">' +
-          '<div class="mat-q-sec-head"><span class="mat-q-label">Plataformas externas</span><button type="button" class="botao-mini botao-secundario" data-mat-q-add-link>+ Adicionar link</button></div>' +
-          emptyExt +
-          formLinkHtml +
-        '</div>' +
-        (cardsVideos.length ? '<div class="mat-q-sec"><span class="mat-q-label">Vídeos de questões comentadas</span><div class="mat-q-video-list">' + cardsVideos.join('') + '</div></div>' : '') +
         '<div class="mat-q-sec">' +
           '<span class="mat-q-label">Praticar no Gabaritei</span>' +
           '<div class="mat-q-internas">' +
@@ -941,7 +931,17 @@
               (nErros ? '<span class="mat-q-erros-badge">' + nErros + (nErros === 1 ? ' erro' : ' erros') + '</span>' : '<span aria-hidden="true">→</span>') +
             '</button>' +
           '</div>' +
-        '</div>';
+        '</div>' +
+        '<div class="mat-q-sec mat-q-sec-materiais">' +
+          '<div class="mat-q-sec-head"><span class="mat-q-label">Materiais deste assunto</span><div class="mat-q-materiais-btns"><button type="button" class="botao-mini botao-secundario" data-mat-q-add-pdf>+ PDF</button><button type="button" class="botao-mini botao-secundario" data-mat-q-add-video>+ Vídeo</button></div></div>' +
+        '</div>' +
+        subsHtml +
+        '<div class="mat-q-sec">' +
+          '<div class="mat-q-sec-head"><span class="mat-q-label">Plataformas externas</span><button type="button" class="botao-mini botao-secundario" data-mat-q-add-link>+ Adicionar link</button></div>' +
+          emptyExt +
+          formLinkHtml +
+        '</div>' +
+        (cardsVideos.length ? '<div class="mat-q-sec"><span class="mat-q-label">Vídeos de questões comentadas</span><div class="mat-q-video-list' + (cardsVideos.length === 1 ? ' is-single' : '') + '">' + cardsVideos.join('') + '</div></div>' : '');
 
       modalQBody.querySelectorAll('[data-mat-q-sub]').forEach(b => {
         b.onclick = () => { subtopicoSelIdx = Number(b.dataset.matQSub); editandoLink = null; renderModalQuestoes(); };
@@ -958,6 +958,8 @@
           if (!embedBase) return;
           const stage = btn.closest('[data-mat-q-video-stage]');
           if (!stage) return;
+          const card = btn.closest('[data-mat-q-video-card]');
+          if (card) card.classList.add('is-playing');
           const sep = embedBase.includes('?') ? '&' : '?';
           const hashIdx = embedBase.indexOf('#');
           const srcComAutoplay = hashIdx >= 0
