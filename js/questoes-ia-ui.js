@@ -1313,9 +1313,9 @@
                 return '<a class="mat-topic-plat-btn" href="' + esc(p.href) + '" target="_blank" rel="noopener noreferrer" title="' + esc(tip) + '" aria-label="' + esc(nomePlataforma(p.prov, p.lnk.nome)) + ' — ' + esc(top.nome) + '">' + logoPlataforma(p.prov) + '</a>';
               }).join('') + '</div>' : '';
               return '<div class="mat-topic-actions mat-topic-actions-direto">' +
-                '<div class="mat-topic-gear-row">' + gearBtn + '</div>' +
                 videosHtml +
                 platsHtml +
+                '<div class="mat-topic-gear-row">' + gearBtn + '</div>' +
               '</div></div>';
             })()
         }).join('');
