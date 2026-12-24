@@ -12624,3 +12624,39 @@ nav button{border-radius:0}.item:not(.on){border-radius:0}.item:not(.on):hover{b
 .sr343.sr343 .red-folha-topo,.sr343.sr343 .red-folha-rodape{padding:8px 12px;display:flex;flex-wrap:wrap;gap:6px}
 .sr343.sr343 .red-editor-acoes,.sr343.sr343 .red-editor-acoes-dir{flex-wrap:wrap;gap:8px}
 .sr343.sr343 .crit .editNote strong{display:block;margin-bottom:4px;color:var(--ink)}
+
+#form-sim .sim-rule{display:flex;align-items:flex-start;gap:10px;cursor:pointer;padding:6px 0}
+#form-sim #sim-regra{width:18px;height:18px;min-height:18px;flex:0 0 18px;margin:1px 0;padding:0;accent-color:var(--blue)}
+#form-sim .sim-rule small{display:block;font:400 13px/1.5 StatsPlex,system-ui;color:var(--sub);margin-top:4px}
+.sr343.sr343 .ranking .fila-acoes{display:flex;gap:7px;flex-wrap:wrap}
+.sr343.sr343 .ranking .fila-acoes button{border-radius:20px;border:1px solid var(--line);background:var(--soft);color:var(--blue);padding:0 13px;min-height:35px;font-size:13px}
+.sr343.sr343 .ranking .fila-acoes button:is(:hover,:focus-visible),.sr343.sr343 .ranking .fila-acoes [data-sim-reg]{background:var(--wash);border-color:color-mix(in srgb,var(--blue) 30%,var(--line))}
+.sr343.sr343 .history .chart{max-height:156px;margin:12px auto}
+.sr343.sr343 .history .chart text{font-size:11px}
+.sr343.sr343 .sim-head{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(102deg,var(--card) 16%,var(--wash));border-color:color-mix(in srgb,var(--blue) 18%,var(--line))}
+.sr343 .sim-head .pattern{position:absolute;left:45%;top:50%;transform:translate(-50%,-50%) rotate(-13deg);opacity:.25;z-index:-1;mask-image:linear-gradient(90deg,transparent,#000 35%,#000 68%,transparent);pointer-events:none}
+.sr343 .sim-live{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+.sr343 .sim-live .clock{font-size:18px;font-variant-numeric:tabular-nums}
+.sr343 .sim-live a{margin-left:auto}
+.modal:has(.sim-choices){width:min(540px,100%);max-width:100%;padding:23px}
+.modal .sim-title{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.modal .sim-title h3{font-size:18px;margin:0}
+.modal .sim-title button{width:40px;height:40px;min-height:40px;border-radius:50%;background:var(--soft);color:var(--ink);padding:0;font-size:21px}
+.modal:has(.sim-choices) .sub{font-size:13px;color:var(--sub);margin:0}
+.modal .sim-choices button{display:grid;grid-template-columns:18px minmax(0,1fr);align-items:center;justify-items:start;gap:12px;text-align:left;font-size:14px;border-radius:9px;white-space:normal}
+.modal .sim-choices button svg{width:18px;height:18px;stroke:var(--ink);stroke-width:1.6}
+.modal .sim-choices button span{display:block;text-align:left}
+.modal .sim-choices button small{display:block;font:400 13px/1.5 StatsPlex,system-ui;color:var(--sub);margin-top:4px}
+@container(max-width:720px){
+ .sr343.sr343 .sim-head{padding:14px}
+ .sr343.sr343 .sim-head .top .start{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+ .sr343.sr343 .sim-head .top button{white-space:normal;padding:4px;line-height:1.25}
+ .sr343 .sim-head .pattern{left:88%;opacity:.16}
+ .sr343 .sim-live .clock{font-size:15px}
+}
+.sr343 .sim-col{display:contents}
+@container(min-width:901px){
+ .sr343.sr343 .split.sim-columns{align-items:start;grid-template-rows:auto}
+ .sr343 .sim-col{display:flex;flex-direction:column;gap:18px;min-width:0}
+ .sr343 .sim-col>.panel{width:100%;height:auto}
+}

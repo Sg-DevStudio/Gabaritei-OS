@@ -4915,7 +4915,7 @@
         : '<div class="fila-acoes">' +
           '<button class="botao-mini botao-quieto" data-sim-timer="' + esc(r.topicoId) + '">Timer</button>' +
           '<button class="botao-mini" data-sim-reg="' + esc(r.topicoId) + '">Questões</button>' +
-          '<button class="botao-mini botao-quieto" data-fila="' + esc(r.topicoId) + '">→ fila</button></div>';
+          '<button class="botao-mini botao-quieto" data-fila="' + esc(r.topicoId) + '">Fila</button></div>';
       html += '<div class="fila-item sim-rk-item">' +
         '<span class="sim-rk-pos">' + (i + 1) + '</span>' +
         '<div class="fila-info"><div class="fila-titulo">' + (d ? tagDisc(d) + ' ' : '') + esc(r.nome) + '</div>' +
@@ -4942,16 +4942,18 @@
     const timer = window.Timer?.estado();
     const paused = !timer?.rodando;
     const ic = () => '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2"/></svg>';
-    const banner = timer?.topicoId === ID_SIM_TIMER ? `<section class="banner panel"><svg class="pattern" width="380" height="170" aria-hidden="true">${Array.from({length:112},(_,i)=>`<circle cx="${12+i%16*23}" cy="${12+Math.floor(i/16)*24}" r="6" stroke="var(--blue)" fill="${(i*3+Math.floor(i/16))%5?'none':'var(--blue)'}"/>`).join('')}</svg><div class="start"><div class="sign">${ic('time')}</div><div><h3>${'Simulado'} ${paused?'em pausa':'em andamento'}</h3><span class="clock" data-time>${window.Timer.formatar(timer.decorridoMs)}</span></div></div>${'<a class="soft" href="#timer">Ver cronômetro</a>'}</section>`:'';
+    const pattern = `<svg class="pattern" width="380" height="170" aria-hidden="true">${Array.from({length:112},(_,i)=>`<circle cx="${12+i%16*23}" cy="${12+Math.floor(i/16)*24}" r="6" stroke="var(--blue)" fill="${(i*3+Math.floor(i/16))%5?'none':'var(--blue)'}"/>`).join('')}</svg>`;
+    const banner = timer?.topicoId === ID_SIM_TIMER ? `<div class="sim-live">${ic()}<strong>Simulado ${paused?'em pausa':'em andamento'}</strong><span class="clock" data-time>${window.Timer.formatar(timer.decorridoMs)}</span><a class="soft" href="#timer">Ver cronômetro</a></div>` : '';
     let html = `<div class="sr343" style="--goal:${Number(meta)}%">
-      <div class="row top"><div><h1>Simulados</h1><p>Metas de corte · ${metaTexto}</p></div>
+      <section class="panel sim-head">${pattern}<div class="row top"><div><h1>Simulados</h1><p>Metas de corte · ${metaTexto}</p></div>
       <div class="start"><button class="soft" data-act="key" id="btn-novo-simulado"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11v7a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3h9M8 11l4 4L21 5"/></svg>Preencher gabarito</button>
-      <button class="btn" data-act="newSim"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>Novo simulado</button></div></div>${banner}`;
+      <button class="btn" data-act="newSim"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>Novo simulado</button></div></div>${banner}</section>`;
     const simuladosAtivos = doAtivo(state.simulados);
+    const semTipos = '<section class="panel mistakes"><h3>Erros predominantes</h3><p class="sub">Ainda não há erros classificados. Escolha o erro predominante de cada disciplina ao preencher o gabarito para ver a distribuição aqui.</p></section>';
     if (simuladosAtivos.length === 0) {
       html += '<div class="card"><div class="estado-vazio"><span class="bolha bolha-pendente"></span>' +
         '<strong>Nenhum simulado registrado</strong>Registre o resultado por disciplina e acompanhe sua evolução.</div></div>';
-      return html + rankingAcionavelHtml() + '</div>';
+      return html + rankingAcionavelHtml() + semTipos + '</div>';
     }
 
     const ordenados = [...simuladosAtivos].sort(function (a, b) { return b.data.localeCompare(a.data); });
@@ -4959,10 +4961,10 @@
     const bar=(p,c='var(--blue)',mark=false)=>`<div class="bar ${mark?'marked':''}"><i style="width:${Math.min(100,Math.max(0,p))}%;--c:${c}"></i></div>`,gauge=(p,s,ok)=>`<div class="gauge"><svg viewBox="0 0 110 110" aria-hidden="true"><circle cx="55" cy="55" r="49" fill="none" stroke="var(--line)" stroke-width="9"/><circle cx="55" cy="55" r="49" fill="none" stroke="${ok?'var(--teal)':'var(--blue)'}" stroke-width="9" stroke-linecap="round" pathLength="100" stroke-dasharray="${Math.max(0,p)} 100"/></svg><div><strong>${p}${s==='de 100'?'':'%'}</strong><span>${s}</span></div></div>`
     function trend(){
      let list=tests.slice(0,5).reverse(),x=i=>list.length===1?174:24+i*300/(list.length-1),y=v=>111-Math.max(0,v)*.86
-     return `<svg viewBox="0 0 348 137" role="img" aria-label="Últimos resultados em ordem cronológica" class="chart"><line x1="3" x2="345" y1="${y(meta)}" y2="${y(meta)}" stroke="var(--sub)" stroke-dasharray="4 4"/><path d="M${list.map((s,i)=>x(i)+' '+y(rate(s))).join(' L')} L${x(list.length-1)} 109 L${x(0)} 109Z" fill="var(--wash)" opacity=".6"/><polyline points="${list.map((s,i)=>x(i)+','+y(rate(s))).join(' ')}" stroke="var(--blue)" stroke-width="2.6" fill="none"/>${list.map((s,i)=>`<circle cx="${x(i)}" cy="${y(rate(s))}" r="4.4" stroke="var(--blue)" stroke-width="2.5" fill="var(--card)"/><text text-anchor="middle" x="${x(i)}" y="${y(rate(s))-14}" style="fill:var(--ink);font-weight:600">${rate(s)}%</text><text text-anchor="middle" x="${x(i)}" y="130">${date(s).slice(0,5)}</text>`).join('')}</svg>`
+     return `<svg viewBox="0 0 348 137" role="img" aria-label="Últimos resultados em ordem cronológica" class="chart"><line x1="3" x2="345" y1="${y(meta)}" y2="${y(meta)}" stroke="var(--sub)" stroke-dasharray="4 4"/><path d="M${list.map((s,i)=>x(i)+' '+y(rate(s))).join(' L')} L${x(list.length-1)} 109 L${x(0)} 109Z" fill="var(--wash)" opacity=".6"/><polyline points="${list.map((s,i)=>x(i)+','+y(rate(s))).join(' ')}" stroke="var(--blue)" stroke-width="1.8" fill="none"/>${list.map((s,i)=>`<circle cx="${x(i)}" cy="${y(rate(s))}" r="3" stroke="var(--blue)" stroke-width="1.7" fill="var(--card)"/><text text-anchor="middle" x="${x(i)}" y="${y(rate(s))-14}" style="fill:var(--ink);font-weight:600">${rate(s)}%</text><text text-anchor="middle" x="${x(i)}" y="130">${date(s).slice(0,5)}</text>`).join('')}</svg>`
     }
     selected = Math.min(selected,tests.length-1);
-    html += '<div class="split">';
+    html += '<div class="split sim-columns"><div class="sim-col">';
     {
       const sim = tests[selected];
 
@@ -5005,10 +5007,12 @@
       });
       html += '</div></section>';
     }
+    html += rankingAcionavelHtml() + '</div><div class="sim-col">';
     html += `<aside class="panel history" id="history"><div class="row"><h2>Histórico</h2><small>${tests.length} simulados</small></div><p class="sub">Últimos cinco resultados · Meta de ${meta}%</p>${trend()}<div class="rule"><h3>Selecionar resultado</h3><div class="items">${tests.map((a,j)=>`<button class="item ${j===selected?'on':''}" aria-pressed="${selected===j}" data-act="pick:${j}"><div><b>Simulado ${a.tipo==='total'?'total':a.tipo==='parcial'?'parcial':''}</b><small>${date(a)}${a.duracaoMin?' · '+D.formatarMin(a.duracaoMin):''}</small></div><span class="start"><strong>${rate(a)}%</strong>${'<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg>'}</span></button>`).join('')}</div></div></aside>`;
-    html += rankingAcionavelHtml();
+
     // Análise de erros: onde o aluno perde ponto + remediação dirigida.
     const ana = D.analisarErrosSimulados(simuladosAtivos);
+    if (!ana.totalClassificado) html += semTipos;
     if (ana.totalClassificado > 0) {
       const rem = D.remediacaoErro(ana.dominante);
       html += '<div class="panel mistakes"><h3>Erros predominantes</h3><p class="sub">Distribuição aproximada ponderada pelos erros de cada disciplina. O tipo predominante não classifica individualmente todos os erros.</p>';
@@ -5037,7 +5041,7 @@
 
     // Ranking acionável: o que mais cai × seu pior desempenho (substitui a lista
     // simples de "piores tópicos" por uma priorização estratégica com ação).
-    return html + '</div></div>';
+    return html + '</div></div></div>';
   }
 
   function abrirNovoSimulado(opcoes) {
@@ -5051,7 +5055,7 @@
       `<div class="sim-fields"><label>Tipo<select id="sim-tipo"><option value="parcial">Parcial</option><option value="total" ${tempoIni?'selected':''}>Total</option></select></label>
         <label>Data<input id="sim-data" required type="date" value="${D.hojeISO()}"></label>
         <label>Duração em minutos<input id="sim-dur" type="number" min="0" max="600" value="${tempoIni}" placeholder="Opcional"></label></div>
-        <label><input id="sim-regra" type="checkbox"> Usar regra de pontuação da prova</label>
+        <label class="sim-rule"><input id="sim-regra" type="checkbox"><span>Usar regra de pontuação da prova<small>Defina pontos por acerto, desconto por erro e nota mínima por disciplina. Desmarcado, o resultado mostra a porcentagem de acertos.</small></span></label>
         <p class="sub">Preencha só as disciplinas da prova. Respostas em branco não descontam pontos. O tipo de erro é opcional.</p>` +
       discs.map(function (d) {
         const id = esc(d.id);
@@ -5167,11 +5171,11 @@
     const btn = raiz.querySelector('#btn-novo-simulado');
     const novo = raiz.querySelector('[data-act="newSim"]');
     if (novo) novo.onclick = function () {
-      const m = abrirModal(`<h3>Novo simulado</h3><p class="sub">Como quer registrar a prova?</p>
+      const m = abrirModal(`<div class="sim-title"><h3>Novo simulado</h3><button class="botao-quieto" aria-label="Fechar">×</button></div><p class="sub">Como quer registrar a prova?</p>
         <div class="sim-choices">
           <button id="sim-start"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="14" r="8"/><path d="M9 2h6m-3 8v4l3 2"/></svg><span>Simulado cronometrado<small>Marque o tempo e preencha o gabarito ao encerrar.</small></span></button>
           <button id="sim-ready"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11v9H4V4h11M9 11l3 3L21 5"/></svg><span>Preencher gabarito<small>Registre uma prova que você já resolveu.</small></span></button>
-        </div><div class="modal-acoes"><button class="botao-quieto">Cancelar</button></div>`);
+        </div>`);
       m.querySelector('.botao-quieto').onclick = fecharModal;
       m.querySelector('#sim-ready').onclick = function () { fecharModal(); abrirNovoSimulado(); };
       m.querySelector('#sim-start').onclick = function () { fecharModal(); timerPreselecao = ID_SIM_TIMER; location.hash = '#timer'; };
