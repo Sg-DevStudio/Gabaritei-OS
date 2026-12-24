@@ -4946,7 +4946,7 @@
     let html = `<div class="sr343" style="--goal:${Number(meta)}%">
       <div class="row top"><div><h1>Simulados</h1><p>Metas de corte · ${metaTexto}</p></div>
       <div class="start"><button class="soft" data-act="key" id="btn-novo-simulado"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11v7a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3h9M8 11l4 4L21 5"/></svg>Preencher gabarito</button>
-      <button class="btn" data-act="newSim" data-sim-timer="${ID_SIM_TIMER}"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>Novo simulado</button></div></div>${banner}`;
+      <button class="btn" data-act="newSim"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>Novo simulado</button></div></div>${banner}`;
     const simuladosAtivos = doAtivo(state.simulados);
     if (simuladosAtivos.length === 0) {
       html += '<div class="card"><div class="estado-vazio"><span class="bolha bolha-pendente"></span>' +
@@ -5048,34 +5048,36 @@
       '<h3>Preencher gabarito</h3>' +
       (opcoes.duracaoMin ? '<p class="sim-cronometrado">⏱️ Simulado cronometrado: ' + D.formatarMin(Math.round(opcoes.duracaoMin)) + ' registrados.</p>' : '') +
       '<form id="form-sim">' +
-      '<div class="grade-2"><div><label for="sim-tipo">Tipo</label><select id="sim-tipo">' +
-      '<option value="parcial">Parcial</option><option value="total">Total</option></select></div>' +
-      '<div><label for="sim-data">Data</label><input id="sim-data" type="date" value="' + D.hojeISO() + '"></div></div>' +
-      '<div><label for="sim-dur">Tempo total (min) — opcional</label><input id="sim-dur" type="number" min="0" max="600" value="' + tempoIni + '" placeholder="ex.: 180"></div>' +
-      '<p><label><input id="sim-regra" type="checkbox"> Informei abaixo a regra de pontuação da prova</label></p>' +
-      '<p class="sub">Pontos por acerto, desconto por erro e mínimo percentual por disciplina. Brancas não descontam. Os valores ficam salvos neste simulado; não usam os pesos do planejamento.</p>' +
-      '<p style="font-size:0.82rem;color:var(--grafite);margin-top:0.75rem">Preencha só as disciplinas que caíram no simulado. O <strong>tipo de erro</strong> é opcional — classifique para receber remediação focada.</p>' +
-      '<div class="tabela-rolavel"><table><thead><tr><th>Disciplina</th><th class="num">Acertos</th><th class="num">Questões</th><th>Erro predominante</th><th>Brancas</th><th>Pontos/acerto</th><th>Desconto/erro</th><th>Mínimo %</th></tr></thead><tbody>' +
+      `<div class="sim-fields"><label>Tipo<select id="sim-tipo"><option value="parcial">Parcial</option><option value="total" ${tempoIni?'selected':''}>Total</option></select></label>
+        <label>Data<input id="sim-data" required type="date" value="${D.hojeISO()}"></label>
+        <label>Duração em minutos<input id="sim-dur" type="number" min="0" max="600" value="${tempoIni}" placeholder="Opcional"></label></div>
+        <label><input id="sim-regra" type="checkbox"> Usar regra de pontuação da prova</label>
+        <p class="sub">Preencha só as disciplinas da prova. Respostas em branco não descontam pontos. O tipo de erro é opcional.</p>` +
       discs.map(function (d) {
-        return '<tr><td>' + tagDisc(d) + ' ' + esc(d.nome) + '</td>' +
-          '<td class="num"><input type="number" min="0" max="200" data-sim-certas="' + esc(d.id) + '" style="width:70px;min-height:36px;padding:0.2rem 0.4rem"></td>' +
-          '<td class="num"><input type="number" min="0" max="200" data-sim-total="' + esc(d.id) + '" style="width:70px;min-height:36px;padding:0.2rem 0.4rem"></td>' +
-          '<td><select data-sim-erro="' + esc(d.id) + '" style="min-height:36px;padding:0.2rem 0.3rem;font-size:0.82rem">' +
-          '<option value="">—</option>' +
-          '<option value="conceitual">📖 Conceitual</option>' +
-          '<option value="calculo">🧮 Cálculo</option>' +
-          '<option value="interpretacao">🔍 Interpretação</option>' +
-          '<option value="atencao">🎯 Desatenção</option>' +
-          '</select></td>' +
-          ['brancas', 'pontos', 'penalidade', 'minimo'].map(function (campo) {
-            return '<td><input aria-label="' + campo + ' — ' + esc(d.nome) + '" data-sim-' + campo + '="' + esc(d.id) + '" type="number" min="' + (campo === 'pontos' ? '0.01' : '0') + '" ' + (campo === 'minimo' ? 'max="100" ' : '') + 'step="' + (campo === 'brancas' ? '1' : '0.01') + '" value="' + (campo === 'pontos' ? '1' : campo === 'minimo' ? '' : '0') + '" style="width:80px"></td>';
-          }).join('') + '</tr>';
+        const id = esc(d.id);
+        return `<section class="sim-answer"><b>${esc(d.nome)}</b>
+          <div class="sim-fields main-fields">
+            <label>Acertos<input type="number" min="0" max="200" data-sim-certas="${id}"></label>
+            <label>Questões<input type="number" min="1" max="200" data-sim-total="${id}"></label>
+            <label>Em branco<input type="number" min="0" value="0" data-sim-brancas="${id}"></label>
+            <label>Erro predominante<select data-sim-erro="${id}">
+              <option value="">—</option><option value="conceitual">Conceitual</option><option value="calculo">Cálculo</option>
+              <option value="interpretacao">Interpretação</option><option value="atencao">Desatenção</option>
+            </select></label>
+          </div>
+          <fieldset class="sim-fields extra" disabled>
+            <label>Pontos por acerto<input data-sim-pontos="${id}" type="number" min="0.01" step="0.01" value="1"></label>
+            <label>Desconto por erro<input data-sim-penalidade="${id}" type="number" min="0" step="0.01" value="0"></label>
+            <label>Mínimo (%)<input data-sim-minimo="${id}" type="number" min="0" max="100" step="0.01"></label>
+          </fieldset></section>`;
       }).join('') +
-      '</tbody></table></div>' +
       '<div class="msg-erro oculto" id="sim-erro"></div>' +
       '<div class="modal-acoes"><button type="button" class="botao-quieto" id="sim-cancelar">Cancelar</button>' +
       '<button type="submit">Registrar simulado</button></div></form>'
     );
+    m.querySelector('#sim-regra').onchange = function () {
+      m.querySelectorAll('.extra').forEach(el => el.disabled = !this.checked);
+    };
     m.querySelector('#sim-cancelar').addEventListener('click', fecharModal);
     m.querySelector('#form-sim').addEventListener('submit', function (e) {
       e.preventDefault();
@@ -5106,8 +5108,8 @@
         if (inErr && inErr.value && c < t) entrada.tipoErro = inErr.value;
         acertos.push(entrada);
       });
-      if (problema) { erroEl.textContent = problema; erroEl.classList.remove('oculto'); return; }
-      if (acertos.length === 0) { erroEl.textContent = 'Preencha ao menos uma disciplina.'; erroEl.classList.remove('oculto'); return; }
+      if (problema) { erroEl.textContent = problema; erroEl.classList.remove('oculto'); erroEl.scrollIntoView({block:'center'}); return; }
+      if (acertos.length === 0) { erroEl.textContent = 'Preencha ao menos uma disciplina.'; erroEl.classList.remove('oculto'); erroEl.scrollIntoView({block:'center'}); return; }
 
       const durEl = m.querySelector('#sim-dur');
       const dur = durEl && durEl.value !== '' ? parseInt(durEl.value, 10) : null;
@@ -5163,6 +5165,17 @@
       });
     });
     const btn = raiz.querySelector('#btn-novo-simulado');
+    const novo = raiz.querySelector('[data-act="newSim"]');
+    if (novo) novo.onclick = function () {
+      const m = abrirModal(`<h3>Novo simulado</h3><p class="sub">Como quer registrar a prova?</p>
+        <div class="sim-choices">
+          <button id="sim-start"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="14" r="8"/><path d="M9 2h6m-3 8v4l3 2"/></svg><span>Simulado cronometrado<small>Marque o tempo e preencha o gabarito ao encerrar.</small></span></button>
+          <button id="sim-ready"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11v9H4V4h11M9 11l3 3L21 5"/></svg><span>Preencher gabarito<small>Registre uma prova que você já resolveu.</small></span></button>
+        </div><div class="modal-acoes"><button class="botao-quieto">Cancelar</button></div>`);
+      m.querySelector('.botao-quieto').onclick = fecharModal;
+      m.querySelector('#sim-ready').onclick = function () { fecharModal(); abrirNovoSimulado(); };
+      m.querySelector('#sim-start').onclick = function () { fecharModal(); timerPreselecao = ID_SIM_TIMER; location.hash = '#timer'; };
+    };
     if (btn) btn.addEventListener('click', abrirNovoSimulado);
     raiz.querySelectorAll('[data-fila]').forEach(function (b) {
       b.addEventListener('click', function () {

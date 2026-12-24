@@ -118,7 +118,7 @@
               <label for="red-texto">Folha de redação</label>
               <span id="red-contagem" class="red-mono" aria-live="polite">0 palavras · 0 linhas</span>
             </div>
-            <textarea id="red-texto" name="texto" maxlength="16000" rows="16" placeholder="Comece sua redação aqui…" spellcheck="true"></textarea>
+            <textarea id="red-texto" name="texto" maxlength="16000" rows="8" placeholder="Comece sua redação aqui…" spellcheck="true"></textarea>
             <div class="red-folha-rodape">
               <span>Seu texto original fica preservado integralmente após a correção.</span>
               <span id="red-estado-salvo" class="red-mono">Rascunho</span>
@@ -295,8 +295,9 @@
         exemplos.forEach(x=>ligados.add(x));
         return '<details><summary>'+(paragrafo?'<small>'+paragrafo+'º parágrafo</small>':'')+'Como melhorar</summary><div class="editNote">'+
           (c.trecho ? '<blockquote><b>Seu trecho</b>'+esc(c.trecho)+'</blockquote>' : '')+
-          '<p><strong>Como ajustar · '+esc(c.nome)+'</strong>'+esc(c.sugestao)+'</p>'+
-          exemplos.map(x=>'<p>'+esc(x.explicacao)+'</p><blockquote><b>Exemplo de revisão</b>'+esc(x.sugestao)+'</blockquote>').join('')+'</div></details>';
+          exemplos.filter(x=>x.explicacao).map(x=>'<p><strong>O que pesa no critério</strong>'+esc(x.explicacao)+'</p>').join('')+
+          '<p><strong>Como ajustar</strong>'+esc(c.sugestao)+'</p>'+
+          exemplos.map(x=>'<blockquote><b>Reescrita possível</b>'+esc(x.sugestao)+'</blockquote>').join('')+'</div></details>';
       }
       const eyebrow = 'PARECER FORMATIVO' + (r.banca && r.banca.trim() ? ' · ' + esc(r.banca.trim().toUpperCase()) : '');
       el.innerHTML =
@@ -406,7 +407,7 @@
               const meta = [r.banca ? esc(r.banca) : '', R.palavras(r.texto).toLocaleString('pt-BR') + ' palavras'].filter(Boolean).join(' · ');
               return (
                 '<article class="item' + (isAtual ? ' on' : '') + '">' +
-                '<div class="row"><span class="status ' + badgeCls + '">' + (r.avaliacao ? 'Corrigida' : 'Rascunho') + '</span>' +
+                '<div class="row"><span class="status ' + badgeCls + '"><i aria-hidden="true"></i>' + (r.avaliacao ? 'Corrigida' : 'Rascunho') + '</span>' +
                 (dt ? '<span class="red-item-data red-mono">' + dt + '</span>' : '') +
                 '</div>' +
                 '<h3>' + esc(r.tema) + '</h3>' +
@@ -414,7 +415,7 @@
                 '<div class="start">' +
                 (!r.excluidoEm
                   ? '<button type="button" class="text" data-red-editar="' + esc(r.id) + '">' + (r.avaliacao ? 'Ver correção' : 'Continuar escrita') + '</button>' +
-                    '<button type="button" class="text danger" data-red-mutar="' + esc(r.id) + '">Excluir</button>'
+                    '<button type="button" class="text danger red-trash" data-red-mutar="' + esc(r.id) + '">Excluir</button>'
                   : '<button type="button" class="text" data-red-mutar="' + esc(r.id) + '">Restaurar</button>') +
                 '</div></article>'
               );
