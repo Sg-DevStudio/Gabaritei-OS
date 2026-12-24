@@ -12292,37 +12292,27 @@ body.pdf-reader-open #fab-rapido {
 }
 /* Refinamento exclusivo do link do YouTube. Preserva as demais origens. */
 .mat-q-video-origem.is-youtube {
-  position: relative;
   align-self: flex-start;
-  flex: none;
-  width: max-content;
-  height: auto;
-  min-width: 0;
-  min-height: 0;
-  gap: 4px;
-  padding: 2px 5px;
-  border: 1px solid var(--grafite-claro, var(--linha));
+  gap: 6px;
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 1px solid var(--grafite-claro);
   border-radius: 8px;
-  background: var(--papel-elevado, var(--papel-card));
+  background: var(--papel-elevado);
   color: var(--tinta);
-  font-family: var(--fonte-ui, inherit);
-  font-size: 0.75rem;
-  font-weight: 600;
-  line-height: 1.33333;
+  font: 600 .75rem/1.25 var(--fonte-ui);
   white-space: nowrap;
 }
 .mat-q-video-origem.is-youtube svg { flex: none; }
 .mat-q-video-origem.is-youtube:hover {
-  background: var(--caneta-suave, rgba(36, 84, 214, 0.1));
+  background: var(--caneta-suave);
   border-color: var(--caneta);
 }
 .mat-q-video-origem.is-youtube:focus-visible {
   outline: 2px solid var(--caneta);
   outline-offset: 2px;
 }
-.mat-q-video-origem.is-youtube:active {
-  background: var(--barra-fundo, rgba(148, 163, 184, 0.2));
-}
+.mat-q-video-origem.is-youtube:active { background: var(--barra-fundo); }
 /* Duas colunas quando cabem. O vídeo único mantém a largura atual. */
 .mat-q-sec:has(> .mat-q-video-list) {
   container: videos / inline-size;
@@ -12334,13 +12324,7 @@ body.pdf-reader-open #fab-rapido {
   }
 }
 @media (max-width: 600px), (pointer: coarse) {
-  /* A linha do lápis reserva 44px. Estende o toque apenas para baixo. */
-  .mat-q-video-origem.is-youtube::after {
-    content: "";
-    position: absolute;
-    inset: -1px -1px auto;
-    height: 44px;
-  }
+  .mat-q-video-origem.is-youtube { min-height: 44px; }
 }
 @container videos (min-width: 16.65rem) {
   .mat-q-video-list:not(.is-single) {
@@ -12352,9 +12336,11 @@ body.pdf-reader-open #fab-rapido {
   .mat-q-video-list:not(.is-single) .mat-q-video-acoes { gap: 4px; }
   .mat-q-video-list:not(.is-single) .mat-q-video-origem:not(.is-youtube) { padding: 3px 2px; flex: 1; text-wrap: balance; }
   .mat-q-video-list:not(.is-single) .mat-q-video-origem.is-youtube {
-    font-size: 0.71875rem;
+    flex: 1;
+    font-size: .71875rem;
     gap: 3px;
-    padding-inline: 3px;
+    padding-inline: 1px;
+    min-height: 44px;
     text-wrap: nowrap;
   }
   .mat-q-video-list:not(.is-single) .mat-q-video-origem.is-youtube svg { width: 14px; }
