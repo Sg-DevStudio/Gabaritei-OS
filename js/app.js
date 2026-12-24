@@ -5359,7 +5359,12 @@ dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);bord
     .duo{align-items:start}
     #weekly .plot{flex:none;height:clamp(220px,32cqw,310px)}
     .hours .compare b{white-space:nowrap;font-variant-numeric:tabular-nums}
-    .more-subjects{margin:12px auto 0;display:flex;min-height:38px}
+    .subject-scroll{max-height:clamp(220px,48vh,334px);overflow:auto;padding-right:6px;scrollbar-color:color-mix(in srgb,var(--thumb) 70%,transparent) transparent}
+    .hours .subject-scroll{max-height:clamp(220px,48vh,392px)}
+    .subject-scroll:is(:hover,:focus-within){scrollbar-color:var(--thumb) transparent}
+    .subject-scroll:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+    .subject-scroll .compare.axis{position:sticky;top:0;z-index:2;background:var(--card);border-radius:0}
+    @container (max-width:620px){.subject-scroll,.hours .subject-scroll{max-height:clamp(225px,50vh,400px)}}
     @container (min-width:621px){
       .hours .compare{grid-template-columns:minmax(0,42%) minmax(0,1fr) 100px}
     }
@@ -5434,24 +5439,15 @@ function comparisons(hours, a){
 }
 function showSubjects(container, hours) {
   const rows = hours ? [...subjects].sort((a,b) => b.time - a.time) : subjects;
-  const batch = 8;
-  let limit = batch;
   const list = document.createElement('div');
-  const button = document.createElement('button');
-  button.className = 'secondary more-subjects';
-  button.type = 'button';
-  function renderRows() {
-    list.innerHTML = comparisons(hours, rows.slice(0,limit));
-    button.textContent = limit >= rows.length ? 'Ver menos' : 'Ver mais (' + (rows.length-limit) + ')';
-    button.setAttribute('aria-expanded', String(limit > batch));
+  list.innerHTML = comparisons(hours, rows);
+  if (rows.length > 8) {
+    list.className = 'subject-scroll';
+    list.tabIndex = 0;
+    list.setAttribute('role', 'region');
+    list.setAttribute('aria-label', hours ? 'Horas por disciplina' : 'Desempenho por disciplina');
   }
   container.append(list);
-  if (rows.length > batch) container.append(button);
-  button.onclick = () => {
-    limit = limit >= rows.length ? batch : limit + batch;
-    renderRows();
-  };
-  renderRows();
 }
 showSubjects($('#scores'), false);
 let visible=[],pick=null;const mobile=matchMedia('(max-width:560px)');
