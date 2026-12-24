@@ -5209,53 +5209,22 @@
     return lista.slice(0, limite);
   }
 
-  function canvasGraficoHtml(id, descricao) {
-    const texto = String(descricao || 'Gráfico de desempenho');
-    return '<canvas class="grafico" id="' + esc(id) + '" role="img" aria-label="' +
-      esc(texto) + '">' + esc(texto) + '</canvas>';
+  function telaStats() {
+    return '<div class="painel-stats"></div>';
   }
 
-  function controlesTopicosDesempenhoHtml() {
-    const disciplinasComQuestoes = new Set();
-    D.sessoesDoPlano(state).forEach(function (s) {
-      if (!s.qFeitas) return;
-      const d = D.disciplinaDoTopico(state, s.topicoId);
-      if (d && d.id !== 'ORF') disciplinasComQuestoes.add(d.id);
-    });
-    const optsDisc = state.disciplinas.filter(function (d) {
-      return d.id !== 'ORF' && disciplinasComQuestoes.has(d.id);
-    }).map(function (d) {
-      return '<option value="' + esc(d.id) + '"' + (statsTopicosFiltro.disciplina === d.id ? ' selected' : '') + '>' + esc(nomeDiscCurto(d.nome)) + '</option>';
-    }).join('');
-    return '<div class="grafico-filtros">' +
-      '<select id="stats-topicos-disc" aria-label="Filtrar tópicos por disciplina"><option value="">Todas as disciplinas</option>' + optsDisc + '</select>' +
-      '<select id="stats-topicos-ordem" aria-label="Ordenar tópicos por desempenho">' +
-      '<option value="piores"' + (statsTopicosFiltro.ordem === 'piores' ? ' selected' : '') + '>Piores rendimentos</option>' +
-      '<option value="melhores"' + (statsTopicosFiltro.ordem === 'melhores' ? ' selected' : '') + '>Melhores rendimentos</option>' +
-      '<option value="maisQuestoes"' + (statsTopicosFiltro.ordem === 'maisQuestoes' ? ' selected' : '') + '>Mais questões</option>' +
-      '</select>' +
-      '<select id="stats-topicos-limite" aria-label="Quantidade de tópicos no gráfico">' +
-      ['12', '18', '30', '50', 'todos'].map(function (v) {
-        const rot = v === 'todos' ? 'Todos' : 'Top ' + v;
-        return '<option value="' + v + '"' + (statsTopicosFiltro.limite === v ? ' selected' : '') + '>' + rot + '</option>';
-      }).join('') +
-      '</select></div>';
-  }
-
-  function topicosDesempenhoMobileHtml(dados) {
-    const totalQ = dados.reduce(function (n, d) { return n + (d.qFeitas || 0); }, 0);
-    const totalC = dados.reduce(function (n, d) { return n + (d.qCertas || 0); }, 0);
-    const pctGeral = totalQ > 0 ? Math.round((totalC / totalQ) * 100) : 0;
-    function classe(item) {
-      if (item.pct >= 70) return 'stats-topico-bom';
-      if (item.pct >= 50) return 'stats-topico-medio';
-      return 'stats-topico-ruim';
-    }
-    function cor(item) {
-      if (item.pct >= 70) return '#2E7D68';
-      if (item.pct >= 50) return '#D6A03A';
-      return '#B83A2E';
-    }
+  function ligarStats(raiz) {
+    const hoje = D.hojeISO();
+    const atividades = D.atividadesDoPlano(state);
+    const totais = D.totaisEstudo(state);
+    const serie = D.serieSemanal(state, hoje, 8);
+    const horas = new Map(dadosHorasPorDisciplina().map(d => [d.id, d.minutos]));
+    const subjects = state.disciplinas.filter(d => d.id !== 'ORF').map(d => ({
+      i: d.id, name: esc(d.nome), p: D.desempenhoDisciplina(state, d), time: horas.get(d.id) || 0,
+      color: /^#[0-9a-f]{3,8}$/i.test(d.cor) ? d.cor : 'var(--bar)'
+    }));
+    const byId = new Map(subjects.map(d => [d.i,d]));
+    const dados = dadosTopicosDesempenho({limite:'todos'});
     const ids = new Set(dados.map(function (d) { return d.id; }));
     const sessoes = D.sessoesDoPlano(state).filter(function (s) {
       return s.qFeitas && ids.has(s.topicoId);
@@ -5276,201 +5245,258 @@
     });
     let periodos = Array.from(periodosSet).sort();
     if (!porAno && periodos.length > 8) periodos = periodos.slice(-8);
-    const periodoIndex = new Map(periodos.map(function (p, i) { return [p, i]; }));
-    const largura = 320, altura = 150, esquerda = 40, direita = 10, topo = 10, base = 108;
-    const passo = periodos.length > 1 ? (largura - esquerda - direita) / (periodos.length - 1) : 0;
-    const porTopico = {};
-    Object.keys(porTopicoPeriodo).forEach(function (k) {
-      const p = porTopicoPeriodo[k];
-      if (!periodoIndex.has(p.periodo)) return;
-      const item = dados.find(function (d) { return d.id === p.topicoId; });
-      if (!item) return;
-      const pct = p.qFeitas > 0 ? Math.round((p.qCertas / p.qFeitas) * 100) : 0;
-      const x = periodos.length > 1 ? esquerda + periodoIndex.get(p.periodo) * passo : esquerda + (largura - esquerda - direita) / 2;
-      const y = topo + ((100 - Math.max(0, Math.min(100, pct))) / 100) * (base - topo);
-      (porTopico[p.topicoId] = porTopico[p.topicoId] || { item: item, pontos: [] }).pontos.push({
-        x: Math.round(x * 10) / 10,
-        y: Math.round(y * 10) / 10,
-        pct: pct
-      });
-    });
-    const series = Object.keys(porTopico).map(function (id) { return porTopico[id]; });
-    const linhas = series.map(function (s) {
-      if (s.pontos.length < 2) return '';
-      const pts = s.pontos.map(function (p) { return p.x + ',' + p.y; }).join(' ');
-      return '<polyline points="' + pts + '" stroke="' + cor(s.item) + '"></polyline>';
-    }).join('');
-    const pontos = series.map(function (s) {
-      return s.pontos.map(function (p) {
-        return '<circle cx="' + p.x + '" cy="' + p.y + '" r="4.2" fill="' + cor(s.item) + '"></circle>';
-      }).join('');
-    }).join('');
-    const MESES_ABREV = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
-    const rotulosX = periodos.map(function (p, i) {
-      const x = periodos.length > 1 ? esquerda + i * passo : esquerda + (largura - esquerda - direita) / 2;
-      // eixo X muda sozinho com a filtragem: anos (2024, 2025) quando o histórico
-      // passa de 2 anos; senão, nome do mês (jan, fev, out...).
-      const rot = porAno ? p : (MESES_ABREV[(+p.slice(5, 7)) - 1] || p.slice(5, 7));
-      return '<text class="stats-topicos-x" x="' + x + '" y="138" text-anchor="middle">' + rot + '</text>';
-    }).join('');
-    // grade do eixo Y em 0 / 25 / 50 / 75 / 100% (os pontos acompanham a %).
-    const grade = [100, 75, 50, 25, 0].map(function (n) {
-      const y = topo + ((100 - n) / 100) * (base - topo);
-      return '<line x1="' + esquerda + '" y1="' + y + '" x2="' + (largura - direita) + '" y2="' + y + '"></line>' +
-        '<text class="stats-topicos-y" x="' + (esquerda - 5) + '" y="' + (y + 3) + '" text-anchor="end">' + n + '%</text>';
-    }).join('');
-    const spark = '<div class="stats-topicos-spark" aria-hidden="true"><svg viewBox="0 0 ' + largura + ' ' + altura + '" focusable="false">' +
-      grade +
-      '<line class="stats-topicos-eixo" x1="' + esquerda + '" y1="' + base + '" x2="' + (largura - direita) + '" y2="' + base + '"></line>' +
-      linhas + pontos + rotulosX +
-      '</svg></div>';
-    return '<div class="stats-topicos-mobile">' +
-      spark +
-      '<div class="stats-topicos-resumo"><strong>' + pctGeral + '%</strong><span>' + totalQ + ' questões<br>' + totalC + ' acertos</span></div>' +
-      '<div class="stats-topicos-lista">' + dados.map(function (item) {
-        return '<div class="stats-topico-item">' +
-          '<span class="stats-topico-cor ' + classe(item) + '"></span>' +
-          '<span class="stats-topico-nome">' + esc(item.topico) + '</span>' +
-          '<strong class="stats-topico-valor">' + item.qCertas + '/' + item.qFeitas + ' (' + item.pct + '%)</strong>' +
-          '</div>';
-      }).join('') + '</div></div>';
-  }
 
-  function estatisticasMateriaisHtml() {
-    const resumo = D.resumoMateriais(D.sessoesDoPlano(state));
-    const numero = n => n.toLocaleString('pt-BR');
-    const item = (n, singular, plural) => numero(n) + ' ' + (n === 1 ? singular : plural);
-    return '<section class="card stats-materiais"><h3>Progresso em materiais</h3>' + (resumo.registros
-      ? '<p class="sub">' + item(resumo.paginas, 'página distinta', 'páginas distintas') + ' · ' +
-        item(resumo.registros, 'sessão com material', 'sessões com material') + '</p><ul>' +
-        resumo.materiais.map(function (m, i) {
-          const p = m.ultimoProgresso;
-          const pct = m.totalPaginas && Math.floor(100 * m.paginas / m.totalPaginas);
-          const paginas = m.totalPaginas ? numero(m.paginas) + ' de ' + numero(m.totalPaginas) + ' páginas (' + pct + '%)' :
-            (m.paginas > 0 ? item(m.paginas, 'página registrada', 'páginas registradas') : item(m.registros, 'sessão registrada', 'sessões registradas'));
-          const faixa = p && p.paginaInicial ? ' · Última leitura: ' +
-            (p.paginaInicial === p.paginaFinal ? 'p. ' + numero(p.paginaFinal) : 'pp. ' + numero(p.paginaInicial) + '–' + numero(p.paginaFinal)) : '';
-          const proxima = m.proximaPagina ? ' · Retomar na página ' + numero(m.proximaPagina) : '';
-          return '<li><strong>' + esc(m.nome) + '</strong><span class="sub">' + paginas + faixa + proxima +
-            (p && p.trecho ? ' · ' + esc(p.trecho) : '') + '</span>' +
-            (m.totalPaginas ? '<progress value="' + m.paginas + '" max="' + m.totalPaginas + '" aria-label="' + esc('Progresso de leitura de ' + m.nome) + '"></progress>' : '') +
-            '<div><button type="button" class="botao-mini botao-quieto" data-retomar-material="' + i + '">' +
-            (m.totalPaginas && m.paginas === m.totalPaginas ? 'Registrar releitura' : 'Continuar leitura') + '</button></div></li>';
-        }).join('') + '</ul>'
-      : '<p class="sub">Opcional: informe páginas ou capítulo de um livro, apostila impressa ou PDF ao registrar uma sessão para acompanhar aqui.</p>') + '</section>';
-  }
-
-  function telaStats() {
-    const hoje = D.hojeISO();
-    if (D.atividadesDoPlano(state).length === 0) {
-      return '<h1 class="sr-only">Desempenho</h1><div class="card"><div class="estado-vazio">' +
-        '<span class="bolha bolha-pendente"></span><strong>Sem dados ainda</strong>' +
-        'Registre uma sessão ou simulado e os números aparecem aqui.</div></div>' + estatisticasMateriaisHtml();
-    }
-    const meta = D.metaSemanal(state, hoje);
-    const prog = D.progressoEdital(state);
-    const geral = D.desempenhoGeral(state);
-    const metaPct = state.plano && state.plano.meta ? state.plano.meta.corte_pct : 70;
-    const totais = D.totaisEstudo(state);
-    const totalMin = totais.minutos, totalQ = totais.qFeitas, totalC = totais.qCertas;
-
-    let html = '<div class="painel-stats"><div class="ps-head"><h1>Desempenho</h1><nav aria-label="Nesta tela">' +
-      ['Constância', 'Tópicos', 'Horas', 'Materiais'].map((nome, i) =>
-        '<button type="button" data-ps="' + i + '">' + nome + '</button>').join('') + '</nav></div>' +
-      '<div class="linha-cards stats-kpis">' +
-      '<div class="card card-kpi stats-kpi-inline stats-kpi-percentage" style="--pct:' + (geral || 0) + '%"><div class="card-kpi-rotulo">Desempenho ponderado</div><div class="card-kpi-valor">' + semaforoHtml(geral, metaPct) + '</div>' +
-      '<div class="card-kpi-extra">Meta de corte: ' + metaPct + '%</div></div>' +
-      '<div class="card card-kpi stats-kpi-inline"><div class="card-kpi-rotulo">Questões resolvidas</div><div class="card-kpi-valor">' + totalQ + '</div>' +
-      '<div class="card-kpi-extra">' + (totalQ > 0 ? Math.round((totalC / totalQ) * 100) + '% de acerto' : 'Sem questões registradas') + '</div></div>' +
-      '<div class="card card-kpi stats-kpi-full"><div class="card-kpi-rotulo">Progresso no edital</div><div class="card-kpi-valor">' + prog.pct + '%</div>' +
-      '<div class="card-kpi-extra">' + prog.concluidos + ' de ' + prog.total + ' tópicos</div><progress aria-label="Edital concluído" max="100" value="' + prog.pct + '"></progress></div>' +
-      '<div class="card card-kpi stats-kpi-full"><div class="card-kpi-rotulo">Tempo de estudo</div><div class="card-kpi-valor">' + D.formatarMin(totalMin) + '</div>' +
-      '<div class="card-kpi-extra">' + D.formatarMin(meta.minutos) + ' nesta semana</div></div></div>';
-
-    html += '<div class="card stats-constancia-faixa">' + constanciaFaixaHtml(30) +
-      '<small>✓ Estudo　 × Sem registro　 • Folga　 · Pendente</small></div>';
-    const horasDisc = dadosHorasPorDisciplina();
-    const topicosDesempenho = dadosTopicosDesempenho(statsTopicosFiltro);
-    const serieSem = D.serieSemanal(state, hoje, 8);
-    const dadosDisc = state.disciplinas.filter(function (d) { return d.id !== 'ORF'; }).map(function (d) {
-      return { id: d.id, nome: d.nome, sigla: d.id, pct: D.desempenhoDisciplina(state, d), cor: d.cor };
-    });
-    const resumoSemanas = serieSem.map(function (s) {
-      return (s.inicio || 'semana') + ': ' + (s.horas || 0) + 'h';
-    }).join('; ') || 'sem semanas registradas';
-    html += '<div class="ps-duo"><section class="card"><h3>Desempenho por disciplina</h3><small>Meta de ' + metaPct + '%</small>' +
-      barrasStats(dadosDisc, metaPct) + '</section>' +
-      '<section class="card ps-semana"><h3>Evolução semanal</h3><small>Últimas 8 semanas</small><div class="grafico-box">' +
-      canvasGraficoHtml('graf-evolucao', 'Evolução semanal. ' + resumoSemanas) + '</div>' +
-      (window.Graficos.disponivel() ? '' : '<p>' + esc(resumoSemanas) + '</p>') + '</section></div>';
-    html += '<section class="card ps-top"><div class="ps-head"><h3>Tópicos × desempenho</h3>' +
-      controlesTopicosDesempenhoHtml() + '</div><div id="stats-topicos-corpo">' + resultadosStats(topicosDesempenho) + '</div></section>';
-    return html + '<div class="ps-duo"><section class="card ps-horas"><h3>Horas por disciplina</h3>' +
-      '<small>Tempo acumulado nas sessões de estudo</small>' + barrasStats(horasDisc) + '</section>' +
-      estatisticasMateriaisHtml() + '</div></div>';
-  }
-
-  function barrasStats(lista, meta) {
-    const tempo = meta === undefined;
-    const max = tempo ? Math.max(1, ...lista.map(d => d.minutos)) : 100;
-    return '<div class="ps-lista" tabindex="0">' + lista.map(d => {
-      const valor = tempo ? d.minutos : d.pct;
-      const legenda = tempo ? d.rotulo : valor == null ? '—' : valor + '%';
-      return '<div class="ps-linha"><span>' + esc(d.nome) + '</span><div class="ps-barra">' +
-        '<i style="width:' + (100 * (valor || 0) / max) + '%"></i>' +
-        (tempo ? '' : '<b style="left:' + Number(meta) + '%"></b>') + '</div><strong>' + legenda + '</strong></div>';
-    }).join('') + '</div>';
-  }
-
-  function resultadosStats(dados) {
-    if (!dados.length) return '<p>Sem questões por tópico. Registre questões nas sessões para ver o gráfico.</p>';
-    return '<div class="ps-legenda"><span>Abaixo de 50%</span><span>50 a 69%</span><span>70% ou mais</span></div>' +
-      '<div class="ps-mobile">' + topicosDesempenhoMobileHtml(dados) + '</div>' +
-      '<div class="ps-desktop ps-lista" tabindex="0"><div class="ps-linha"><small>Tópico e disciplina</small>' +
-      '<small>Desempenho</small><small>Acertos / total</small><small>Taxa</small></div>' +
-      dados.map(d => '<div class="ps-linha"><span>' + esc(d.topico) + '<small>' + esc(d.disciplina) +
-        '</small></span><div class="ps-barra"><i style="width:' + d.pct + '%;background:var(--' +
-        (d.pct >= 70 ? 'correto' : d.pct >= 50 ? 'alerta' : 'errado') + ')"></i></div><span>' +
-        d.qCertas + ' / ' + d.qFeitas + '</span><strong>' + d.pct + '%</strong></div>').join('') + '</div>';
-  }
-
-  function ligarStats(raiz) {
-    const alvos = ['.stats-constancia-faixa', '.ps-top', '.ps-horas', '.stats-materiais'];
-    raiz.querySelectorAll('[data-ps]').forEach(btn => btn.addEventListener('click', () => {
-      const alvo = raiz.querySelector(alvos[btn.dataset.ps]);
-      alvo.tabIndex = -1;
-      alvo.focus({preventScroll: true});
-      alvo.scrollIntoView({block: 'start'});
+    const topics = dados.map(t => ({
+      d: byId.get(t.disciplinaId), name: esc(t.topico), n:t.qFeitas, c:t.qCertas, p:t.pct,
+      hist: periodos.map(period => {
+        const item=porTopicoPeriodo[t.id+'|'+period];
+        return item ? Math.round(item.qCertas*100/item.qFeitas) : null;
+      })
     }));
-    raiz.querySelectorAll('[data-retomar-material]').forEach(function (botao) {
-      botao.addEventListener('click', function () {
-        const material = D.resumoMateriais(D.sessoesDoPlano(state)).materiais[Number(botao.dataset.retomarMaterial)];
-        if (!material) return;
-        const topico = D.topicoPorId(state, material.topicoId);
-        abrirRegistro({ tipo: 'teoria', topicoId: topico && !topico.orfao ? topico.id : null, continuarMaterial: material });
-      });
+    const resumo = D.resumoMateriais(D.sessoesDoPlano(state));
+    const st = D.streak(atividades, hoje);
+    const days = D.heatmapDias(atividades, hoje, 30).map(day => ({
+      date:D.formatarDataBR(day.data).slice(0,5), minutes:day.minutos, questions:day.questoes,
+      off:diaFolgaRotina(day.data), pending:day.data===hoje
+    }));
+    montarDesempenho(raiz.querySelector('.painel-stats'), {
+      subjects, topics, days, streak:st.atual, record:st.recorde,
+      months:periodos.map(p=>porAno?p:new Date(p+'-01T12:00:00').toLocaleString('pt-BR',{month:'short'}).replace('.','')),
+      weighted:D.desempenhoGeral(state), target:state.plano?.meta?.corte_pct ?? 70,
+      q:totais.qFeitas, c:totais.qCertas, minutes:totais.minutos, currentWeek:D.metaSemanal(state,hoje).minutos,
+      progress:D.progressoEdital(state), periods:serie.map(s=>D.formatarDataBR(s.inicio).slice(0,5)),
+      weeks:serie.map(s=>Math.round(s.horas*60)), rates:serie.map(s=>s.pct),
+      books:resumo.materiais.map(m=>({name:esc(m.nome),pages:m.paginas,max:m.totalPaginas,
+        next:m.proximaPagina,from:m.ultimoProgresso?.paginaInicial,to:m.ultimoProgresso?.paginaFinal,
+        chapter:esc(m.ultimoProgresso?.trecho||'')})),
+      num:resumo.registros, pages:resumo.paginas, filter:statsTopicosFiltro,
+      onFilter(disciplina,ord,n) {
+        Object.assign(statsTopicosFiltro,{disciplina,ordem:['piores','melhores','maisQuestoes'][ord],limite:n?String(n):'todos'});
+      },
+      onRead(i) {
+        const material=resumo.materiais[i];
+        const topico=D.topicoPorId(state,material.topicoId);
+        abrirRegistro({tipo:'teoria',topicoId:topico&&!topico.orfao?topico.id:null,continuarMaterial:material});
+      }
     });
-    const canvas = raiz.querySelector('#graf-evolucao');
-    if (canvas && window.Graficos.disponivel()) {
-      window.Graficos.evolucaoSemanal(canvas, D.serieSemanal(state, D.hojeISO(), 8));
+  }
+
+  function montarDesempenho(host, model) {
+    const {subjects,topics,days,streak,record,months,weighted,target,q,c,minutes,currentWeek,progress,periods,weeks,rates,books,num,pages,filter,onFilter,onRead}=model;
+    const root=host.attachShadow({mode:'open'});
+    root.innerHTML=`<style>*{box-sizing:border-box;scrollbar-width:thin;scrollbar-color:var(--thumb) transparent}
+:host{color-scheme:light;--paper:#edf1f8;--card:#fff;--ink:#172036;--sub:#53617a;--line:#dfe5ef;--soft:#f5f8fc;--thumb:#a4b1c6;--blue:#2454d6;--wash:#e9efff;--bar:#7299f2;--green:#16775e;--teal:#078263;--mint:#e0f4ed;--gold:#946009;--amber:#cb8a1b;--red:#b83a2e;--rose:#fbe9e6;--shadow:0 3px 9px #1d365305}
+:host([data-tema="escuro"]){color-scheme:dark;--paper:#111319;--card:#1a1d26;--ink:#ecedf2;--sub:#aeb8cd;--line:#323847;--soft:#222733;--thumb:#505e77;--blue:#95b2ff;--wash:#24345a;--bar:#5b81dc;--green:#76cdb6;--teal:#66d6b5;--mint:#1f3836;--gold:#f2be62;--amber:#e6ac50;--red:#ff9489;--rose:#402a30}
+:host{display:block;margin:0;background:var(--paper);color:var(--ink);font:14px/1.42 StatsPlex,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+h1,h2,h3,p{margin:0}h1{font-size:32px;letter-spacing:-1.1px;line-height:1.18}h2{font-size:19px;letter-spacing:-.5px;line-height:1.25;font-weight:650}
+button,select,input,a{color:inherit;font:inherit;accent-color:var(--blue)}button,a,select{cursor:pointer;touch-action:manipulation}
+button,a{border:0;background:none;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:7px;font-weight:550;padding:0}
+button:focus-visible,a:focus-visible,select:focus-visible,[tabindex]:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+svg{display:block;flex-shrink:0}.icon{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.wrap{width:min(1160px,93%);margin:auto}.row,header .wrap,.brand,.start,.labels,.metric label,.legend{display:flex;align-items:center;gap:10px}
+.row,header .wrap{justify-content:space-between}header{background:var(--card);border-bottom:1px solid var(--line)}header .wrap{height:60px}
+.brand{font-size:18px;letter-spacing:-.6px;font-weight:700;gap:13px}.bubble{height:20px;width:20px;border-radius:50%;border:2px solid var(--blue);background:radial-gradient(var(--blue) 54%,transparent 56%);box-shadow:0 0 0 4px var(--wash);margin-left:4px}
+small,.sub,.labels,nav a,.legend,.hint{font-size:13px;color:var(--sub)}
+#theme,.close{width:40px;height:40px;border-radius:50%;background:var(--soft);color:var(--ink)}
+#theme:hover,.close:hover,.secondary:hover{color:var(--blue);background:var(--wash)}
+main.wrap{padding:26px 0 42px;display:grid;gap:18px}.headline{align-items:center;margin-bottom:2px}nav{display:flex;gap:6px;flex-wrap:wrap}nav a{padding:9px 12px;font-weight:600;border-radius:9px;font-size:14px}nav a:hover{color:var(--blue);background:var(--card)}
+section,.panel{min-width:0;background:var(--card);border:1px solid color-mix(in srgb,var(--line) 85%,transparent);border-radius:17px;padding:23px;box-shadow:var(--shadow);scroll-margin-top:14px}
+#summary{display:grid;grid-template-columns:1.14fr 1fr 1fr 1fr;padding:22px 0}
+.metric{padding:0 26px;border-left:1px solid var(--line);position:relative}.metric:first-child{border:0}
+.metric label{font-weight:550;color:var(--sub);gap:8px}.metric .icon{color:var(--blue);width:18px}.metric strong{display:block;font-size:34px;line-height:1.18;letter-spacing:-1.3px;margin:9px 0 4px;font-weight:650}.metric:first-child strong,.metric:first-child .icon{color:var(--green)}.metric small{display:block}
+.ring{position:absolute;right:10%;top:32%;width:59px;height:59px;transform:rotate(-90deg)}.ring circle{stroke-width:5;fill:none;stroke:var(--line)}.ring circle+circle{stroke:var(--teal);stroke-linecap:round}
+.duo{display:grid;grid-template-columns:1.08fr 1fr;gap:18px;min-width:0}.duo>*{min-width:0}.desc{margin-top:5px;color:var(--sub);font-size:13px}
+#weekly,.comp{display:flex;flex-direction:column}.legend{flex-wrap:wrap;gap:10px 18px}.legend button{min-height:37px;border-radius:5px}.legend button[aria-pressed=false]{text-decoration:line-through;opacity:.7}
+.key,.swatch{width:10px;height:10px;background:var(--bar);border-radius:3px;display:inline-block;flex-shrink:0}.swatch{width:9px;height:9px;border-radius:50%;margin-right:8px}.trace{width:21px;height:2px;background:var(--teal);display:grid;place-content:center}.trace:after{content:"";height:6px;width:6px;border-radius:50%;background:var(--card);border:2px solid var(--teal)}
+.plot{position:relative;margin-top:7px;flex:1;min-height:217px}.plot svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+text{font:13px StatsPlex,system-ui;fill:var(--sub)}.grid{stroke:var(--line);stroke-dasharray:3 4}
+#whit{position:absolute;inset:0 46px 0 35px;display:flex}#whit button{flex:1;border-radius:7px}#whit button:hover,#whit button:focus-visible{background:color-mix(in srgb,var(--blue) 7%,transparent)}
+#tip{position:fixed;z-index:5;pointer-events:none;padding:10px 14px;background:var(--ink);color:var(--card);font-size:13px;box-shadow:0 6px 22px #0002;border-radius:10px;max-width:260px}#tip b{display:block;margin-bottom:3px}
+.target{display:inline-flex;gap:6px;align-items:center}.target:before{content:"";height:14px;border-left:2px dashed var(--sub)}
+.compare{display:grid;grid-template-columns:42% 1fr 50px;align-items:center;font-weight:500;min-height:37px;padding:0 3px;border-radius:6px}
+.compare:hover,.topic:hover{background:var(--soft)}.compare>span:first-child{display:flex;align-items:center;padding-right:6px}.compare b,.topic b{text-align:right;font-weight:600}
+.track,.tiny{height:10px;border-radius:8px;background:var(--soft);position:relative}.track i,.tiny i{display:block;background:var(--c,var(--bar));height:100%;border-radius:inherit}
+.scores .track:after{content:"";position:absolute;top:-5px;bottom:-5px;left:70%;border-left:1.5px dashed var(--sub)}
+.scale{display:flex;justify-content:space-between;font-size:13px;font-weight:400;color:var(--sub)}.scale span{width:0;display:grid;justify-content:center}.axis{margin-top:11px;min-height:30px}
+.scores{display:grid;flex:1}.scores .compare{min-height:38px}
+#streak .row{flex-wrap:wrap}.days{display:grid;grid-template-columns:repeat(30,1fr);gap:5px;margin:19px 0 12px}
+.days button{min-width:0;display:flex;flex-direction:column;background:var(--mint);color:var(--green);border-radius:7px;gap:0;padding:5px 0;font-size:13px;min-height:45px}.days button .icon{width:15px;height:15px;stroke-width:2.3}.days .miss{color:var(--red);background:var(--rose)}.days .off{background:var(--soft);color:var(--sub)}.days button:hover,.days button:focus-visible{box-shadow:inset 0 0 0 1px currentColor}
+.summaryline{display:flex;align-items:center;gap:20px}.summaryline b{color:var(--ink);font-weight:600}.summaryline span{display:flex;gap:6px;align-items:center}.summaryline .icon{color:var(--gold);width:17px}.summaryline span:first-child .icon{color:var(--blue)}
+.legend span{display:inline-flex;align-items:center;gap:5px}.legend .icon{width:16px;height:16px}
+.filters{display:flex;gap:9px;align-items:center}select,input{border:1px solid var(--thumb);background:var(--card);border-radius:9px;min-width:0;max-width:100%;padding:0 10px;min-height:40px}select{font-weight:500;font-size:14px;border-color:color-mix(in srgb,var(--thumb) 65%,var(--line))}select:hover{border-color:var(--blue)}
+#topics .row{flex-wrap:wrap}#topics .legend{margin:15px 0}
+.topic{display:grid;grid-template-columns:minmax(0,40%) 1fr 105px 58px;align-items:center;text-align:left;gap:18px;padding:10px 7px;border-bottom:1px solid var(--line);font-weight:500;width:100%}.topic small{display:block;font-weight:400;margin-top:2px}.topic .track{height:9px;background:var(--line)}.topic .n{text-align:right;color:var(--sub);font-size:13px}.thead{color:var(--sub);font-size:13px;font-weight:500;background:var(--soft);border-radius:8px 8px 0 0;padding:11px 7px}
+#list{max-height:485px;overflow:auto;scrollbar-gutter:stable;overscroll-behavior:auto}.deskhead{overflow:auto;scrollbar-gutter:stable}
+#mobileTopics{display:none}.lower{grid-template-columns:1fr 1.08fr}.hours .compare{grid-template-columns:43% 1fr 80px;min-height:45px}.hours .track{height:13px}.hours .axis{min-height:32px}
+.material{display:grid;grid-template-columns:1fr auto;align-items:center;gap:5px 18px;padding:19px 0;border-top:1px solid var(--line)}.material:last-child{padding-bottom:0}.material:first-child{border:none}.material b{font-size:15px;font-weight:600}.material small{display:block;margin:4px 0}.material .tiny{margin-top:10px;height:6px;background:var(--line)}.material .tiny i{background:var(--blue)}
+.secondary,.primary{padding:0 13px;min-height:40px;border-radius:9px;font-size:13px}.secondary{color:var(--blue);background:var(--soft);font-weight:600}.primary{background:#2454d6;color:#fff}.primary:hover{background:#193ea9}
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:17px;width:min(425px,93%);padding:22px;box-shadow:0 20px 90px #0003}dialog::backdrop{background:#0f193680}dialog p{margin:10px 0}form label{display:grid;gap:6px;margin:14px 0;flex:1;min-width:0}form .row{align-items:flex-end}form .actions{justify-content:flex-end;margin-top:14px}dialog .sub{margin:5px 0}
+#notice{position:fixed;z-index:8;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--card);border-radius:10px;padding:12px 16px;width:max-content;max-width:90%}
+[hidden]{display:none!important}
+@media(max-width:1120px){.metric{padding:0 17px}.ring{width:43px;right:8%}.duo{grid-template-columns:1fr 1fr}section{padding:19px}.compare{grid-template-columns:44% 1fr 45px;font-size:13px}.material{grid-template-columns:1fr}.material button{justify-self:start;margin-top:6px}}
+@media(max-width:980px){.duo{grid-template-columns:1fr}.ring{display:none}#summary{grid-template-columns:1fr 1fr;padding:0 18px}.metric{margin:0;padding:18px 0}.metric:nth-child(even){padding-left:20px}.metric:nth-child(odd){border-left:0}.metric:nth-child(n+3){border-top:1px solid var(--line)}.days{grid-template-columns:repeat(15,1fr)}.plot{min-height:240px}.compare,.hours .compare{font-size:14px;grid-template-columns:34% 1fr 75px}.material{grid-template-columns:1fr auto}.topic{grid-template-columns:37% 1fr 76px 48px;gap:12px}.filters{flex-wrap:wrap}.headline{flex-wrap:wrap}nav{display:none}}
+@media(max-width:620px){.wrap{width:calc(100% - 26px)}main.wrap{padding:18px 0 30px;gap:13px}.duo{gap:13px}header .wrap{height:54px}.brand{font-size:16px;gap:10px}.bubble{width:16px;height:16px}.start{gap:7px}h1{font-size:26px}h2{font-size:18px}section{padding:17px 15px;border-radius:14px}.metric strong{font-size:27px;margin:5px 0}.metric label{font-size:13px;line-height:1.25;min-height:33px}.metric .icon{display:none}#summary{padding:0 14px}.metric{padding:13px 9px 13px 0}.metric:nth-child(even){padding-left:13px;padding-right:0}.metric small{line-height:1.35}.compare,.hours .compare{padding:0;grid-template-columns:41% 1fr 43px;font-size:13px;min-height:45px}.hours .compare{grid-template-columns:40% 1fr 67px}.swatch{display:none}.comp .row{flex-wrap:wrap;gap:4px}.scale{font-size:12px}.track{height:8px}.days{gap:4px;grid-template-columns:repeat(10,1fr);margin:13px 0}.days button{min-height:42px}.summaryline{gap:6px 14px;flex-wrap:wrap}.summaryline span{gap:4px}.summaryline .icon{display:none}.legend{gap:6px 12px}.material{grid-template-columns:1fr}.material button{min-height:44px}.filters{display:grid;grid-template-columns:minmax(0,1fr) minmax(88px,30%);gap:8px;width:100%}select{width:100%;min-height:44px;padding:0 5px;font-size:13px}.filters select:first-child{grid-column:1/-1}.topic{gap:8px}.sub{font-size:13px}}
+@media(max-width:560px){#weekly,.deskhead,.topic .track,.topic .n{display:none}#mobileTopics{display:block}.topic{grid-template-columns:1fr auto;padding:12px 4px;font-size:14px;border-radius:6px;gap:10px}.topic[aria-pressed=true]{background:var(--wash)}.topic b{color:var(--c)}.topic b small{color:var(--sub)}#list{max-height:390px}.spark{width:100%}.choice{display:block;width:100%;text-align:left;white-space:normal;height:auto;padding:9px 6px;color:var(--blue);font-size:13px;min-height:44px}.brief{font-size:13px;color:var(--sub);margin-bottom:8px}.brief strong{font-size:20px;color:var(--ink);margin-right:5px}.hint{margin:7px 0;font-size:13px}.topic .swatch{display:inline-block;margin-right:6px}.topic>span:first-child{overflow-wrap:anywhere}}
+@media(min-width:561px){.topic b small{display:none}.topic .swatch{display:none}}
+@media(max-width:375px){.metric label{max-width:105px}.metric:nth-child(4) label{max-width:75px}.metric:nth-child(3) label{max-width:90px}.metric{padding-right:4px}.metric:nth-child(even){padding-left:10px}.start{gap:4px}.days{gap:3px}}
+@media(prefers-reduced-motion:no-preference){button,a{transition:background-color .15s,color .15s}.tiny i{transition:width .2s}}
+@media(max-width:620px){
+.metric:last-child strong{font-size:clamp(19px,6.45vw,27px);letter-spacing:-.95px;line-height:32px;white-space:nowrap}
+.metric label{max-width:103px}.metric:nth-child(4) label{max-width:75px}.metric:nth-child(3) label{max-width:90px}
+.metric small{font-size:12.5px}
+.compare,.hours .compare{grid-template-columns:1fr auto;column-gap:8px;row-gap:6px;font-size:14px;padding:6px 0;min-height:0}
+.compare .track{grid-column:1/-1;grid-row:2;height:8px}.compare b{grid-column:2;grid-row:1}
+.compare.axis,.hours .axis{grid-template-columns:1fr;margin:11px 0 0;padding:4px 14px 0;min-height:22px}.axis>div:first-child{display:none}
+.scale{font-size:13px}.scale span:first-child{transform:translateX(-3px)}.scale span:last-child{transform:translateX(-5px)}.scale span:nth-child(2){transform:translateX(-7px)}.scale span:nth-child(4){transform:translateX(7px)}
+#topics .scale span{transform:none}.comp .row{justify-content:space-between}.comp .row .target{font-size:13px}
+.scores .track:after{top:-3px;bottom:-3px}
+#topics .legend{margin:14px 0 4px}#count{margin-bottom:4px}
+}
+@media(max-width:345px){.metric small{font-size:12px}.metric:last-child strong{font-size:19px}.brand{font-size:15px}.wrap{width:calc(100% - 18px)}}
+@media(min-width:561px) and (max-width:700px){.thead .scale span:nth-child(2),.thead .scale span:nth-child(4){display:none}}
+@media(min-width:981px){#weekly{grid-area:1/1}.comp{grid-area:1/2}}
+    :host{min-width:0}main.wrap{max-width:1160px;width:100%;grid-template-columns:minmax(0,1fr)}
+    section{scroll-margin-top:90px;min-width:0}.material,.compare:not(.axis)>span:first-child{overflow-wrap:anywhere}
+    </style><main class="wrap">
+<div class="row headline"><h1>Desempenho</h1><nav aria-label="Nesta tela"><a href="#streak">Constância</a><a href="#topics">Tópicos</a><a href="#time">Horas</a><a href="#materials">Materiais</a></nav></div>
+<section id="summary" aria-label="Indicadores do plano"></section>
+<section id="streak"><div class="row"><h2>Constância nos estudos</h2><div class="summaryline" id="record"></div></div><div class="days"></div><div class="row"><div class="legend" id="daykey"></div><small></small></div></section>
+<div class="duo">
+<section class="comp"><div class="row"><h2>Desempenho por disciplina</h2><small class="target"></small></div><div id="scores"></div></section>
+<section id="weekly">
+<div class="row"><h2>Evolução semanal</h2><small>Últimas 8 semanas</small></div>
+<div class="legend"><button id="hoursBtn" aria-pressed="true"><i class="key"></i>Horas estudadas</button><button id="pctBtn" aria-pressed="true"><i class="trace"></i>Acertos (%)</button></div>
+<div class="plot"><svg id="curve" role="img" aria-label="Horas estudadas e acertos por semana"></svg><div id="whit"></div></div>
+</section>
+
+</div>
+<section id="topics">
+<div class="row"><h2>Tópicos × desempenho</h2><div class="filters">
+<select id="disc" aria-label="Filtrar tópicos por disciplina"><option value="">Todas as disciplinas</option></select>
+<select id="order" aria-label="Ordenar tópicos por desempenho"><option>Piores rendimentos</option><option>Melhores rendimentos</option><option>Mais questões</option></select>
+<select id="limit" aria-label="Quantidade de tópicos"><option value="12">Top 12</option><option value="18" selected>Top 18</option><option value="30">Top 30</option><option value="50">Top 50</option><option value="0">Todos</option></select></div></div>
+<div class="row"><div class="legend"><span><i class="key" style="background:var(--red)"></i>Abaixo de 50%</span><span><i class="key" style="background:var(--amber)"></i>50 a 69%</span><span><i class="key" style="background:var(--teal)"></i>70% ou mais</span></div><small id="count" aria-live="polite"></small></div>
+<div id="mobileTopics"></div><div class="deskhead"><div class="topic thead"><span>Tópico e disciplina</span><div class="scale"><span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span></div><span style="text-align:right">Acertos / total</span><b>Taxa</b></div></div>
+<div id="list" aria-label="Resultados por tópico" role="region" tabindex="0"></div>
+</section>
+<div class="duo lower">
+<section id="time"><h2>Horas por disciplina</h2><p class="desc">Tempo acumulado nas sessões de estudo</p><div class="hours"></div></section>
+<section id="materials"><h2>Progresso em materiais</h2><p class="desc" id="readTotal"></p><div id="books"></div></section>
+</div>
+</main>
+<div id="tip" hidden></div>`;
+    const theme=()=>host.dataset.tema=document.documentElement.dataset.tema;
+    theme();
+const $=s=>root.querySelector(s), all=s=>[...root.querySelectorAll(s)], fmt=n=>n.toLocaleString('pt-BR'), sum=a=>a.reduce((acc,v)=>acc+v,0), pc=(a,b)=>Math.round(a/b*100), duration=n=>!n?"0min":(n>=60?Math.floor(n/60)+'h':'')+(n%60?' '+String(n%60).padStart(2,'0')+'min':'');
+const icons={sun:'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0',moon:'M21 13A9 9 0 0 1 11 3 9.1 9.1 0 1 0 21 13Z',target:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M18 12a6 6 0 1 1-12 0 6 6 0 0 1 12 0M13 12a1 1 0 1 1-2 0 1 1 0 1 1 2 0',check:'M5 12l4 4L19 6',square:'M21 11v7a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3h9M8 11l4 4L21 5',book:'M3 4q5-2 9 1 4-3 9-1v15q-5-2-9 1-4-3-9-1zM12 5v15',time:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2',bolt:'M14 2 4 14h7l-1 8 10-12h-7Z',cup:'M6 3h12v5a6 6 0 0 1-12 0ZM6 5H2q0 7 5 7m11-7h4q0 7-5 7m-5 2v7m-5 0h10',x:'M6 6l12 12M6 18 18 6',off:'M6 12h12',arrow:'M4 12h16m-6-6 6 6-6 6'};
+function ic(k){return '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[k]+'"/></svg>'}
+function kpis(){
+ $('#summary').innerHTML=[['target','Desempenho ponderado',weighted==null?'—':weighted+'%','Meta de corte de '+target+'%'],['square','Questões resolvidas',fmt(q),q?pc(c,q)+'% de acerto':'Sem questões registradas'],['book','Progresso no edital',progress.pct+'%',progress.concluidos+' de '+progress.total+' tópicos'],['time','Tempo de estudo',duration(minutes),duration(currentWeek)+(matchMedia('(max-width:620px)').matches?' na semana':' nesta semana')]].map(([icon,name,v,h],i)=>'<div class="metric"><label>'+ic(icon)+name+'</label><strong>'+v+'</strong><small>'+h+'</small>'+(i===0&&weighted!=null?'<svg viewBox="0 0 60 60" class="ring" aria-hidden="true"><circle cx="30" cy="30" r="25"/><circle cx="30" cy="30" r="25" pathLength="100" stroke-dasharray="'+v.slice(0,-1)+' 100"/></svg>':'')+'</div>').join('')
+}
+const tip=$('#tip');let dismiss;
+function bindTip(el,name,value){
+ el.setAttribute('aria-label',name+' · '+value);
+ function show(){clearTimeout(dismiss);tip.innerHTML='<b>'+name+'</b>'+value;tip.hidden=false;let r=el.getBoundingClientRect();tip.style.left=Math.max(7,Math.min(innerWidth-tip.offsetWidth-7,r.left+r.width/2-tip.offsetWidth/2))+'px';tip.style.top=(r.top>tip.offsetHeight+12?r.top-tip.offsetHeight-8:r.bottom+6)+'px'}
+ el.onmouseenter=el.onfocus=show;el.onclick=()=>{show();dismiss=setTimeout(()=>tip.hidden=true,3300)};el.onmouseleave=el.onblur=()=>tip.hidden=true;
+}
+root.addEventListener('keydown',e=>{if(e.key==='Escape')tip.hidden=true});
+root.addEventListener('scroll',()=>tip.hidden=true,true);
+root.addEventListener('pointerdown',()=>tip.hidden=true);
+const label=(x,y,t,a='middle')=>'<text x="'+x+'" y="'+y+'" text-anchor="'+a+'">'+t+'</text>',grid=(x,z,y)=>'<line class="grid" x1="'+x+'" x2="'+z+'" y1="'+y+'" y2="'+y+'"/>';
+function draw(){
+ const svg=$('#curve'),w=svg.clientWidth,h=svg.clientHeight;if(!w)return;
+ const step=(w-81)/8,ht=h-40,base=h-29,x=i=>35+step*(i+.5),wide=step*.53,showH=$('#hoursBtn').ariaPressed==='true',showP=$('#pctBtn').ariaPressed==='true',max=Math.max(20,4*Math.ceil(Math.max(...weeks)/240));
+ let out='',points=[];for(let k=0;k<5;k++){let y=base-ht*k/4;out+=grid(35,w-46,y)+(showH?label(27,y+4,(max*k/4)+'h','end'):'')+(showP?label(w-38,y+4,k*25+'%','start'):'')}
+ weeks.forEach((v,i)=>{let a=ht*v/(max*60);if(showH)out+='<rect x="'+(x(i)-wide/2)+'" y="'+(base-a)+'" width="'+wide+'" height="'+a+'" rx="5" fill="var(--bar)"/>';if(step>43||i%2===0)out+=label(x(i),h-5,periods[i]);points.push(rates[i]==null?null:[x(i),base-ht*rates[i]/100])});
+ if(showP)out+='<polyline fill="none" stroke="var(--teal)" stroke-width="3" stroke-linejoin="round" points="'+points.filter(Boolean).join(' ')+'"/>'+points.filter(Boolean).map(([x,y])=>'<circle cx="'+x+'" cy="'+y+'" r="4.5" fill="var(--card)" stroke="var(--teal)" stroke-width="2.6"/>').join('');
+ svg.innerHTML=out;$('#whit').replaceChildren();periods.forEach((t,i)=>{const b=document.createElement('button');bindTip(b,'Semana de '+t,[showH?duration(weeks[i]):'',showP?(rates[i]==null?'Sem questões':rates[i]+'% de acerto'):''].filter(Boolean).join(' · '));$('#whit').append(b)})
+}
+all('#weekly button').forEach(b=>b.onclick=()=>{b.ariaPressed=b.ariaPressed==='true'?'false':'true';if(!all('#weekly [aria-pressed=true]').length)$('#'+(b.id==='pctBtn'?'hoursBtn':'pctBtn')).ariaPressed='true';draw()});
+const observer=new ResizeObserver(draw);observer.observe($('.plot'));
+function comparisons(hours){
+ let a=hours?[...subjects].sort((a,b)=>b.time-a.time):subjects,lim=hours?Math.max(8,Math.ceil((a[0]?.time||0)/480)*8):100;
+ return '<div class="compare axis"><div></div><div class="scale">'+[0,1,2,3,4].map(k=>'<span>'+k*lim/4+(hours?'h':'%')+'</span>').join('')+'</div></div><div class="'+(hours?'':'scores')+'">'+a.map(d=>'<div class="compare"><span><i class="swatch" style="background:'+d.color+'"></i>'+d.name+'</span><div class="track"><i style="width:'+(hours?d.time/60/lim*100:d.p)+'%;--c:'+(hours?'var(--bar)':d.color)+'"></i></div><b>'+(hours?duration(d.time):d.p==null?'—':d.p+'%')+'</b></div>').join('')+'</div>'
+}
+$('#scores').innerHTML=comparisons(false);
+let visible=[],pick=null;const mobile=matchMedia('(max-width:560px)');
+function color(t,text=false){return 'var(--'+(t.p>=70?(text?'green':'teal'):t.p>=50?(text?'gold':'amber'):'red')+')'}
+function mobileChart(){
+ if(!mobile.matches||!visible.length){$('#mobileTopics').innerHTML='';return}
+ const n=sum(visible.map(t=>t.n)),c=sum(visible.map(t=>t.c));
+ let svg='',sel=pick===null?null:visible[pick],x=i=>months.length===1?171:66+210*i/(months.length-1),y=v=>147-1.31*v;
+ [0,25,50,75,100].forEach(v=>svg+=grid(46,300,y(v))+label(39,y(v)+4,v+'%','end'));
+ months.forEach((s,i)=>svg+=label(x(i),170,s));
+ function series(t,strong){let p=t.hist.map((v,i)=>v==null?null:[x(i),y(v)]).filter(Boolean);return '<g opacity="'+(strong?1:sel?.12:.46)+'"><polyline points="'+p.join(' ')+'" fill="none" stroke="'+color(t)+'" stroke-width="'+(strong?3:1.5)+'"/>'+p.map(([a,b])=>'<circle cx="'+a+'" cy="'+b+'" r="'+(strong?4:2.7)+'" fill="'+color(t)+'"/>').join('')+'</g>'}
+ visible.forEach(t=>{if(t!==sel)svg+=series(t,false)});if(sel)svg+=series(sel,true);
+ $('#mobileTopics').innerHTML='<div class="brief"><strong>'+pc(c,n)+'%</strong> '+fmt(n)+' questões · '+fmt(c)+' acertos</div><svg class="spark" viewBox="0 0 310 181" role="img" aria-label="Acertos por tópico">'+svg+'</svg>'+(sel?'<button class="choice">'+sel.name+' · '+sel.hist.map((v,i)=>months[i]+' '+(v==null?'—':v+'%')).join(' · ')+' · Ver todos</button>':'<p class="hint">Toque em um tópico para destacar sua evolução.</p>');
+ if(sel)$('.choice').onclick=()=>selectTopic(null)
+}
+function selectTopic(i){pick=pick===i?null:i;all('#list button').forEach((b,j)=>b.ariaPressed=String(j===pick));mobileChart();if(mobile.matches&&$('#mobileTopics').getBoundingClientRect().top<0)$('#mobileTopics').scrollIntoView({block:'start'})}
+function updateTopics(){
+ const val=$('#disc').value,ord=$('#order').selectedIndex,n=+$('#limit').value;
+onFilter(val,ord,n);
+ const filtered=topics.filter(t=>val===''||String(t.d.i)===val).sort((a,b)=>(ord===2?b.n-a.n||a.p-b.p:(ord===1?-1:1)*(a.p-b.p)||b.n-a.n)||a.name.localeCompare(b.name,'pt-BR'));
+ visible=filtered.slice(0,n||filtered.length);pick=null;
+ $('#count').textContent=visible.length+' de '+filtered.length+' tópicos';let tag=mobile.matches?'button':'div';
+ $('#list').innerHTML=visible.map(t=>'<'+tag+' class="topic" style="--c:'+color(t,true)+'"'+(mobile.matches?' aria-pressed="false"':'')+'><span><i class="swatch" style="background:'+color(t)+'"></i>'+t.name+'<small>'+t.d.name+'</small></span><div class="track"><i style="width:'+t.p+'%;--c:'+color(t)+'"></i></div><span class="n">'+t.c+' / '+t.n+'</span><b>'+t.p+'%<small>'+t.c+'/'+t.n+'</small></b></'+tag+'>').join('');
+ if(!visible.length)$('#list').textContent='Sem questões por tópico.';$('#list').scrollTop=0;all('#list button').forEach((b,i)=>b.onclick=()=>selectTopic(i));mobileChart()
+}
+
+
+    const themeObserver=new MutationObserver(theme);
+    themeObserver.observe(document.documentElement,{attributes:true,attributeFilter:['data-tema']});
+    const cleanup=new MutationObserver(()=>{
+      if(host.isConnected)return;
+      observer.disconnect();themeObserver.disconnect();cleanup.disconnect();
+      mobile.removeEventListener('change',updateTopics);
+      window.removeEventListener('scroll',hideTip,true);
+    });
+    cleanup.observe(document.body,{childList:true,subtree:true});
+    function hideTip(){tip.hidden=true}
+    window.addEventListener('scroll',hideTip,true);
+    all('nav a').forEach(a=>a.onclick=e=>{
+      e.preventDefault();
+      const section=$(a.hash);
+      section.tabIndex=-1;section.focus({preventScroll:true});section.scrollIntoView();
+    });
+    $('.target').textContent='Meta de '+target+'%';
+    $('#record').innerHTML='<span>'+ic('bolt')+'<b>'+streak+(streak===1?' dia seguido':' dias seguidos')+'</b></span><span>'+ic('cup')+'Recorde de <b>'+record+(record===1?' dia':' dias')+'</b></span>';
+ $('#daykey').innerHTML=[['check','green','Estudo'],['off','sub','Folga'],['x','red','Sem estudo']].map(([k,c,t])=>'<span style="color:var(--'+c+')">'+ic(k)+t+'</span>').join('');
+
+    $('#streak small').textContent=days.length?days[0].date+' a '+days.at(-1).date:'';
+    for(const day of days){
+      const b=document.createElement('button');
+      const studied=day.minutes||day.questions;
+      b.className=studied?'':day.pending||day.off?'off':'miss';
+      b.innerHTML=ic(studied?'check':day.pending||day.off?'off':'x')+day.date.slice(0,2);
+      bindTip(b,day.date,studied?duration(day.minutes)+(day.questions?' · '+day.questions+' questões':''):day.pending?'Pendente':day.off?'Folga planejada':'Sem estudo');
+      $('.days').append(b);
     }
-    const topDisc = raiz.querySelector('#stats-topicos-disc');
-    const topOrdem = raiz.querySelector('#stats-topicos-ordem');
-    const topLimite = raiz.querySelector('#stats-topicos-limite');
-    // Ao trocar um filtro, redesenha SÓ o gráfico de "Tópicos × desempenho"
-    // (os demais gráficos e KPIs não dependem desses filtros), evitando recarregar
-    // a tela inteira a cada seleção.
-    [topDisc, topOrdem, topLimite].forEach(function (el) {
-      if (!el) return;
-      el.addEventListener('change', function () {
-        statsTopicosFiltro.disciplina = topDisc ? topDisc.value : '';
-        statsTopicosFiltro.ordem = topOrdem ? topOrdem.value : 'piores';
-        statsTopicosFiltro.limite = topLimite ? topLimite.value : '18';
-        const dados = dadosTopicosDesempenho(statsTopicosFiltro);
-        const corpo = raiz.querySelector('#stats-topicos-corpo');
-        if (corpo) corpo.innerHTML = resultadosStats(dados);
-      });
+    const withQuestions=new Set(topics.map(t=>t.d.i));
+    subjects.filter(d=>withQuestions.has(d.i)).forEach(d=>{
+      const option=new Option('',d.i);option.innerHTML=d.name;$('#disc').add(option);
     });
+    $('#disc').value=filter.disciplina||'';
+    $('#order').selectedIndex=Math.max(0,['piores','melhores','maisQuestoes'].indexOf(filter.ordem));
+    $('#limit').value=filter.limite==='todos'?'0':filter.limite||'18';
+    all('select').forEach(el=>el.onchange=updateTopics);
+    mobile.addEventListener('change',updateTopics);
+    updateTopics();kpis();draw();
+    $('.hours').innerHTML=comparisons(true);
+    $('#readTotal').textContent=num?fmt(pages)+' páginas distintas · '+fmt(num)+' sessões com material':'Registre páginas ou capítulos durante uma sessão para acompanhar a leitura.';
+    $('#books').innerHTML=books.map(b=>{
+      const pct=b.max?Math.floor(100*b.pages/b.max):null;
+      const done=pct===100;
+      const progress=b.max?b.pages+' de '+b.max+' páginas ('+pct+'%)':b.pages+' páginas registradas';
+      const next=done?' · Concluído':b.next?' · Retomar na p. '+b.next:'';
+      const range=b.from?(b.from===b.to?'p. '+b.to:'pp. '+b.from+'–'+b.to):'';
+      const last=[range,b.chapter].filter(Boolean).join(' · ');
+      return '<div class="material"><div><b>'+b.name+'</b><small>'+progress+next+'</small>'+
+        (last?'<small>Última leitura, '+last+'</small>':'')+
+        (b.max?'<div class="tiny"><i style="width:'+pct+'%"></i></div>':'')+
+        '</div><button class="secondary">'+(done?'Registrar releitura':'Continuar leitura')+ic('arrow')+'</button></div>';
+    }).join('');
+    all('.material button').forEach((button,i)=>button.onclick=()=>onRead(i));
   }
 
   // ---------------- TELA: Disciplina detalhada ----------------
