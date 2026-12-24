@@ -5367,7 +5367,6 @@
         '<span class="bolha bolha-pendente"></span><strong>Sem dados ainda</strong>' +
         'Registre uma sessão ou simulado e os números aparecem aqui.</div></div>' + estatisticasMateriaisHtml();
     }
-    const st = D.streak(D.atividadesDoPlano(state), hoje); // constância do plano ativo (consistente com a faixa/heatmap)
     const meta = D.metaSemanal(state, hoje);
     const prog = D.progressoEdital(state);
     const geral = D.desempenhoGeral(state);
@@ -5375,75 +5374,74 @@
     const totais = D.totaisEstudo(state);
     const totalMin = totais.minutos, totalQ = totais.qFeitas, totalC = totais.qCertas;
 
-    const statsMobile = window.matchMedia && window.matchMedia('(max-width: 560px)').matches;
-    let html = '<h1 class="sr-only">Desempenho</h1>' +
-      '<div class="card stats-constancia-faixa">' + constanciaFaixaHtml(30) + '</div>' +
+    let html = '<div class="painel-stats"><div class="ps-head"><h1>Desempenho</h1><nav aria-label="Nesta tela">' +
+      ['Constância', 'Tópicos', 'Horas', 'Materiais'].map((nome, i) =>
+        '<button type="button" data-ps="' + i + '">' + nome + '</button>').join('') + '</nav></div>' +
       '<div class="linha-cards stats-kpis">' +
-      '<div class="card card-kpi stats-kpi-inline stats-kpi-percentage"><div class="card-kpi-rotulo">Desempenho ponderado</div><div class="card-kpi-valor">' + semaforoHtml(geral, metaPct) + '</div>' +
+      '<div class="card card-kpi stats-kpi-inline stats-kpi-percentage" style="--pct:' + (geral || 0) + '%"><div class="card-kpi-rotulo">Desempenho ponderado</div><div class="card-kpi-valor">' + semaforoHtml(geral, metaPct) + '</div>' +
       '<div class="card-kpi-extra">Meta de corte: ' + metaPct + '%</div></div>' +
       '<div class="card card-kpi stats-kpi-inline"><div class="card-kpi-rotulo">Questões resolvidas</div><div class="card-kpi-valor">' + totalQ + '</div>' +
       '<div class="card-kpi-extra">' + (totalQ > 0 ? Math.round((totalC / totalQ) * 100) + '% de acerto' : 'Sem questões registradas') + '</div></div>' +
       '<div class="card card-kpi stats-kpi-full"><div class="card-kpi-rotulo">Progresso no edital</div><div class="card-kpi-valor">' + prog.pct + '%</div>' +
-      '<div class="card-kpi-extra">' + prog.concluidos + ' de ' + prog.total + ' tópicos</div></div>' +
+      '<div class="card-kpi-extra">' + prog.concluidos + ' de ' + prog.total + ' tópicos</div><progress aria-label="Edital concluído" max="100" value="' + prog.pct + '"></progress></div>' +
       '<div class="card card-kpi stats-kpi-full"><div class="card-kpi-rotulo">Tempo de estudo</div><div class="card-kpi-valor">' + D.formatarMin(totalMin) + '</div>' +
       '<div class="card-kpi-extra">' + D.formatarMin(meta.minutos) + ' nesta semana</div></div></div>';
 
-    html += estatisticasMateriaisHtml();
+    html += '<div class="card stats-constancia-faixa">' + constanciaFaixaHtml(30) +
+      '<small>✓ Estudo　 × Sem registro　 • Folga　 · Pendente</small></div>';
     const horasDisc = dadosHorasPorDisciplina();
     const topicosDesempenho = dadosTopicosDesempenho(statsTopicosFiltro);
     const serieSem = D.serieSemanal(state, hoje, 8);
     const dadosDisc = state.disciplinas.filter(function (d) { return d.id !== 'ORF'; }).map(function (d) {
       return { id: d.id, nome: d.nome, sigla: d.id, pct: D.desempenhoDisciplina(state, d), cor: d.cor };
     });
-    telaStats._snap = {
-      rev: state && state.config ? state.config.rev : -1,
-      planoId: state && state.planoAtivoId || '',
-      hoje: hoje,
-      filtro: JSON.stringify(statsTopicosFiltro),
-      serie: serieSem,
-      horasDisc: horasDisc,
-      dadosDisc: dadosDisc,
-      topicosDesempenho: topicosDesempenho
-    };
-    const resumoDisciplinas = dadosDisc.map(function (d) {
-      return nomeDiscCurto(d.nome) + ': ' + (d.pct == null ? 'sem questões' : d.pct + '%');
-    }).join('; ') || 'sem disciplinas com questões';
     const resumoSemanas = serieSem.map(function (s) {
       return (s.inicio || 'semana') + ': ' + (s.horas || 0) + 'h';
     }).join('; ') || 'sem semanas registradas';
-    const resumoTopicos = topicosDesempenho.map(function (t) {
-      return t.topico + ': ' + t.pct + '% em ' + t.qFeitas + ' questões';
-    }).join('; ') || 'sem questões por tópico';
-    const resumoHoras = horasDisc.map(function (d) { return d.nome + ': ' + d.rotulo; }).join('; ') || 'sem horas registradas';
-    const hDisc = statsMobile ? 340 : 380;
-    const hTop = statsMobile ? 360 : Math.max(280, Math.min(640, topicosDesempenho.length * 38 + 86));
+    html += '<div class="ps-duo"><section class="card"><h3>Desempenho por disciplina</h3><small>Meta de ' + metaPct + '%</small>' +
+      barrasStats(dadosDisc, metaPct) + '</section>' +
+      '<section class="card ps-semana"><h3>Evolução semanal</h3><small>Últimas 8 semanas</small><div class="grafico-box">' +
+      canvasGraficoHtml('graf-evolucao', 'Evolução semanal. ' + resumoSemanas) + '</div>' +
+      (window.Graficos.disponivel() ? '' : '<p>' + esc(resumoSemanas) + '</p>') + '</section></div>';
+    html += '<section class="card ps-top"><div class="ps-head"><h3>Tópicos × desempenho</h3>' +
+      controlesTopicosDesempenhoHtml() + '</div><div id="stats-topicos-corpo">' + resultadosStats(topicosDesempenho) + '</div></section>';
+    return html + '<div class="ps-duo"><section class="card ps-horas"><h3>Horas por disciplina</h3>' +
+      '<small>Tempo acumulado nas sessões de estudo</small>' + barrasStats(horasDisc) + '</section>' +
+      estatisticasMateriaisHtml() + '</div></div>';
+  }
 
-    // Desktop: percentuais por disciplina + evolução semanal. Mobile: só as barras (a
-    // "Evolução semanal" sai no celular — pedido do usuário) e o gráfico de
-    // tópicos vira o de pontos por período (ver topicosDesempenhoMobileHtml).
-    if (statsMobile) {
-      html += '<div class="card"><h3>Desempenho por disciplina</h3><div class="grafico-box">' + canvasGraficoHtml('graf-meta', 'Desempenho por disciplina. ' + resumoDisciplinas) + '</div></div>';
-    } else {
-      html += '<div class="stats-linha-graficos">' +
-        '<div class="card"><h3>Desempenho por disciplina</h3><div class="grafico-box">' + canvasGraficoHtml('graf-meta', 'Desempenho por disciplina. ' + resumoDisciplinas) + '</div></div>' +
-        '<div class="card"><h3>Evolução semanal</h3><div class="grafico-box">' + canvasGraficoHtml('graf-evolucao', 'Evolução semanal. ' + resumoSemanas) + '</div></div>' +
-        '</div>';
-    }
-    html += '<div class="card"><h3>Tópicos × desempenho</h3>' +
-      (topicosDesempenho.length > 0
-        ? controlesTopicosDesempenhoHtml() + '<div id="stats-topicos-corpo">' + (statsMobile
-          ? topicosDesempenhoMobileHtml(topicosDesempenho)
-          : '<div class="grafico-box grafico-scroll" style="height:' + hTop + 'px">' + canvasGraficoHtml('graf-topicos', 'Desempenho por tópico. ' + resumoTopicos) + '</div>') + '</div>'
-        : '<div class="estado-vazio" style="padding:1.5rem"><span class="bolha bolha-pendente"></span><strong>Sem questões por tópico</strong>Registre questões nas sessões para ver o gráfico.</div>') +
-      '</div>';
-    html += '<div class="card stats-horas-disc-card"><h3>Horas por disciplina (sessões)</h3><div class="grafico-box grafico-scroll" style="height:' + hDisc + 'px">' + canvasGraficoHtml('graf-horas-disc', 'Horas de estudo por disciplina. ' + resumoHoras) + '</div></div>';
-    if (!window.Graficos.disponivel()) {
-      html += '<div class="aviso aviso-info">Os gráficos precisam de internet na primeira carga (Chart.js via CDN). Os demais números continuam funcionando offline.</div>';
-    }
-    return html;
+  function barrasStats(lista, meta) {
+    const tempo = meta === undefined;
+    const max = tempo ? Math.max(1, ...lista.map(d => d.minutos)) : 100;
+    return '<div class="ps-lista" tabindex="0">' + lista.map(d => {
+      const valor = tempo ? d.minutos : d.pct;
+      const legenda = tempo ? d.rotulo : valor == null ? '—' : valor + '%';
+      return '<div class="ps-linha"><span>' + esc(d.nome) + '</span><div class="ps-barra">' +
+        '<i style="width:' + (100 * (valor || 0) / max) + '%"></i>' +
+        (tempo ? '' : '<b style="left:' + Number(meta) + '%"></b>') + '</div><strong>' + legenda + '</strong></div>';
+    }).join('') + '</div>';
+  }
+
+  function resultadosStats(dados) {
+    if (!dados.length) return '<p>Sem questões por tópico. Registre questões nas sessões para ver o gráfico.</p>';
+    return '<div class="ps-legenda"><span>Abaixo de 50%</span><span>50 a 69%</span><span>70% ou mais</span></div>' +
+      '<div class="ps-mobile">' + topicosDesempenhoMobileHtml(dados) + '</div>' +
+      '<div class="ps-desktop ps-lista" tabindex="0"><div class="ps-linha"><small>Tópico e disciplina</small>' +
+      '<small>Desempenho</small><small>Acertos / total</small><small>Taxa</small></div>' +
+      dados.map(d => '<div class="ps-linha"><span>' + esc(d.topico) + '<small>' + esc(d.disciplina) +
+        '</small></span><div class="ps-barra"><i style="width:' + d.pct + '%;background:var(--' +
+        (d.pct >= 70 ? 'correto' : d.pct >= 50 ? 'alerta' : 'errado') + ')"></i></div><span>' +
+        d.qCertas + ' / ' + d.qFeitas + '</span><strong>' + d.pct + '%</strong></div>').join('') + '</div>';
   }
 
   function ligarStats(raiz) {
+    const alvos = ['.stats-constancia-faixa', '.ps-top', '.ps-horas', '.stats-materiais'];
+    raiz.querySelectorAll('[data-ps]').forEach(btn => btn.addEventListener('click', () => {
+      const alvo = raiz.querySelector(alvos[btn.dataset.ps]);
+      alvo.tabIndex = -1;
+      alvo.focus({preventScroll: true});
+      alvo.scrollIntoView({block: 'start'});
+    }));
     raiz.querySelectorAll('[data-retomar-material]').forEach(function (botao) {
       botao.addEventListener('click', function () {
         const material = D.resumoMateriais(D.sessoesDoPlano(state)).materiais[Number(botao.dataset.retomarMaterial)];
@@ -5452,30 +5450,9 @@
         abrirRegistro({ tipo: 'teoria', topicoId: topico && !topico.orfao ? topico.id : null, continuarMaterial: material });
       });
     });
-    if (!window.Graficos.disponivel()) return;
-    const hoje = D.hojeISO();
-    const snap = telaStats._snap &&
-      telaStats._snap.rev === (state && state.config ? state.config.rev : -1) &&
-      telaStats._snap.planoId === (state && state.planoAtivoId || '') &&
-      telaStats._snap.hoje === hoje &&
-      telaStats._snap.filtro === JSON.stringify(statsTopicosFiltro)
-      ? telaStats._snap : null;
-    telaStats._snap = null; // só reutilizar os cálculos na montagem da mesma tela
-    const serie = snap ? snap.serie : D.serieSemanal(state, hoje, 8);
-    const c1 = raiz.querySelector('#graf-evolucao');
-    if (c1) window.Graficos.evolucaoSemanal(c1, serie);
-    const cHoras = raiz.querySelector('#graf-horas-disc');
-    if (cHoras) window.Graficos.disciplinasHoras(cHoras, snap ? snap.horasDisc : dadosHorasPorDisciplina());
-    const c2 = raiz.querySelector('#graf-meta');
-    if (c2 && state.disciplinas.length > 0) {
-      const dados = snap ? snap.dadosDisc : state.disciplinas.filter(function (d) { return d.id !== 'ORF'; }).map(function (d) {
-        return { sigla: d.id, pct: D.desempenhoDisciplina(state, d), cor: d.cor };
-      });
-      window.Graficos.desempenhoPorDisciplina(c2, dados);
-    }
-    const cTopicos = raiz.querySelector('#graf-topicos');
-    if (cTopicos) {
-      window.Graficos.topicosDesempenho(cTopicos, snap ? snap.topicosDesempenho : dadosTopicosDesempenho(statsTopicosFiltro));
+    const canvas = raiz.querySelector('#graf-evolucao');
+    if (canvas && window.Graficos.disponivel()) {
+      window.Graficos.evolucaoSemanal(canvas, D.serieSemanal(state, D.hojeISO(), 8));
     }
     const topDisc = raiz.querySelector('#stats-topicos-disc');
     const topOrdem = raiz.querySelector('#stats-topicos-ordem');
@@ -5491,16 +5468,7 @@
         statsTopicosFiltro.limite = topLimite ? topLimite.value : '18';
         const dados = dadosTopicosDesempenho(statsTopicosFiltro);
         const corpo = raiz.querySelector('#stats-topicos-corpo');
-        const statsMobileAgora = window.matchMedia && window.matchMedia('(max-width: 560px)').matches;
-        if (statsMobileAgora && corpo) {
-          corpo.innerHTML = topicosDesempenhoMobileHtml(dados);
-          return;
-        }
-        const canvas = raiz.querySelector('#graf-topicos');
-        if (!canvas) return;
-        const box = canvas.closest('.grafico-box');
-        if (box) box.style.height = (statsMobileAgora ? 360 : Math.max(280, Math.min(640, dados.length * 38 + 86))) + 'px';
-        window.Graficos.topicosDesempenho(canvas, dados);
+        if (corpo) corpo.innerHTML = resultadosStats(dados);
       });
     });
   }
