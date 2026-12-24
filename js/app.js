@@ -5368,10 +5368,9 @@ dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);bord
     @container (min-width:621px){
       .hours .compare{grid-template-columns:minmax(0,42%) minmax(0,1fr) 100px}
     }
-    main.wrap{max-width:none;width:100%;grid-template-columns:minmax(0,1fr)}
+    main.wrap{padding-top:0;max-width:none;width:100%;grid-template-columns:minmax(0,1fr)}
     section{scroll-margin-top:90px;min-width:0}.material,.compare:not(.axis)>span:first-child{overflow-wrap:anywhere}
-    </style><main class="wrap">
-<div class="row headline"><h1>Desempenho</h1></div>
+    </style><main class="wrap" aria-label="Desempenho">
 <section id="summary" aria-label="Indicadores do plano"></section>
 <section id="streak"><div class="row"><h2>Constância nos estudos</h2><div class="summaryline" id="record"></div></div><div class="days"></div><div class="row"><div class="legend" id="daykey"></div><small></small></div></section>
 <div class="duo">
