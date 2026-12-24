@@ -5226,7 +5226,8 @@
     const byId = new Map(subjects.map(d => [d.i,d]));
     const dados = dadosTopicosDesempenho({limite:'todos'});
     const ids = new Set(dados.map(function (d) { return d.id; }));
-    const sessoes = D.sessoesDoPlano(state).filter(function (s) {
+    const sessoesPlano = D.sessoesDoPlano(state);
+    const sessoes = sessoesPlano.filter(function (s) {
       return s.qFeitas && ids.has(s.topicoId);
     }).sort(function (a, b) { return a.data.localeCompare(b.data); });
     const anoMes = sessoes.map(function (s) { return (s.data || '').slice(0, 7); }).filter(Boolean);
@@ -5253,7 +5254,29 @@
         return item ? Math.round(item.qCertas*100/item.qFeitas) : null;
       })
     }));
-    const resumo = D.resumoMateriais(D.sessoesDoPlano(state));
+    const resumo = D.resumoMateriais(sessoesPlano);
+    const pdfPorRegistro = new Map();
+    for (const sessao of sessoesPlano) {
+      if (sessao.leituraPdf?.id) pdfPorRegistro.set(sessao.data + '|' + (sessao.registradoEm || '') + '|' + sessao.id, sessao.leituraPdf.id);
+    }
+    const retomadas = resumo.materiais.map(m => {
+      const id = pdfPorRegistro.get(m.data) || pdfPorRegistro.get(m.dataProgresso);
+      const candidatos = [];
+      for (const pdf of state.materiais || []) {
+        if (!pdf || pdf.excluidoEm || pdf.url) continue;
+        if (id ? pdf.id !== id : pdf.nome?.trim().toLowerCase() !== m.nome.toLowerCase()) continue;
+        for (const vinculo of pdf.vinculos || []) {
+          if (vinculo.planoId === state.planoAtivoId) candidatos.push({pdf, vinculo});
+        }
+      }
+      const exatos = candidatos.filter(c => c.vinculo.topicoId === m.topicoId);
+      const opcoes = exatos.length ? exatos : candidatos;
+      if (opcoes.length !== 1) return null;
+      const {pdf, vinculo} = opcoes[0];
+      const leitura = vinculo.leitura || pdf;
+      const pagina = Number(leitura.paginaAtual) || m.proximaPagina || window.GabariteiMateriais?.paginaInicialDoVinculo(pdf, vinculo) || 1;
+      return {pdf, vinculo, pagina};
+    });
     const st = D.streak(atividades, hoje);
     const days = D.heatmapDias(atividades, hoje, 30).map(day => ({
       date:D.formatarDataBR(day.data).slice(0,5), minutes:day.minutos, questions:day.questoes,
@@ -5266,14 +5289,19 @@
       q:totais.qFeitas, c:totais.qCertas, minutes:totais.minutos, currentWeek:D.metaSemanal(state,hoje).minutos,
       progress:D.progressoEdital(state), periods:serie.map(s=>D.formatarDataBR(s.inicio).slice(0,5)),
       weeks:serie.map(s=>Math.round(s.horas*60)), rates:serie.map(s=>s.pct),
-      books:resumo.materiais.map(m=>({name:esc(m.nome),pages:m.paginas,max:m.totalPaginas,
-        next:m.proximaPagina,from:m.ultimoProgresso?.paginaInicial,to:m.ultimoProgresso?.paginaFinal,
+      books:resumo.materiais.map((m,i)=>({name:esc(m.nome),pages:m.paginas,max:m.totalPaginas,
+        pdf:!!retomadas[i],next:retomadas[i]?.pagina || m.proximaPagina,from:m.ultimoProgresso?.paginaInicial,to:m.ultimoProgresso?.paginaFinal,
         chapter:esc(m.ultimoProgresso?.trecho||'')})),
       num:resumo.registros, pages:resumo.paginas, filter:statsTopicosFiltro,
       onFilter(disciplina,ord,n) {
         Object.assign(statsTopicosFiltro,{disciplina,ordem:['piores','melhores','maisQuestoes'][ord],limite:n?String(n):'todos'});
       },
       onRead(i) {
+        const alvo = retomadas[i];
+        if (alvo) {
+          if (!window.Biblioteca?.abrirMaterial) return toast('Leitor indispon?vel. Recarregue a p?gina.', 'erro');
+          return window.Biblioteca.abrirMaterial(alvo.pdf.id, alvo.pagina, alvo.vinculo);
+        }
         const material=resumo.materiais[i];
         const topico=D.topicoPorId(state,material.topicoId);
         abrirRegistro({tipo:'teoria',topicoId:topico&&!topico.orfao?topico.id:null,continuarMaterial:material});
@@ -5521,7 +5549,7 @@ onFilter(val,ord,n);
       return '<div class="material"><div><b>'+b.name+'</b><small>'+progress+next+'</small>'+
         (last?'<small>Última leitura, '+last+'</small>':'')+
         (b.max?'<div class="tiny"><i style="width:'+pct+'%"></i></div>':'')+
-        '</div><button class="secondary">'+(done?'Registrar releitura':'Continuar leitura')+ic('arrow')+'</button></div>';
+        '</div><button class="secondary">'+(b.pdf?(done?'Abrir PDF':'Continuar leitura'):(done?'Registrar releitura':'Registrar sess?o'))+ic('arrow')+'</button></div>';
     }).join('');
     all('.material button').forEach((button,i)=>button.onclick=()=>onRead(i));
   }
