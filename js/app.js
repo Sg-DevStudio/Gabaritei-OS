@@ -1019,6 +1019,13 @@
 
   function tratarTickTimer(e) {
     atualizarTituloTimer(e);
+    if (e?.topicoId === ID_SIM_TIMER) {
+      const clock = document.querySelector('.sr343 .clock');
+      if (clock) {
+        clock.textContent = window.Timer.formatar(e.decorridoMs);
+        clock.previousElementSibling.textContent = e.rodando ? 'Simulado em andamento' : 'Simulado em pausa';
+      }
+    }
     if (e && e.limiteAtingido) avisarLimiteTimer(e);
     if (e && e.pomoTrocouFase) {
       tocarAlarme(5);                                    // alerta de ~5s ao virar a fase (foco/pausa)
@@ -3266,7 +3273,7 @@
       const optsDisc = state.disciplinas.map(function (d) {
         return '<option value="' + esc(d.id) + '"' + (discIni && d.id === discIni.id ? ' selected' : '') + '>' + esc(nomeDiscCurto(d.nome)) + '</option>';
       }).join('') +
-        '<option value="' + ID_SIM_TIMER + '">📝 Simulado</option>';
+        '<option value="' + ID_SIM_TIMER + '"' + (timerPreselecao === ID_SIM_TIMER ? ' selected' : '') + '>📝 Simulado</option>';
       selecao =
         '<div class="timer-disciplina-topo"><select id="timer-disc" class="timer-disc-select" aria-label="Disciplina">' + optsDisc + '</select>' +
         '<button type="button" class="timer-assunto-btn" id="timer-assunto-btn">Adicionar assunto <span class="timer-assunto-caret" aria-hidden="true">⌄</span></button>' +
@@ -3601,7 +3608,7 @@
         const optsDisc = state.disciplinas.map(function (d) {
           return '<option value="' + esc(d.id) + '"' + (discIni && d.id === discIni.id ? ' selected' : '') + '>' + esc(nomeDiscCurto(d.nome)) + '</option>';
         }).join('') +
-          '<option value="' + ID_SIM_TIMER + '">📝 Simulado</option>';
+          '<option value="' + ID_SIM_TIMER + '"' + (timerPreselecao === ID_SIM_TIMER ? ' selected' : '') + '>📝 Simulado</option>';
         corpo.innerHTML =
           '<div class="timer-disciplina-topo"><select id="tr-disc" class="timer-disc-select" aria-label="Disciplina">' + optsDisc + '</select>' +
           '<button type="button" class="timer-assunto-btn" id="tr-assunto-btn">Adicionar assunto <span class="timer-assunto-caret" aria-hidden="true">⌄</span></button>' +
@@ -4894,7 +4901,7 @@
     const diagnostico = D.diagnosticoAprendizagem(state);
     const ranking = D.rankingAcionavel(state, 8, D.hojeISO());
     if (!ranking.length) return '';
-    let html = '<div class="card"><h3>O que estudar agora</h3>' +
+    let html = '<div class="panel ranking"><h3>O que estudar agora</h3>' +
       '<p class="sub">Cobertura recente: ' + diagnostico.avaliados + '/' + diagnostico.total + ' tópicos com questões nos últimos 30 dias. ' + diagnostico.evidenciados + ' atendem ao critério de evidência recente.</p>' +
       '<p class="sub" style="margin:0 0 0.6rem">Ordenado pelo que <strong>mais cai</strong> × seu <strong>pior desempenho</strong> (× proximidade da prova). Ataque de cima para baixo.</p>';
     ranking.forEach(function (r, i) {
@@ -4918,7 +4925,8 @@
     return html + '</div>';
   }
 
-  function telaSimulados() {
+  function telaSimulados(selected = 0) {
+    if (!Number.isInteger(selected)) selected = 0;
     if (!state.plano) {
       return '<h1>Simulados</h1><div class="card"><div class="estado-vazio">' +
         '<span class="bolha bolha-pendente"></span><strong>Nenhum plano ainda</strong>' +
@@ -4931,48 +4939,60 @@
     const metaTexto = cortes
       ? 'Ampla ' + (cortes.ampla || meta) + '% · CN ' + (cortes.negros || cortes.cn || '—') + '% · PCD ' + (cortes.pcd || '—') + '%'
       : meta + '% (' + esc(state.plano.meta.corte_fonte || 'nota de corte estimada') + ')';
-    let html = '<div class="cab-pagina"><div><h1>Simulados</h1>' +
-      '<p class="sub">Meta: ' + metaTexto + '</p></div>' +
-      '<button id="btn-novo-simulado">Preencher gabarito</button></div>';
-
+    const timer = window.Timer?.estado();
+    const paused = !timer?.rodando;
+    const ic = () => '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2"/></svg>';
+    const banner = timer?.topicoId === ID_SIM_TIMER ? `<section class="banner panel"><svg class="pattern" width="380" height="170" aria-hidden="true">${Array.from({length:112},(_,i)=>`<circle cx="${12+i%16*23}" cy="${12+Math.floor(i/16)*24}" r="6" stroke="var(--blue)" fill="${(i*3+Math.floor(i/16))%5?'none':'var(--blue)'}"/>`).join('')}</svg><div class="start"><div class="sign">${ic('time')}</div><div><h3>${'Simulado'} ${paused?'em pausa':'em andamento'}</h3><span class="clock" data-time>${window.Timer.formatar(timer.decorridoMs)}</span></div></div>${'<a class="soft" href="#timer">Ver cronômetro</a>'}</section>`:'';
+    let html = `<div class="sr343" style="--goal:${Number(meta)}%">
+      <div class="row top"><div><h1>Simulados</h1><p>Metas de corte · ${metaTexto}</p></div>
+      <div class="start"><button class="soft" data-act="key" id="btn-novo-simulado"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11v7a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3h9M8 11l4 4L21 5"/></svg>Preencher gabarito</button>
+      <button class="btn" data-act="newSim" data-sim-timer="${ID_SIM_TIMER}"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>Novo simulado</button></div></div>${banner}`;
     const simuladosAtivos = doAtivo(state.simulados);
     if (simuladosAtivos.length === 0) {
       html += '<div class="card"><div class="estado-vazio"><span class="bolha bolha-pendente"></span>' +
         '<strong>Nenhum simulado registrado</strong>Registre o resultado por disciplina e acompanhe sua evolução.</div></div>';
-      return html + rankingAcionavelHtml();
+      return html + rankingAcionavelHtml() + '</div>';
     }
 
     const ordenados = [...simuladosAtivos].sort(function (a, b) { return b.data.localeCompare(a.data); });
-    ordenados.forEach(function (sim) {
+    const tests = ordenados, rate = sim => D.pontuacaoSimulado(sim).pct, date = sim => D.formatarDataBR(sim.data);
+    const bar=(p,c='var(--blue)',mark=false)=>`<div class="bar ${mark?'marked':''}"><i style="width:${Math.min(100,Math.max(0,p))}%;--c:${c}"></i></div>`,gauge=(p,s,ok)=>`<div class="gauge"><svg viewBox="0 0 110 110" aria-hidden="true"><circle cx="55" cy="55" r="49" fill="none" stroke="var(--line)" stroke-width="9"/><circle cx="55" cy="55" r="49" fill="none" stroke="${ok?'var(--teal)':'var(--blue)'}" stroke-width="9" stroke-linecap="round" pathLength="100" stroke-dasharray="${Math.max(0,p)} 100"/></svg><div><strong>${p}${s==='de 100'?'':'%'}</strong><span>${s}</span></div></div>`
+    function trend(){
+     let list=tests.slice(0,5).reverse(),x=i=>list.length===1?174:24+i*300/(list.length-1),y=v=>111-Math.max(0,v)*.86
+     return `<svg viewBox="0 0 348 137" role="img" aria-label="Últimos resultados em ordem cronológica" class="chart"><line x1="3" x2="345" y1="${y(meta)}" y2="${y(meta)}" stroke="var(--sub)" stroke-dasharray="4 4"/><path d="M${list.map((s,i)=>x(i)+' '+y(rate(s))).join(' L')} L${x(list.length-1)} 109 L${x(0)} 109Z" fill="var(--wash)" opacity=".6"/><polyline points="${list.map((s,i)=>x(i)+','+y(rate(s))).join(' ')}" stroke="var(--blue)" stroke-width="2.6" fill="none"/>${list.map((s,i)=>`<circle cx="${x(i)}" cy="${y(rate(s))}" r="4.4" stroke="var(--blue)" stroke-width="2.5" fill="var(--card)"/><text text-anchor="middle" x="${x(i)}" y="${y(rate(s))-14}" style="fill:var(--ink);font-weight:600">${rate(s)}%</text><text text-anchor="middle" x="${x(i)}" y="130">${date(s).slice(0,5)}</text>`).join('')}</svg>`
+    }
+    selected = Math.min(selected,tests.length-1);
+    html += '<div class="split">';
+    {
+      const sim = tests[selected];
+
       let totalC = 0, totalQ = 0;
       sim.acertos.forEach(function (a) { totalC += a.certas; totalQ += a.total; });
       const nota = D.pontuacaoSimulado(sim);
       const pctGeral = nota.pct;
       const tituloSimulado = sim.tipo === 'total' ? 'Simulado total' : sim.tipo === 'parcial' ? 'Simulado parcial' : 'Simulado';
       const ritmo = D.ritmoSimulado(sim);
-      const tempoTxt = sim.duracaoMin
-        ? ' · ⏱️ ' + D.formatarMin(sim.duracaoMin) + (ritmo ? ' (' + ritmo + ' min/questão)' : '')
-        : '';
-      html += '<div class="card"><h3>' + tituloSimulado +
-        ' — ' + D.formatarDataBR(sim.data) + ' · ' + (nota.configurada ? 'pontos: ' + semaforoHtml(pctGeral, meta) : 'acertos: ' + nota.acertoPct + '% (regra da prova não informada)') + tempoTxt + '</h3>' +
-        (sim.tipo !== 'total' ? '<p class="sub">Simulado parcial: este resultado não representa a prova completa.</p>' : '') +
-        (nota.eliminadas.length ? '<p class="msg-erro">Abaixo do mínimo em: ' + nota.eliminadas.map(esc).join(', ') + '.</p>' : '') +
-        '<table><thead><tr><th>Disciplina</th><th class="num">Acertos</th><th class="num">%</th><th class="num">vs. meta ' + meta + '%</th></tr></thead><tbody>';
+      const delta = Math.round((pctGeral-meta)*100)/100;
+      html += `<section class="panel result"><div class="row"><div><h2>${selected?'Resultado selecionado':'Último resultado'}</h2>
+      <p class="sub">${tituloSimulado} · ${date(sim)}</p></div><button class="quick text" data-history>Histórico</button></div>
+      <div class="score">${gauge(pctGeral,nota.configurada?'dos pontos':'de acertos',delta>=0)}
+      <div class="data"><span class="status ${delta<0?'s1':''}">${delta>=0?'<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l4 4L19 6"/></svg>':'<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M18 12a6 6 0 1 1-12 0 6 6 0 0 1 12 0M13 12a1 1 0 1 1-2 0 1 1 0 1 1 2 0"/></svg>'}${delta===0?'Meta atingida':Math.abs(delta)+' p.p. '+(delta>0?'acima':'abaixo')+' da meta'}</span>
+      <div class="stats"><div><strong>${totalC}/${totalQ}</strong><small>Acertos</small></div><div><strong>${sim.duracaoMin?D.formatarMin(sim.duracaoMin):'—'}</strong><small>Duração</small></div><div><strong>${ritmo||'—'}</strong><small>Min/questão</small></div></div></div></div>
+      ${sim.tipo==='parcial'?'<p class="notice">Resultado parcial. Não representa a prova completa.</p>':''}
+      ${!nota.configurada?'<p class="sub pad">Acertos sem regra de pontuação informada.</p>':''}
+      ${nota.eliminadas.length?'<p class="danger pad">Abaixo do mínimo em '+nota.eliminadas.map(esc).join(', ')+'</p>':''}
+      <div class="rule pad"><div class="row sectiontitle"><h3>Resultado por disciplina</h3><small>┊ Meta de ${meta}%</small></div>`;
       sim.acertos.forEach(function (a) {
         const d = D.disciplinaPorId(state, a.disciplinaId);
         const pct = D.pontuacaoSimulado({ acertos: [a] }).pct;
         const rem = a.tipoErro ? D.remediacaoErro(a.tipoErro) : null;
-        const tagErro = rem ? ' <span class="etiqueta etiqueta-erro" title="' + esc(rem.dica) + '">' + rem.icone + ' ' + esc(rem.rotulo) + '</span>' : '';
         const temErroSim = a.certas + (a.brancas || 0) < a.total;
         const btnDif = temErroSim
-          ? '<button type="button" class="sim-btn-dificuldade" data-rec-sim="' + esc(sim.id) + '" data-rec-disc="' + esc(a.disciplinaId) + '" title="Registrar e trabalhar uma dificuldade nesta disciplina">🎯 Trabalhar dificuldade</button>'
+          ? '<button type="button" class="text action" data-rec-sim="' + esc(sim.id) + '" data-rec-disc="' + esc(a.disciplinaId) + '" title="Registrar e trabalhar uma dificuldade nesta disciplina">🎯 Trabalhar dificuldade</button>'
           : '';
-        html += '<tr><td><div class="sim-disc-cell"><span class="sim-disc-nome">' + (d ? tagDisc(d) + ' ' + esc(d.nome) : esc(a.disciplinaId)) + tagErro + '</span>' + btnDif + '</div></td>' +
-          '<td class="num">' + a.certas + '/' + a.total + '</td>' +
-          '<td class="num">' + (pct === null ? '—' : pct + '%') + '</td>' +
-          '<td class="num">' + semaforoHtml(pct, meta) + '</td></tr>';
+        html += '<div class="subject"><div><b>'+esc(d?.nome || a.disciplinaId)+'</b><small>'+a.certas+'/'+a.total+' acertos'+(rem?' · '+esc(rem.rotulo):'')+(a.brancas?' · '+a.brancas+' em branco':'')+'</small>'+btnDif+'</div>'+bar(pct,pct>=meta?'var(--teal)':'var(--amber)',true)+'<div class="pct '+(pct>=meta?'good':'')+'">'+(pct==null?'—':pct+'%')+'</div></div>';
         if (temErroSim && a.recuperacoes && a.recuperacoes.length > 0) {
-          html += '<tr class="sim-rec-row"><td colspan="4">';
+          html += '<div class="notice">';
           a.recuperacoes.forEach(function (rec) {
             const resultado = D.avaliarRecuperacao(rec, D.sessoesDoPlano(state), meta);
             const topico = D.topicoPorId(state, rec.topicoId);
@@ -4980,17 +5000,18 @@
               '<details><summary>Consultar dificuldade e explicação</summary><p>' + esc(rec.dificuldade) + '</p><p>' + esc(rec.explicacao) + '</p></details>' +
               (topico ? '<button class="botao-mini botao-quieto" data-sim-reg="' + esc(rec.topicoId) + '">Registrar nova prática</button>' : '') + '</div>';
           });
-          html += '</td></tr>';
+          html += '</div>';
         }
       });
-      html += '</tbody></table></div>';
-    });
-
+      html += '</div></section>';
+    }
+    html += `<aside class="panel history" id="history"><div class="row"><h2>Histórico</h2><small>${tests.length} simulados</small></div><p class="sub">Últimos cinco resultados · Meta de ${meta}%</p>${trend()}<div class="rule"><h3>Selecionar resultado</h3><div class="items">${tests.map((a,j)=>`<button class="item ${j===selected?'on':''}" aria-pressed="${selected===j}" data-act="pick:${j}"><div><b>Simulado ${a.tipo==='total'?'total':a.tipo==='parcial'?'parcial':''}</b><small>${date(a)}${a.duracaoMin?' · '+D.formatarMin(a.duracaoMin):''}</small></div><span class="start"><strong>${rate(a)}%</strong>${'<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg>'}</span></button>`).join('')}</div></div></aside>`;
+    html += rankingAcionavelHtml();
     // Análise de erros: onde o aluno perde ponto + remediação dirigida.
     const ana = D.analisarErrosSimulados(simuladosAtivos);
     if (ana.totalClassificado > 0) {
       const rem = D.remediacaoErro(ana.dominante);
-      html += '<div class="card"><h3>Erros predominantes declarados</h3><p class="sub">Distribuição aproximada ponderada pelos erros de cada disciplina. O tipo predominante não classifica individualmente todos os erros.</p>';
+      html += '<div class="panel mistakes"><h3>Erros predominantes</h3><p class="sub">Distribuição aproximada ponderada pelos erros de cada disciplina. O tipo predominante não classifica individualmente todos os erros.</p>';
       if (rem) {
         html += '<div class="erro-remediacao"><strong>' + rem.icone + ' Predominante: ' + esc(rem.rotulo) + '</strong>' +
           '<p class="sub" style="margin:0.2rem 0 0">' + esc(rem.dica) + '</p></div>';
@@ -5016,8 +5037,7 @@
 
     // Ranking acionável: o que mais cai × seu pior desempenho (substitui a lista
     // simples de "piores tópicos" por uma priorização estratégica com ação).
-    html += rankingAcionavelHtml();
-    return html;
+    return html + '</div></div>';
   }
 
   function abrirNovoSimulado(opcoes) {
@@ -5106,6 +5126,12 @@
   }
 
   function ligarSimulados(raiz) {
+    raiz.querySelector('[data-history]')?.addEventListener('click',()=>raiz.querySelector('.history').scrollIntoView());
+    raiz.querySelectorAll('[data-act^="pick:"]').forEach(b=>b.onclick=()=>{
+      raiz.innerHTML = telaSimulados(Number(b.dataset.act.slice(5)));
+      ligarSimulados(raiz);
+      raiz.querySelector('.result').scrollIntoView({block:'nearest'});
+    });
     raiz.querySelectorAll('[data-rec-sim]').forEach(function (b) {
       b.addEventListener('click', function () {
         const sim = state.simulados.find(function (s) { return s.id === b.getAttribute('data-rec-sim'); });

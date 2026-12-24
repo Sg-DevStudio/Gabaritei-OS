@@ -52,25 +52,30 @@
     return palavras > 0 ? Math.max(1, Math.round(palavras / 11)) : 0;
   }
   function render() {
-    return `<section class="redacoes" id="redacoes">
-    <header class="qia-cabecalho red-cabecalho">
-      <div>
-        <p class="qia-eyebrow">DA ESCRITA AO PRÓXIMO TREINO</p>
-        <h1>Redações</h1>
-        <p class="sub">Escreva no editor ou envie foto/PDF da folha manuscrita para receber parecer formativo por critério.</p>
-      </div>
-      <div class="red-cabecalho-acoes">
-        <button type="button" class="qia-ia-atalho red-ia-atalho" id="red-ia-btn" aria-label="Ajustar minha IA" title="Escolher ou conectar IA gratuita (Gemini, Groq ou OpenRouter)">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5Z"/></svg>
-          <span id="red-ia-label">IA</span>
-        </button>
-        <button type="button" class="botao red-nova-btn" id="red-nova">+ Nova redação</button>
-      </div>
-    </header>
-    <div class="qia-status" role="status" aria-live="polite" hidden></div>
-    <div class="red-resumo" id="red-resumo"></div>
-    <div class="red-layout">
-      <section class="card red-editor" id="red-editor" hidden>
+    return `<section class="sr343" id="redacoes">
+      <div class="row top"><h1>Redações</h1><div class="start">
+        <button type="button" class="soft" id="red-ia-btn"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4l2 6 6 2-6 2-2 6-2-6-6-2 6-2zM19 2v6m-3-3h6"/></svg><span id="red-ia-label">Ajustar IA</span></button>
+        <button type="button" class="btn" id="red-nova"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>Nova redação</button>
+      </div></div>
+      <div class="qia-status" role="status" aria-live="polite" hidden></div>
+    <div class="panel kpis" id="red-resumo"></div>
+    <div class="split writing">
+      <aside class="panel library" id="red-biblioteca">
+        <div class="row">
+          <h2>Minhas redações</h2>
+          <div class="tabs" role="tablist" aria-label="Filtrar redações">
+            <button type="button" role="tab" class="red-seg-btn is-ativo" data-red-filtro="ativos" aria-selected="true">Ativas (0)</button>
+            <button type="button" role="tab" class="red-seg-btn" data-red-filtro="lixeira" aria-selected="false">Lixeira (0)</button>
+          </div>
+        </div>
+        <div id="red-lista" class="items"><p class="sub">Carregando suas redações…</p></div>
+        <div class="row rule pad">
+          <span></span>
+          <button type="button" class="text red-sobre" data-red-abrir="sobre">Privacidade e cota</button>
+        </div>
+      </aside>
+        <section class="panel review" id="review"><div class="empty-review"><h2>Minhas redações</h2><p>Selecione uma redação ou comece um novo texto.</p></div></section>
+        <section class="panel red-editor redacoes" id="red-editor" hidden>
         <div class="red-etapas" id="red-etapas" aria-label="Etapas da redação">
           <span class="red-etapa" data-red-etapa="1"><span class="red-etapa-num">1</span>Tema e critérios</span>
           <span class="red-etapa" data-red-etapa="2"><span class="red-etapa-num">2</span>Seu texto</span>
@@ -128,20 +133,7 @@
           </div>
         </form>
       </section>
-      <aside class="card red-biblioteca" id="red-biblioteca">
-        <div class="red-bib-topo">
-          <h2>Minhas redações</h2>
-          <div class="red-seg" role="tablist" aria-label="Filtrar redações">
-            <button type="button" role="tab" class="red-seg-btn is-ativo" data-red-filtro="ativos" aria-selected="true">Ativas (0)</button>
-            <button type="button" role="tab" class="red-seg-btn" data-red-filtro="lixeira" aria-selected="false">Lixeira (0)</button>
-          </div>
-        </div>
-        <div id="red-lista" class="red-lista"><p class="sub">Carregando suas redações…</p></div>
-        <div class="red-bib-rodape">
-          <span>Transcrição e parecer via IA</span>
-          <button type="button" class="red-link-sutil red-sobre" data-red-abrir="sobre">Privacidade e cota</button>
-        </div>
-      </aside>
+
     </div>
     <dialog class="estudo-dialogo red-dialogo red-escolha" id="red-entrada-dialog" aria-labelledby="red-entrada-titulo">
       <div class="red-dialogo-topo">
@@ -178,6 +170,15 @@
     function abrirJanela(nome) {
       if (!ativo()) return;
       root.querySelectorAll('dialog[open]').forEach((d) => d.close());
+      if (nome === 'resultado' && s.redacao?.avaliacao) {
+        const review = root.querySelector('#review');
+        root.classList.add('reading');
+        review.replaceChildren(root.querySelector('#red-parecer'));
+        review.hidden = false;
+        root.querySelector('#red-editor').hidden = true;
+        review.scrollIntoView({block:'start'});
+        return;
+      }
       const el = root.querySelector('#red-' + nome + '-dialog');
       if (!el) return;
       s.janela = nome;
@@ -282,48 +283,65 @@
       el.hidden = !a;
       if (!a) return;
       const palavras = R.palavras(r.texto);
+      const partes = a.resumo.match(/^Pontos fortes:\s*([\s\S]+?)\s*Pontos fracos:\s*([\s\S]+)$/i);
+      const diagnostico = partes
+        ? '<div class="balance"><section><h3><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l4 4L19 6"/></svg>Pontos fortes</h3><p>'+esc(partes[1])+'</p></section><section><h3><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v5m0 3v.2M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0"/></svg>Pontos fracos</h3><p>'+esc(partes[2])+'</p></section></div>'
+        : '<section class="red-diagnostico"><h3>Visão geral (diagnóstico)</h3><p>'+esc(a.resumo)+'</p></section>';
+      const ligados = new Set();
+      function melhoria(c) {
+        const exemplos = a.ajustes.filter(x => c.trecho && x.trecho === c.trecho);
+        const paragrafo = c.trecho && r.texto.indexOf(c.trecho) >= 0 && r.texto.indexOf(c.trecho) === r.texto.lastIndexOf(c.trecho)
+          ? r.texto.slice(0,r.texto.indexOf(c.trecho)).split(/\n+/).length : null;
+        exemplos.forEach(x=>ligados.add(x));
+        return '<details><summary>'+(paragrafo?'<small>'+paragrafo+'º parágrafo</small>':'')+'Como melhorar</summary><div class="editNote">'+
+          (c.trecho ? '<blockquote><b>Seu trecho</b>'+esc(c.trecho)+'</blockquote>' : '')+
+          '<p><strong>Como ajustar · '+esc(c.nome)+'</strong>'+esc(c.sugestao)+'</p>'+
+          exemplos.map(x=>'<p>'+esc(x.explicacao)+'</p><blockquote><b>Exemplo de revisão</b>'+esc(x.sugestao)+'</blockquote>').join('')+'</div></details>';
+      }
       const eyebrow = 'PARECER FORMATIVO' + (r.banca && r.banca.trim() ? ' · ' + esc(r.banca.trim().toUpperCase()) : '');
       el.innerHTML =
-        '<div class="red-parecer-cab">' +
+        '<button type="button" class="back text" data-library>‹ Minhas redações</button><div class="red-parecer-cab">' +
         '<div><p class="qia-eyebrow">' + eyebrow + '</p><h2 id="red-resultado-titulo">' + esc(r.tema) + '</h2>' +
         '<p class="sub">' + palavras.toLocaleString('pt-BR') + ' palavras · Análise estruturada em ' + a.criterios.length + ' critérios</p></div>' +
         '<button type="button" class="red-fechar-x" data-red-fechar aria-label="Fechar correção">×</button></div>' +
         '<div class="red-parecer-corpo">' +
-        '<section class="red-diagnostico"><p class="red-secao-label">Visão geral (diagnóstico)</p><p>' + esc(a.resumo) + '</p></section>' +
-        '<div><p class="red-secao-label">Avaliação por critério</p><div class="red-criterios">' +
+        diagnostico +
+        '<div class="rule"><h3>Avaliação por critério</h3><div class="red-criterios">' +
         a.criterios
           .map(
             (c, i) =>
-              '<article class="red-criterio red-criterio-' + (i % 4) + '">' +
-              '<h3><span class="red-crit-num">' + (i + 1) + '.</span> ' + esc(c.nome) + '</h3>' +
-              '<p class="red-crit-analise">' + esc(c.analise) + '</p>' +
-              (c.trecho ? '<blockquote>“' + esc(c.trecho) + '”</blockquote>' : '') +
-              '<p class="red-sugestao"><strong>Para o próximo texto:</strong> ' + esc(c.sugestao) + '</p>' +
+              '<article class="crit"><h3><span class="blue">'+(i+1)+'.</span> '+esc(c.nome)+'</h3>'+
+              '<p>'+esc(c.analise)+'</p>'+melhoria(c)+
               '</article>',
           )
           .join('') +
         '</div></div>' +
-        '<div><p class="red-secao-label">Ajustes no texto</p><div class="red-ajustes-lista">' +
+        (ligados.size === a.ajustes.length ? '' : '<div><p class="red-secao-label">Como melhorar o texto</p><div class="red-ajustes-lista">' +
         (a.ajustes.length
-          ? a.ajustes
+          ? a.ajustes.filter(x=>!ligados.has(x))
               .map(
                 (c) =>
-                  '<article class="red-ajuste">' +
+                  '<article class="crit editNote">' +
                   '<p class="red-ajuste-old"><strong>Você escreveu:</strong> “' + esc(c.trecho) + '”</p>' +
                   '<p class="red-ajuste-exp">' + esc(c.explicacao) + '</p>' +
-                  '<p class="red-ajuste-new"><strong>Sugestão:</strong> ' + esc(c.sugestao) + '</p>' +
+                  '<p class="red-ajuste-new"><strong>Exemplo de revisão:</strong> ' + esc(c.sugestao) + '</p>' +
                   '</article>',
               )
               .join('')
           : '<p class="sub">Não foram apontados ajustes pontuais neste parecer.</p>') +
-        '</div></div>' +
-        '<section class="red-proximo"><p class="red-secao-label">Seu próximo treino</p><p>' + esc(a.proximoTreino) + '</p></section>' +
+        '</div></div>') +
+        '<section class="exercise"><h3>Seu próximo treino</h3><p>' + esc(a.proximoTreino) + '</p></section>' +
         '<details class="red-original-box"><summary>Conferir o original preservado</summary><p class="red-original">' + esc(r.texto) + '</p></details>' +
         '</div>' +
-        '<div class="red-parecer-rodape">' +
+        '<div class="red-parecer-rodape rule">' +
         '<span class="red-aviso-formativo">Avaliação formativa para treino — não substitui nota oficial de banca.</span>' +
         '<div class="red-parecer-acoes"><button type="button" class="botao-quieto" data-red-fechar>Voltar ao texto</button><button type="button" class="botao" data-red-salvar>Salvar correção</button></div>' +
         '</div>';
+      el.querySelector('[data-library]').onclick = () => {
+        root.classList.remove('reading');
+        root.querySelector('#review').hidden = true;
+        root.querySelector('#red-biblioteca').scrollIntoView({block:'start'});
+      };
       el.querySelectorAll('[data-red-salvar]').forEach((b) => (b.onclick = salvar));
       el.querySelectorAll('[data-red-fechar]').forEach((b) => (b.onclick = () => { if (!s.ocupado) fecharJanela(); }));
     }
@@ -349,31 +367,31 @@
       }).length;
 
       root.querySelector('#red-resumo').innerHTML =
-        '<div class="red-kpi"><span class="red-kpi-rotulo">Redações corrigidas</span><strong class="red-kpi-valor red-mono">' +
+        '<div><span class="start"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11v7a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3h9M8 11l4 4L21 5"/></svg>Redações corrigidas</span><strong >' +
         corrigidas.length +
-        '</strong><span class="red-kpi-meta' + (corrigidasMes ? ' is-positivo' : '') + '">' +
+        '</strong><small class="red-kpi-meta' + (corrigidasMes ? ' is-positivo' : '') + '">' +
         (corrigidasMes ? '+' + corrigidasMes + ' este mês' : 'Pronto para o próximo treino') +
-        '</span></div>' +
-        '<div class="red-kpi"><span class="red-kpi-rotulo">Rascunhos ativos</span><strong class="red-kpi-valor red-mono">' +
+        '</small></div>' +
+        '<div><span class="start"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16 16 4q2-2 4 0t0 4L8 20l-5 1zM14 6l4 4M12 21h9"/></svg>Rascunhos ativos</span><strong >' +
         rascunhos +
-        '</strong><span class="red-kpi-meta">' +
+        '</strong><small class="red-kpi-meta">' +
         (rascunhos ? 'Prontos para continuar' : 'Nenhum pendente') +
-        '</span></div>' +
-        '<div class="red-kpi"><span class="red-kpi-rotulo">Palavras escritas</span><strong class="red-kpi-valor red-mono">' +
+        '</small></div>' +
+        '<div><span class="start"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h10l4 4v14H5zM14 3v5h5M9 12h6M9 16h4"/></svg>Palavras escritas</span><strong >' +
         totalPalavras.toLocaleString('pt-BR') +
-        '</strong><span class="red-kpi-meta">' +
+        '</strong><small class="red-kpi-meta">' +
         (mediaPalavras ? 'Média ~' + mediaPalavras.toLocaleString('pt-BR') + ' / texto' : 'Comece sua primeira folha') +
-        '</span></div>' +
-        '<div class="red-kpi"><span class="red-kpi-rotulo">Ritmo de treino</span><strong class="red-kpi-valor red-mono">' +
+        '</small></div>' +
+        '<div><span class="start"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2"/></svg>Ritmo de treino</span><strong >' +
         naSemana + ' / sem' +
-        '</strong><span class="red-kpi-meta' + (naSemana ? ' is-positivo' : '') + '">' +
+        '</strong><small class="red-kpi-meta' + (naSemana ? ' is-positivo' : '') + '">' +
         (naSemana ? 'Treino ativo nos últimos 7 dias' : 'Sem envios na semana') +
-        '</span></div>';
+        '</small></div>';
 
       root.querySelectorAll('[data-red-filtro]').forEach((btn) => {
         const f = btn.dataset.redFiltro;
         const ativoTab = s.filtro === f;
-        btn.classList.toggle('is-ativo', ativoTab);
+        btn.classList.toggle('on', ativoTab);
         btn.setAttribute('aria-selected', String(ativoTab));
         btn.textContent = f === 'ativos' ? 'Ativas (' + ativas.length + ')' : 'Lixeira (' + lixeira.length + ')';
       });
@@ -384,20 +402,20 @@
             .map((r) => {
               const dt = formatarDataCurta(r.corrigidaEm || r.atualizadoEm || r.criadoEm);
               const isAtual = !!(s.redacao && s.redacao.id && s.redacao.id === r.id);
-              const badgeCls = r.avaliacao ? 'is-corrigida' : 'is-rascunho';
+              const badgeCls = r.avaliacao ? 's3' : 's0';
               const meta = [r.banca ? esc(r.banca) : '', R.palavras(r.texto).toLocaleString('pt-BR') + ' palavras'].filter(Boolean).join(' · ');
               return (
-                '<article class="red-item' + (isAtual ? ' is-atual' : '') + '">' +
-                '<div class="red-item-topo"><span class="red-status-badge ' + badgeCls + '">' + (r.avaliacao ? 'Corrigida' : 'Rascunho') + '</span>' +
+                '<article class="item' + (isAtual ? ' on' : '') + '">' +
+                '<div class="row"><span class="status ' + badgeCls + '">' + (r.avaliacao ? 'Corrigida' : 'Rascunho') + '</span>' +
                 (dt ? '<span class="red-item-data red-mono">' + dt + '</span>' : '') +
                 '</div>' +
                 '<h3>' + esc(r.tema) + '</h3>' +
                 '<p class="red-item-meta red-mono">' + meta + '</p>' +
-                '<div class="red-item-acoes">' +
+                '<div class="start">' +
                 (!r.excluidoEm
-                  ? '<button type="button" class="botao-quieto red-item-btn" data-red-editar="' + esc(r.id) + '">' + (r.avaliacao ? 'Ver correção' : 'Continuar escrita') + '</button>' +
-                    '<button type="button" class="red-link-perigo" data-red-mutar="' + esc(r.id) + '">Excluir</button>'
-                  : '<button type="button" class="botao-quieto red-item-btn" data-red-mutar="' + esc(r.id) + '">Restaurar</button>') +
+                  ? '<button type="button" class="text" data-red-editar="' + esc(r.id) + '">' + (r.avaliacao ? 'Ver correção' : 'Continuar escrita') + '</button>' +
+                    '<button type="button" class="text danger" data-red-mutar="' + esc(r.id) + '">Excluir</button>'
+                  : '<button type="button" class="text" data-red-mutar="' + esc(r.id) + '">Restaurar</button>') +
                 '</div></article>'
               );
             })
@@ -451,6 +469,13 @@
     }
     function preencher() {
       if (!ativo()) { if (s.refresh) s.refresh(); return; }
+      root.classList.remove('reading');
+      const review = root.querySelector('#review');
+      if (review.querySelector('#red-parecer')) {
+        root.querySelector('#red-resultado-dialog').append(root.querySelector('#red-parecer'));
+        review.innerHTML = '<div class="empty-review"><h2>Minhas redações</h2><p>Selecione uma redação ou comece um novo texto.</p></div>';
+      }
+      review.hidden = !!s.redacao;
       root.querySelector('#red-editor').hidden = !s.redacao;
       for (const key of ['tema', 'banca', 'proposta', 'criterios', 'texto'])
         if (document.activeElement !== form.elements[key]) form.elements[key].value = (s.redacao && s.redacao[key]) || '';
@@ -650,7 +675,18 @@
     if (!s.carregada) {
       s.carregada = true;
       try {
-        api().listarRedacoes().then((items) => { if (atual === s) { s.lista = items; biblioteca(); } }).catch((e) => { s.carregada = false; aviso(window.QuestoesIA.mensagemErro(e), true); });
+        api().listarRedacoes().then((items) => { if (atual === s) { s.lista = items;
+          if (ativo() && root.clientWidth>900 && !s.redacao && !s.sujo && !s.ocupado && !s.janela && !s.filtro?.includes('lixeira')) {
+            const primeira = items.find(r=>!r.excluidoEm && r.avaliacao);
+            if (primeira) {
+              s.redacao = JSON.parse(JSON.stringify(primeira));
+              preencher();
+              root.querySelector('#review').replaceChildren(root.querySelector('#red-parecer'));
+              root.querySelector('#review').hidden=false;
+              root.querySelector('#red-editor').hidden=true;
+            }
+          }
+          biblioteca(); } }).catch((e) => { s.carregada = false; aviso(window.QuestoesIA.mensagemErro(e), true); });
       } catch (e) {
         s.carregada = false;
         aviso(e.message, true);
