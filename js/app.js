@@ -3488,37 +3488,7 @@
       if (bp) bp.addEventListener('click', function () { window.Timer.pausar(); botoes(); pintar(window.Timer.estado()); });
       const br = acoes.querySelector('#t-retomar');
       if (br) br.addEventListener('click', function () { prepararAudio(); window.Timer.retomar(); botoes(); pintar(window.Timer.estado()); });
-      acoes.querySelector('#t-finalizar').addEventListener('click', function () {
-        const fim = window.Timer.finalizar();
-        atualizarTituloTimer(null);
-        if (fim.topicoId === ID_SIM_TIMER) {
-          render();
-          abrirNovoSimulado({ duracaoMin: Math.max(1, minutosEstudoTimer(fim)) });
-          return;
-        }
-        // Tópico de um plano excluído: registrar aqui jogaria o tempo na
-        // primeira disciplina do plano atual, que não tem nada a ver.
-        if (timerOrfao(fim)) {
-          toast('O plano deste cronômetro foi excluído — o tempo não pôde ser registrado.', 'erro');
-          render();
-          return;
-        }
-        // Timer iniciado a partir de uma revisão: encerra caindo no modal de
-        // concluir a revisão, com o tempo cronometrado já preenchido.
-        if (fim.revisaoId && state.revisoes.some(function (r) { return r.id === fim.revisaoId && !r.dataConcluida; })) {
-          render();
-          abrirConcluirRevisao(fim.revisaoId, Math.max(1, minutosEstudoTimer(fim)));
-          return;
-        }
-        abrirRegistro({
-          topicoId: fim.topicoId,
-          duracaoMin: Math.max(1, minutosEstudoTimer(fim)),
-          tipo: 'teoria',
-          blocoId: fim.blocoId || null,
-          aoSalvar: function () { render(); }
-        });
-        render();
-      });
+      acoes.querySelector('#t-finalizar').addEventListener('click', finalizarSessaoAtual);
       acoes.querySelector('#t-descartar').addEventListener('click', function () {
         confirmar({ titulo: 'Descartar tempo?', mensagem: 'O tempo cronometrado será apagado sem registrar o estudo.', confirmar: 'Descartar', perigo: true, icone: '🗑️' })
           .then(function (ok) { if (ok) { window.Timer.descartar(); atualizarTituloTimer(null); render(); } });
@@ -4983,7 +4953,7 @@
       ${sim.tipo==='parcial'?'<p class="notice">Resultado parcial. Não representa a prova completa.</p>':''}
       ${!nota.configurada?'<p class="sub pad">Acertos sem regra de pontuação informada.</p>':''}
       ${nota.eliminadas.length?'<p class="danger pad">Abaixo do mínimo em '+nota.eliminadas.map(esc).join(', ')+'</p>':''}
-      <div class="rule pad"><div class="row sectiontitle"><h3>Resultado por disciplina</h3><small>┊ Meta de ${meta}%</small></div>`;
+      <div class="rule pad"><div class="row sectiontitle"><h3>Resultado por disciplina</h3><small>┊ Meta de ${meta}%</small></div><div class="sim-scroll" tabindex="0" aria-label="Resultados por disciplina">`;
       sim.acertos.forEach(function (a) {
         const d = D.disciplinaPorId(state, a.disciplinaId);
         const pct = D.pontuacaoSimulado({ acertos: [a] }).pct;
@@ -5005,7 +4975,7 @@
           html += '</div>';
         }
       });
-      html += '</div></section>';
+      html += '</div></div></section>';
     }
     html += rankingAcionavelHtml() + '</div><div class="sim-col">';
     html += `<aside class="panel history" id="history"><div class="row"><h2>Histórico</h2><small>${tests.length} simulados</small></div><p class="sub">Últimos cinco resultados · Meta de ${meta}%</p>${trend()}<div class="rule"><h3>Selecionar resultado</h3><div class="items">${tests.map((a,j)=>`<button class="item ${j===selected?'on':''}" aria-pressed="${selected===j}" data-act="pick:${j}"><div><b>Simulado ${a.tipo==='total'?'total':a.tipo==='parcial'?'parcial':''}</b><small>${date(a)}${a.duracaoMin?' · '+D.formatarMin(a.duracaoMin):''}</small></div><span class="start"><strong>${rate(a)}%</strong>${'<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg>'}</span></button>`).join('')}</div></div></aside>`;
@@ -15153,20 +15123,117 @@ onFilter(val,ord,n);
 
   window.Timer.aoAtualizar(tratarTickTimer);
   window.addEventListener('gabaritei-timer-atualizado', function () { atualizarTituloTimer(window.Timer.estado()); });
+  function finalizarSessaoAtual() {
+    if (!window.Timer.estado()) return;
+        const fim = window.Timer.finalizar();
+        atualizarTituloTimer(null);
+        if (fim.topicoId === ID_SIM_TIMER) {
+          render();
+          abrirNovoSimulado({ duracaoMin: Math.max(1, minutosEstudoTimer(fim)) });
+          return;
+        }
+        // Tópico de um plano excluído: registrar aqui jogaria o tempo na
+        // primeira disciplina do plano atual, que não tem nada a ver.
+        if (timerOrfao(fim)) {
+          toast('O plano deste cronômetro foi excluído — o tempo não pôde ser registrado.', 'erro');
+          render();
+          return;
+        }
+        // Timer iniciado a partir de uma revisão: encerra caindo no modal de
+        // concluir a revisão, com o tempo cronometrado já preenchido.
+        if (fim.revisaoId && state.revisoes.some(function (r) { return r.id === fim.revisaoId && !r.dataConcluida; })) {
+          render();
+          abrirConcluirRevisao(fim.revisaoId, Math.max(1, minutosEstudoTimer(fim)));
+          return;
+        }
+        abrirRegistro({
+          topicoId: fim.topicoId,
+          duracaoMin: Math.max(1, minutosEstudoTimer(fim)),
+          tipo: 'teoria',
+          blocoId: fim.blocoId || null,
+          aoSalvar: function () { render(); }
+        });
+        render();
+
+  }
+  function rotuloTimer(e) {
+    return e.topicoId === ID_SIM_TIMER ? 'Simulado cronometrado' : e.revisaoId ? 'Revisão' : e.modo === 'pomodoro' ? 'Pomodoro' : 'Estudo';
+  }
+  function tempoVisor(e) { return window.Timer.formatar(e.modo==='pomodoro'?e.pomoRestanteMs:e.decorridoMs); }
+  function faseTimer(e) { return e.modo==='pomodoro' ? (e.pomoFase==='foco'?'Foco':'Intervalo')+' · restante. ' : ''; }
+  function abrirRelogioCompacto() {
+    const atual = window.Timer.estado();
+    if (!atual || document.querySelector('#modal-raiz .modal')) return;
+    const m = abrirModal(`<div class="sim-title"><h3>${esc(rotuloTimer(atual))}</h3>
+      <button type="button" aria-label="Fechar" id="sim-clock-close">×</button></div>
+      <div id="sim-clock" role="timer"></div>
+      <p class="sub">Fechar esta janela mantém o cronômetro no estado atual.</p>
+      <div class="sim-clock-actions"><button type="button" id="sim-toggle"></button>
+      <button type="button" id="sim-finish">✓ Encerrar e ${atual.topicoId===ID_SIM_TIMER?'preencher gabarito':atual.revisaoId?'concluir revisão':'registrar sessão'}</button></div>`);
+    const visor = m.querySelector('#sim-clock');
+    const alternar = m.querySelector('#sim-toggle');
+    function pintar(e) {
+      if (!m.isConnected || e?.topicoId !== atual.topicoId) return;
+      const tempo = tempoVisor(e);
+      visor.textContent = tempo.length === 5 ? '00:' + tempo : tempo.padStart(8,'0');
+      m.querySelector('.sub').textContent = faseTimer(e) + 'Fechar esta janela mantém o estado atual.';
+      alternar.textContent = e.rodando ? 'Ⅱ  Pausar' : '▶  Continuar';
+    }
+    m.querySelector('#sim-clock-close').onclick = fecharModal;
+    alternar.onclick = function () {
+      const e = window.Timer.estado();
+      if (e?.topicoId !== atual.topicoId) return fecharModal();
+      if (e.rodando) window.Timer.pausar();
+      else { prepararAudio(); window.Timer.retomar(); }
+      tratarTickTimer(window.Timer.estado());
+      atualizarTimerFlutuante();
+    };
+    m.querySelector('#sim-finish').onclick = function () {
+      if (window.Timer.estado()?.topicoId !== atual.topicoId) return fecharModal();
+      fecharModal();
+      finalizarSessaoAtual();
+      atualizarTimerFlutuante();
+    };
+    pintarTimerModal = pintar;
+    if (!atual.rodando) alternar.click();
+    else pintar(atual);
+  }
+
+  const aviso = document.createElement('aside');
+  aviso.className = 'retomar346';
+  aviso.hidden = true;
+  aviso.innerHTML = `<div class="ret-cab"><span aria-hidden="true">Ⅱ</span><div><strong></strong><small></small></div><button aria-label="Dispensar aviso">×</button></div>
+    <div class="ret-base"><div><b></b><small></small></div><button>▷ Continuar</button></div>`;
   const timerFlutuante = document.createElement('button');
-  timerFlutuante.type = 'button';
   timerFlutuante.className = 'timer-flutuante';
   timerFlutuante.hidden = true;
-  timerFlutuante.onclick = function () { location.hash = '#timer'; };
-  document.body.appendChild(timerFlutuante);
+  document.body.append(aviso,timerFlutuante);
+  let dispensado = null;
+  aviso.querySelector('.ret-cab button').onclick = () => {
+    dispensado = window.Timer.estado()?.topicoId;
+    aviso.hidden = true;
+    toast('Tempo preservado. Retome em Timer.');
+  };
+  aviso.querySelector('.ret-base button').onclick = timerFlutuante.onclick = abrirRelogioCompacto;
   function atualizarTimerFlutuante() {
     const e = window.Timer.estado();
-    timerFlutuante.hidden = !e || location.hash === '#timer' || !!document.querySelector('.pdf-reader-overlay');
-    if (!e) return;
-    const ms = e.modo === 'pomodoro' ? e.pomoRestanteMs : e.decorridoMs;
-    timerFlutuante.textContent = (e.rodando ? '⏱ ' : '⏸ ') + window.Timer.formatar(ms);
-    timerFlutuante.setAttribute('aria-label', 'Abrir cronômetro: ' + window.Timer.formatar(ms) + (e.rodando ? ' em andamento' : ' pausado'));
+    if (!e || e.rodando) dispensado = null;
+    const oculto = !e || location.hash === '#timer' || !!document.querySelector('.pdf-reader-overlay');
+    timerFlutuante.hidden = oculto || !e.rodando;
+    aviso.hidden = oculto || e.rodando || dispensado === e.topicoId;
+    if (oculto) return;
+    const tempo = tempoVisor(e);
+    if (e.rodando) {
+      timerFlutuante.textContent = '◷ ' + tempo;
+      timerFlutuante.setAttribute('aria-label','Abrir cronômetro: '+tempo);
+    } else if (!aviso.hidden) {
+      aviso.querySelector('strong').textContent = e.topicoId===ID_SIM_TIMER ? 'Simulado pausado' : rotuloTimer(e)+(e.revisaoId?' pausada':' pausado');
+      aviso.querySelector('.ret-cab small').textContent = e.topicoId===ID_SIM_TIMER ? 'Prova cronometrada' : timerOrfao(e)?'Plano removido':nomeTopicoCompleto(e.topicoId);
+      aviso.querySelector('b').textContent = e.modo==='pomodoro'?tempo:(tempo.length===5?'00:'+tempo:tempo.padStart(8,'0'));
+      aviso.querySelector('.ret-base small').textContent = faseTimer(e);
+    }
   }
+  window.addEventListener('hashchange',atualizarTimerFlutuante);
   setInterval(atualizarTimerFlutuante, 1000);
   atualizarTimerFlutuante();
   window.Timer.aoErroPersistencia(function () {
