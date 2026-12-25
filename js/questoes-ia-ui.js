@@ -1104,6 +1104,7 @@
       return mapa;
     }
 
+    let sequenciaCaderno = 0;
     function renderLinhasDisciplina(planoAtual, disc, topicosLista, matsPorTopico, cadStatePlano, gsCadernoPlano) {
       const T = window.Trilha;
       const pid = String(planoAtual.id);
@@ -1116,7 +1117,7 @@
           if (materiais[i].url) videos.push(materiais[i]);
           else pdfs.push(materiais[i]);
         }
-        const removerVinculo = (mat, rotulo) => '<button type="button" class="mat-pdf-unlink" data-mat-desvincular="' + esc(mat.id) + '" data-plano-id="' + esc(planoAtual.id) + '" data-disc-id="' + esc(disc.id) + '" data-topico-id="' + esc(top.id) + '" aria-label="' + rotulo + ': ' + esc(mat.nome) + '" title="Remover vínculo deste assunto">×</button>';
+        const removerVinculo = (mat, rotulo, texto) => '<button type="button" class="' + (texto ? 'unlink' : 'mat-pdf-unlink') + '" data-mat-desvincular="' + esc(mat.id) + '" data-plano-id="' + esc(planoAtual.id) + '" data-disc-id="' + esc(disc.id) + '" data-topico-id="' + esc(top.id) + '" aria-label="' + rotulo + ': ' + esc(mat.nome) + '" title="Remover vínculo deste assunto">' + (texto || '×') + '</button>';
 
         const editalRefRaw = top.editalRef || top.origem || materiais.map(m => m.vinculos.find(v => v.planoId === pid && v.topicoId === String(top.id))?.editalRef).find(Boolean) || '';
         const editalTags = [];
@@ -1128,6 +1129,11 @@
             '</span>'
           : '';
 
+        const paths = {check:'m5 12 4 4L19 6', notes:'m3 21 4.5-1 13-13a2.8 2.8 0 0 0-4-4l-13 13L3 21Zm11-15 4 4', dots:'M5 12h.02M12 12h.02M19 12h.02', notebook:'M4 6a3 3 0 0 1 3-3h12v18H7a3 3 0 0 1-3-3V6Zm0 13a3 3 0 0 1 3-3h12M9 7h6M9 10h4'};
+        function ic(k,n=17){return '<svg aria-hidden="true" viewBox="0 0 24 24" width="'+n+'" height="'+n+'" fill="none" stroke="currentColor" stroke-width="'+(k==='dots'?3.4:1.8)+'" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[k]+'"/></svg>'}
+        function icon(id){
+        let book='<linearGradient id="i'+id+'" x2=".85" y2="1"><stop stop-color="#629aff"/><stop offset="1" stop-color="#244ec4"/></linearGradient><path d="M8 2H31Q34 2 34 5V39Q34 42 31 42H8Q2 42 2 36V8Q2 2 8 2" fill="#1f429b"/><path d="M8 35H32V40H8Q2 37.5 8 35" fill="#f4f6ff"/><path d="M8 37.5H32" stroke="#b4bed9"/><path d="M8 2H31Q34 2 34 5V35H8Q3 35 2 38V8Q2 2 8 2" fill="url(#i'+id+')"/><path d="M7 2V35" stroke="#173c9a" stroke-width="1.4" opacity=".7"/><path d="M8.5 2V35" stroke="#dbeaff" opacity=".4"/><path d="M23 2v10l3-2 3 2V2" fill="#ffce73"/>';
+        return '<svg class="icon" aria-hidden="true" viewBox="0 0 36 44" fill="white" font-size="10" font-family="Plex, sans-serif" font-weight="700">'+book+'</svg>'}
         const pdfCards = pdfs.map(mat => {
           const vinculo = mat.vinculos.find(v => v.planoId === pid && v.topicoId === String(top.id));
           const prog = M.progressoLeitura(vinculo?.leitura || mat);
@@ -1142,30 +1148,26 @@
                 ? 'Iniciar p. ' + pagInicial + '/' + prog.totalPaginas
                 : prog.totalPaginas + ' págs.'))
             : (pagInicial > 1 ? 'Abrir p. ' + pagInicial : 'Abrir no leitor');
-          const extrasMeta = [
-            anots ? anots + (anots === 1 ? ' marcação' : ' marcações') : '',
-            nPlanos > 1 ? '<span class="mat-reuse-badge">Em ' + nPlanos + ' planos</span>' : ''
-          ].filter(Boolean);
-          const nbLinkHtml = /^https:\/\/notebook\.google\.com\/notebook\/[\w-]+$/.test(mat.notebook?.url || '')
-            ? '<a class="mat-nb-link mat-pdf-book-nb" target="_blank" rel="noopener noreferrer" href="' + esc(mat.notebook.url) + '">Caderno ↗</a>'
-            : '';
-          const progCls = pct >= 100 ? ' is-complete' : (pct > 0 ? ' is-started' : '');
-          return '<article class="mat-media-card mat-media-pdf mat-pdf-book">' +
-            '<span class="mat-pdf-book-spine" aria-hidden="true"></span>' +
-            '<div class="mat-pdf-book-surface">' +
-              '<button type="button" class="mat-pdf-book-open" data-disc-id="' + esc(disc.id) + '" data-topico-id="' + esc(top.id) + '" data-plano-id="' + esc(planoAtual.id) + '" data-mat-abrir="' + esc(mat.id) + '" data-mat-abrir-pag="' + pagInicial + '" data-mat-sub="' + esc(disc.nome + ' · ' + top.nome) + '" title="' + esc(mat.nome) + '" aria-label="Abrir PDF ' + esc(mat.nome) + ' de ' + esc(top.nome) + '">' +
-                '<span class="mat-pdf-book-head"><span class="mat-pdf-badge">PDF</span></span>' +
-                '<strong class="mat-pdf-book-title">' + esc(mat.nome) + '</strong>' +
-                '<span class="mat-pdf-book-footer">' +
-                  '<small class="mono mat-pdf-book-status">' + statusLeitura + '</small>' +
-                  (extrasMeta.length ? '<small class="mat-pdf-book-extra">' + extrasMeta.join(' · ') + '</small>' : '') +
-                  '<span class="mat-pdf-book-progress' + progCls + '" aria-hidden="true"><span class="mat-pdf-book-progress-bar" style="width:' + pct + '%"></span></span>' +
-                '</span>' +
-              '</button>' +
-              removerVinculo(mat, 'Desvincular PDF') +
-              nbLinkHtml +
-            '</div>' +
-          '</article>';
+
+          const id = 'cad-' + (++sequenciaCaderno);
+          const url = /^https:\/\/notebook\.google\.com\/notebook\/[\w-]+$/.test(mat.notebook?.url || '') ? esc(mat.notebook.url) : '';
+          const link = url ? '<a target="_blank" rel="noopener noreferrer" href="' + url + '" ' : '';
+          const menuLink = link ? link + '>Abrir NotebookLM</a>' : '';
+          const atalho = link ? link + 'class="nb" aria-label="NotebookLM de '+esc(mat.nome)+'" title="Abrir NotebookLM">'+ic('notebook')+'</a>' : '';
+          const paginas = prog.totalPaginas + (prog.totalPaginas === 1 ? ' página' : ' páginas');
+          const meta = pct === 100 ? '<span class="row done">'+ic('check',15)+'Concluído</span><span>'+paginas+'</span>'
+            : pct || prog.lidas || prog.paginaAtual > 1
+              ? '<span>Pág. '+prog.paginaAtual+(prog.totalPaginas ? '/'+prog.totalPaginas : '')+'</span>'+
+                (prog.totalPaginas ? '<span class="row"><span class="prog"><i style="width:'+pct+'%"></i></span><span class="pct">'+pct+'%</span></span>' : '')
+              : '<span>'+(pagInicial > 1 || !prog.totalPaginas ? statusLeitura : paginas)+'</span>';
+          return '<article class="file">' +
+              '<button type="button" class="info" data-disc-id="' + esc(disc.id) + '" data-topico-id="' + esc(top.id) + '" data-plano-id="' + esc(planoAtual.id) + '" data-mat-abrir="' + esc(mat.id) + '" data-mat-abrir-pag="' + pagInicial + '" data-mat-sub="' + esc(disc.nome + ' · ' + top.nome) + '" title="' + esc(mat.nome) + '" aria-label="Abrir PDF ' + esc(mat.nome) + ' de ' + esc(top.nome) + ' · ' + esc(statusLeitura) + (anots ? ' · '+anots+' marcações':'') + (nPlanos>1?' · Em '+nPlanos+' planos':'') + '">' +
+                icon(id)+'<span class="copy"><span class="title">'+esc(mat.nome)+'</span><span class="stats">'+meta+
+                (anots ? '<span class="row" title="Marcações">'+ic('notes',12)+anots+'</span>' : '')+
+                (nPlanos > 1 ? '<span>Em '+nPlanos+' planos</span>' : '')+'</span></span></button>'+
+            atalho+'<button type="button" class="more" popovertarget="'+id+'" aria-label="Opções de '+esc(mat.nome)+'">'+ic('dots',19)+'</button>'+
+            '<div class="sheet" popover id="'+id+'">'+menuLink+
+              removerVinculo(mat, 'Desvincular PDF', 'Desvincular deste assunto')+'</div></article>';
         }).join('');
 
         const renderVideoChip = (mat) => {
@@ -1209,7 +1211,7 @@
           }
         }
 
-        const pdfColHtml = pdfCards ? '<div class="mat-teoria-col mat-teoria-col-pdf">' + pdfCards + '</div>' : '';
+        const pdfColHtml = pdfCards ? '<div class="cadpdf"><div class="grid">' + pdfCards + '</div></div>' : '';
         const teoriaHtml = (pdfColHtml || videoColHtml)
           ? '<div class="mat-teoria-grid' + (pdfColHtml && videoColHtml ? ' has-two-cols' : '') + '">' + pdfColHtml + videoColHtml + '</div>'
           : '';
@@ -1458,6 +1460,15 @@
               });
               return;
             }
+            const opcoes = ev.target.closest('.cadpdf .more');
+            if (opcoes) {
+              const menu = opcoes.nextElementSibling;
+              const r = opcoes.getBoundingClientRect();
+              menu.style.left = Math.max(8, Math.min(innerWidth - 240, r.right - 232)) + 'px';
+              menu.style.top = Math.max(8, r.bottom + 116 > innerHeight ? r.top - 110 : r.bottom + 3) + 'px';
+              return;
+            }
+            ev.target.closest('.cadpdf .sheet')?.hidePopover();
             const btnAbrir = ev.target.closest('[data-mat-abrir]');
             if (btnAbrir) {
               ev.preventDefault();

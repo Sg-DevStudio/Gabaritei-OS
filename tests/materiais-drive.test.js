@@ -674,20 +674,13 @@ test('grade de PDFs por tópico usa pequenos cadernos lado a lado com lombada, p
   const qiaSrc = fs.readFileSync(path.join(__dirname, '../js/questoes-ia-ui.js'), 'utf8');
   const cssSrc = fs.readFileSync(path.join(__dirname, '../css/styles.css'), 'utf8');
 
-  // Marcação do caderno: lombada, botão principal de abertura, barra de progresso e botão de desvincular irmão (não aninhado)
-  assert.match(qiaSrc, /<article class="mat-media-card mat-media-pdf mat-pdf-book">/);
-  assert.match(qiaSrc, /<span class="mat-pdf-book-spine" aria-hidden="true"><\/span>/);
-  assert.match(qiaSrc, /class="mat-pdf-book-open"[^>]*data-mat-abrir="[^>]*data-mat-abrir-pag="/);
-  assert.match(qiaSrc, /class="mat-pdf-book-progress/);
-  assert.match(qiaSrc, /<\/button>'\s*\+\s*\r?\n\s*removerVinculo\(mat, 'Desvincular PDF'\)/);
-  assert.match(qiaSrc, /class="card mat-disc-card"[^>]*style="--disc-cor:/);
-
-  // CSS responsivo: grade com auto-fill que não estica poucos itens e acomoda 2 cadernos em 360px
-  assert.match(cssSrc, /\.mat-teoria-col-pdf\s*\{[\s\S]*?display:\s*grid;[\s\S]*?grid-template-columns:\s*repeat\(auto-fill,\s*minmax\(144px,\s*160px\)\)/);
-  assert.match(cssSrc, /@media\s*\(max-width:\s*560px\)\s*\{[\s\S]*?\.mat-teoria-col-pdf\s*\{[\s\S]*?repeat\(auto-fill,\s*minmax\(112px,\s*1fr\)\)/);
-  assert.match(cssSrc, /\.mat-pdf-book-spine\s*\{/);
-  assert.match(cssSrc, /\.mat-pdf-book-open:focus-visible\s*\{/);
-  assert.match(cssSrc, /\.mat-pdf-book \.mat-pdf-unlink:focus-visible\s*\{/);
+  assert.match(qiaSrc, /class="info"[^>]*data-mat-abrir="[^>]*data-mat-abrir-pag="[^>]*aria-label="Abrir PDF/);
+  assert.match(qiaSrc, /class="icon" aria-hidden="true" viewBox="0 0 36 44"/);
+  assert.match(qiaSrc, /class="prog"/);
+  assert.match(qiaSrc, /popovertarget=.*[\s\S]*class="sheet" popover[\s\S]*removerVinculo\(mat, 'Desvincular PDF'/);
+  assert.match(cssSrc, /@container \(min-width:472px\) and \(max-width:953px\).*repeat\(2,minmax\(0,1fr\)\)/);
+  assert.match(cssSrc, /@container \(max-width:471px\)[\s\S]*\.cadpdf \.file\+\.file/);
+  assert.match(cssSrc, /\.cadpdf :focus-visible/);
 });
 
 test('Caderno de questões renderiza vídeo comentado como mini player 16:9 sem iframe em massa e abre modal incorporável', () => {
