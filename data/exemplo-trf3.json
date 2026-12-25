@@ -9649,22 +9649,26 @@
         {
           "disciplinaId": "POR",
           "certas": 8,
-          "total": 12
+          "total": 12,
+          "tipoErro": "interpretacao"
         },
         {
           "disciplinaId": "RLM",
           "certas": 9,
-          "total": 13
+          "total": 13,
+          "tipoErro": "calculo"
         },
         {
           "disciplinaId": "INF",
           "certas": 10,
-          "total": 14
+          "total": 14,
+          "tipoErro": "atencao"
         },
         {
           "disciplinaId": "ADM",
           "certas": 11,
-          "total": 15
+          "total": 15,
+          "tipoErro": "conceitual"
         },
         {
           "disciplinaId": "CON",
@@ -9697,27 +9701,32 @@
         {
           "disciplinaId": "POR",
           "certas": 10,
-          "total": 13
+          "total": 13,
+          "tipoErro": "interpretacao"
         },
         {
           "disciplinaId": "RLM",
           "certas": 11,
-          "total": 14
+          "total": 14,
+          "tipoErro": "calculo"
         },
         {
           "disciplinaId": "INF",
           "certas": 12,
-          "total": 15
+          "total": 15,
+          "tipoErro": "atencao"
         },
         {
           "disciplinaId": "ADM",
           "certas": 13,
-          "total": 16
+          "total": 16,
+          "tipoErro": "conceitual"
         },
         {
           "disciplinaId": "CON",
           "certas": 12,
-          "total": 13
+          "total": 13,
+          "tipoErro": "conceitual"
         },
         {
           "disciplinaId": "LEG",
@@ -9745,22 +9754,26 @@
         {
           "disciplinaId": "POR",
           "certas": 11,
-          "total": 14
+          "total": 14,
+          "tipoErro": "interpretacao"
         },
         {
           "disciplinaId": "RLM",
           "certas": 12,
-          "total": 15
+          "total": 15,
+          "tipoErro": "calculo"
         },
         {
           "disciplinaId": "INF",
           "certas": 13,
-          "total": 16
+          "total": 16,
+          "tipoErro": "atencao"
         },
         {
           "disciplinaId": "ADM",
           "certas": 14,
-          "total": 17
+          "total": 17,
+          "tipoErro": "conceitual"
         },
         {
           "disciplinaId": "CON",

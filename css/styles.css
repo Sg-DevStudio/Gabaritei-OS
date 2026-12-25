@@ -12669,13 +12669,29 @@ nav button{border-radius:0}.item:not(.on){border-radius:0}.item:not(.on):hover{b
 #sim-finish{background:var(--blue);color:var(--card);border-color:transparent}
 @media(max-width:500px){.modal:has(#sim-clock){padding:16px}.sim-clock-actions button{width:100%}}
 
-.sr343.sr343 .history .chart{max-height:198px}
-.sr343 .sim-scroll{max-height:clamp(280px,43vh,440px);overflow:auto;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--sub) 23%,transparent) transparent;padding-right:6px}
+.sr343.sr343 .history .chart{max-height:150px;margin:10px auto}
+.sr343 .sim-scroll{max-height:clamp(300px,46vh,440px);overflow:auto;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--sub) 25%,transparent) transparent;padding-right:6px}
+.sr343 .sim-scroll::-webkit-scrollbar{width:6px;height:6px}
+.sr343 .sim-scroll::-webkit-scrollbar-track{background:transparent}
+.sr343 .sim-scroll::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--sub) 25%,transparent);border-radius:999px}
+.sr343.sr343:has(.sim-columns){padding-bottom:72px}
 @container(min-width:901px){
+ .sr343.sr343 .split.sim-columns{grid-template-columns:minmax(0,1.4fr) minmax(360px,1fr);gap:16px;align-items:start;grid-template-rows:auto}
  .sr343.sr343 .sim-columns .sim-col:first-child{display:contents}
- .sr343.sr343 .sim-columns .ranking{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px}
+ .sr343.sr343 .sim-columns .sim-col:last-child{display:flex;flex-direction:column;gap:16px;min-width:0;grid-column:2;grid-row:1;align-self:start}
+ .sr343.sr343 .sim-columns .result{grid-column:1;grid-row:1;align-self:start}
+ .sr343.sr343 .sim-columns .history{grid-area:auto}
+ .sr343.sr343 .sim-columns .ranking{grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px}
  .sr343 .ranking>h3,.sr343 .ranking>p{grid-column:1/-1}
- .sr343.sr343 .sim-columns .result{align-self:start}
+}
+@container(min-width:1200px){
+ .sr343.sr343 .split.sim-columns{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:20px}
+ .sr343.sr343 .sim-columns .sim-col:last-child{gap:20px}
+ .sr343.sr343 .sim-columns .subject{grid-template-columns:minmax(200px,1.15fr) minmax(160px,1fr) 52px}
+}
+@container(max-width:1180px){
+ .sr343.sr343 .ranking .fila-acoes{gap:5px}
+ .sr343.sr343 .ranking .fila-acoes button{padding:0 10px;min-height:32px;font-size:12.5px}
 }
 .retomar346{position:fixed;right:22px;bottom:92px;z-index:890;width:342px;max-width:calc(100vw - 24px);padding:16px;border:1px solid #a8c0ff;border-radius:18px;background:var(--papel-card);color:var(--tinta);font:14px/1.4 StatsPlex,system-ui;box-shadow:0 10px 32px #13285025;--ac:#2454d6}
 html[data-tema=escuro] .retomar346{background:#1a1d26;color:#ecedf2;--ac:#95b2ff;border-color:#505e77}

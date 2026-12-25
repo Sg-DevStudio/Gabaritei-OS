@@ -1,6 +1,6 @@
 /* Service worker — cache de estáticos (o app funciona 100% sem ele) */
 const CACHE_PREFIXO = 'gabaritei-os-';
-const CACHE = CACHE_PREFIXO + 'v346-desempenho';
+const CACHE = CACHE_PREFIXO + 'v347-simulados';
 // Nome exato da versão anterior: migração sem apagar caches de outras PWAs.
 const CACHE_LEGADO = 'estudos-v172-continuidade-disciplina';
 
@@ -74,7 +74,7 @@ const ESTATICOS = [
   './js/biblioteca.js?v=20261222-hotfix-leitor',
   './js/contagem-prova.js?v=20261212-contagem-marcos',
   './js/pdf-reader-ui.js?v=20261222-hotfix-leitor',
-  './js/questoes-ia-ui.js?v=20261224-desempenho-v346',
+  './js/questoes-ia-ui.js?v=20261225-simulados-v347',
   './js/notebooklm.js?v=20261212-sync-leitor',
   './js/estudo-dialogos.js?v=20261212-leitor-papel',
   './js/redacoes.js?v=346',
@@ -103,7 +103,7 @@ const ESTATICOS = [
   './data/caderno-tjsp.js?v=20261113-riscar-alternativas',
   './assets/ferramentas/logo-gran-questoes.webp',
   './js/ajuda.js?v=20261113-riscar-alternativas',
-  './js/trilha.js?v=20261224-desempenho-v346',
+  './js/trilha.js?v=20261225-simulados-v347',
   './js/demo.js',
   './data/trilha-trf2.js',
   './data/trilha-vinculos-trf2.js?v=20261113-riscar-alternativas',
@@ -115,12 +115,12 @@ const ESTATICOS = [
   './calc/petrobras.html',
   './calc/judiciario-federal.html',
   './js/frases.js?v=20261113-riscar-alternativas',
-  './css/styles.css?v=20261224-desempenho-v346',
-  './js/domain.js?v=20261224-desempenho-v346',
-  './js/store.js?v=20261224-desempenho-v346',
+  './css/styles.css?v=20261225-simulados-v347',
+  './js/domain.js?v=20261225-simulados-v347',
+  './js/store.js?v=20261225-simulados-v347',
   './js/sync.js?v=20260718h-seguranca-escala',
   './js/remote-state.js?v=20260718h-seguranca-escala',
-  './js/firebase-sync.js?v=20261224-desempenho-v346',
+  './js/firebase-sync.js?v=20261225-simulados-v347',
   './js/timer.js?v=20261113-riscar-alternativas',
   './js/charts.js?v=20261113-riscar-alternativas',
   './data/catalogo-editais.js?v=20261113-riscar-alternativas',
@@ -130,7 +130,7 @@ const ESTATICOS = [
   './assets/carreiras/capa-trf2-tjaa.svg',
   './assets/carreiras/capa-trf-tjaa.jpg?v=20260721-real1',
   './assets/carreiras/capa-trt-tjaa.jpg?v=20260721-real1',
-  './data/exemplo-trf3.json?v=20261028-demo-imagem',
+  './data/exemplo-trf3.json?v=20261225-simulados-v347',
   './assets/carreiras/logo-trf3.png',
   './data/ferramentas.js?v=20261113-riscar-alternativas',
   './assets/ferramentas/logo-anki.png',
@@ -143,7 +143,7 @@ const ESTATICOS = [
   './js/inicio-layout.js?v=20261222-leitor-ciclo',
   './js/profile-photo.js?v=20261113-riscar-alternativas',
   './js/app-status.js?v=20261113-riscar-alternativas',
-  './js/app.js?v=20261224-desempenho-v346',
+  './js/app.js?v=20261225-simulados-v347',
   './data/novidades.json',
   './icons/icone.svg',
   './icons/icone-192.png',

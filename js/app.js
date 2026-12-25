@@ -14747,7 +14747,7 @@ onFilter(val,ord,n);
     opcoes = opcoes || {};
     if (modoDemo) { if (opcoes.aoConcluir) opcoes.aoConcluir(); return; }
     if (btn) btn.disabled = true;
-    fetch('data/exemplo-trf3.json?v=20261028-demo-imagem')
+    fetch('data/exemplo-trf3.json?v=20261225-simulados-v347')
       .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
       .then(function (json) {
         modoDemo = true;            // antes de adicionarPlano: salvar() vira no-op
@@ -15017,9 +15017,7 @@ onFilter(val,ord,n);
   function ehLarguraMobile() { return window.matchMedia('(max-width: 760px)').matches; }
   // Estado inicial: aplica a preferência salva SEM transição (classe sem-anim),
   // senão a lateral "desliza" sozinha a cada abertura do app.
-  if (localStorage.getItem(CHAVE_SIDEBAR_RECOLHIDA) === '1') {
-    document.body.classList.add('sem-anim');
-    document.body.classList.add('sidebar-recolhida');
+  if (document.body.classList.contains('sidebar-recolhida')) {
     if (botaoMenu) botaoMenu.setAttribute('aria-expanded', 'true');
     requestAnimationFrame(function () {
       requestAnimationFrame(function () { document.body.classList.remove('sem-anim'); });
