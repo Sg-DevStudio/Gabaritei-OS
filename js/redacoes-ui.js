@@ -12,6 +12,7 @@
       titulo: titulo || 'Sua redação',
       perigo: acao === 'Mover para a lixeira',
     });
+  const CHAVE_CORRETOR = 'gabaritei.redacoes.corretor';
   const nova = () => ({
     id: '',
     tema: '',
@@ -23,14 +24,21 @@
     criadoEm: '',
     atualizadoEm: '',
     corrigidaEm: '',
+    corretor: '',
+    openbotRequestId: '',
     excluidoEm: '',
   });
   function sessao(uid) {
-    if (!atual || atual.uid !== uid)
+    if (!atual || atual.uid !== uid) {
+      if (atual && typeof atual.unsubFila === 'function') {
+        try { atual.unsubFila(); } catch (_) {}
+      }
       atual = {
         uid,
         redacao: null,
         lista: [],
+        fila: {},
+        unsubFila: null,
         carregada: false,
         ocupado: false,
         sujo: false,
@@ -39,7 +47,9 @@
         filtro: 'ativos',
         arquivo: null,
         janela: '',
+        modoCorretor: '',
       };
+    }
     return atual;
   }
   function formatarDataCurta(iso) {
@@ -155,6 +165,24 @@
       <p>A avaliação é formativa e não equivale à nota oficial da banca. Questões e redações compartilham as chaves configuradas.</p>
       <div class="estudo-dialogo-acoes"><button type="button" class="botao-quieto" id="red-sobre-ia">Ajustar minha IA</button><button type="button" class="botao" data-red-fechar>Entendi</button></div>
     </dialog>
+    <dialog class="estudo-dialogo red-dialogo" id="red-corretor-dialog" aria-labelledby="red-corretor-titulo">
+      <div class="red-dialogo-topo"><h2 id="red-corretor-titulo">Corretor de redações</h2><button type="button" class="red-fechar-x" data-red-fechar aria-label="Fechar">×</button></div>
+      <p class="sub">Escolha quem corrige quando você clicar explicitamente para enviar sua redação.</p>
+      <div class="red-corretor-opcoes">
+        <label class="red-corretor-opt">
+          <input type="radio" name="red-corretor-modo" value="openbot">
+          <div><strong>OpenBot · Papiro (automático)</strong><small>Corrige pela proposta e critérios, com pontos fortes/fracos e reescritas na mesma redação. A fila é verificada a cada poucos minutos.</small></div>
+        </label>
+        <label class="red-corretor-opt">
+          <input type="radio" name="red-corretor-modo" value="pessoal">
+          <div><strong>IA pessoal gratuita</strong><small>Usa a chave gratuita configurada na sua conta (Gemini, Groq ou OpenRouter :free) na hora.</small></div>
+        </label>
+      </div>
+      <div class="estudo-dialogo-acoes">
+        <button type="button" class="botao-quieto" id="red-corretor-config-ia">Configurar IA pessoal</button>
+        <button type="button" class="botao" id="red-corretor-salvar">Usar selecionado</button>
+      </div>
+    </dialog>
     <dialog class="estudo-dialogo red-dialogo red-resultado" id="red-resultado-dialog" aria-labelledby="red-resultado-titulo">
       <section class="red-parecer" id="red-parecer" hidden></section>
     </dialog>
@@ -167,22 +195,49 @@
     const ativo = () => atual === s && s.root === root && root.isConnected && ((ctx.usuario() && ctx.usuario().uid) || '') === uid;
     const form = root.querySelector('#red-form'),
       status = root.querySelector('.qia-status');
+    const podeOpenBot = () => !!(uid && window.FirebaseSync && typeof window.FirebaseSync.podeUsarOpenBotRedacoes === 'function' && window.FirebaseSync.podeUsarOpenBotRedacoes());
+    const usarOpenBot = () => {
+      if (!podeOpenBot()) return false;
+      if (!s.modoCorretor) {
+        try {
+          const salvo = localStorage.getItem(CHAVE_CORRETOR);
+          s.modoCorretor = salvo === 'pessoal' ? 'pessoal' : 'openbot';
+        } catch (_) {
+          s.modoCorretor = 'openbot';
+        }
+      }
+      return s.modoCorretor === 'openbot';
+    };
+    const jobDe = (r) => (r && r.id && s.fila && s.fila[r.id]) || null;
+    const estadoRedacao = (r) => {
+      if (!r) return { code: 's0', label: 'Rascunho', job: null };
+      if (r.avaliacao) return { code: 's3', label: 'Corrigida', job: jobDe(r) };
+      const job = jobDe(r);
+      if (job && job.status === 'queued') return { code: 's1', label: 'Na fila', job };
+      if (job && job.status === 'processing') return { code: 's2', label: 'Em correção', job };
+      if (job && job.status === 'failed') return { code: 's4', label: 'Falha no envio', job };
+      return { code: 's0', label: 'Rascunho', job };
+    };
     function abrirJanela(nome) {
       if (!ativo()) return;
       root.querySelectorAll('dialog[open]').forEach((d) => d.close());
-      if (nome === 'resultado' && s.redacao?.avaliacao) {
+      if (nome === 'resultado' && s.redacao && (s.redacao.avaliacao || ['s1', 's2', 's4'].includes(estadoRedacao(s.redacao).code))) {
         const review = root.querySelector('#review');
         root.classList.add('reading');
         review.replaceChildren(root.querySelector('#red-parecer'));
         review.hidden = false;
         root.querySelector('#red-editor').hidden = true;
         review.tabIndex = -1;
-        review.focus({preventScroll:true});
-        review.scrollIntoView({block:'start'});
+        review.focus({ preventScroll: true });
+        review.scrollIntoView({ block: 'start' });
         return;
       }
       const el = root.querySelector('#red-' + nome + '-dialog');
       if (!el) return;
+      if (nome === 'corretor') {
+        const atualModo = usarOpenBot() ? 'openbot' : 'pessoal';
+        el.querySelectorAll('input[name="red-corretor-modo"]').forEach((inp) => { inp.checked = inp.value === atualModo; });
+      }
       s.janela = nome;
       el.showModal();
     }
@@ -227,9 +282,19 @@
     function ocupado(value) {
       s.ocupado = value;
       if (!ativo()) { if (s.refresh) s.refresh(); return; }
-      root.querySelectorAll('#red-form input,#red-form textarea,#red-form button,#red-nova,[data-red-editar],[data-red-abrir],[data-red-fechar],[data-red-mutar],[data-red-salvar]').forEach((el) => (el.disabled = value || !uid));
-      root.querySelector('#red-corrigir').textContent = value ? 'Corrigindo…' : 'Corrigir redação';
-      root.querySelector('#red-transcrever').disabled = value || !uid || !s.arquivo;
+      const est = estadoRedacao(s.redacao);
+      const emFila = est.code === 's1' || est.code === 's2';
+      root.querySelectorAll('#red-form input,#red-form textarea,#red-form button,#red-nova,[data-red-editar],[data-red-abrir],[data-red-fechar],[data-red-mutar],[data-red-salvar],[data-red-retry]').forEach((el) => (el.disabled = value || !uid));
+      if (emFila && !value) {
+        root.querySelectorAll('#red-form input,#red-form textarea,#red-form button[type="submit"],#red-form [data-red-salvar]').forEach((el) => (el.disabled = true));
+      }
+      const btnCorrigir = root.querySelector('#red-corrigir');
+      if (btnCorrigir) {
+        if (value) btnCorrigir.textContent = usarOpenBot() ? 'Enviando…' : 'Corrigindo…';
+        else if (emFila) btnCorrigir.textContent = est.label;
+        else btnCorrigir.textContent = usarOpenBot() ? 'Enviar para o Papiro' : 'Corrigir redação';
+      }
+      root.querySelector('#red-transcrever').disabled = value || !uid || !s.arquivo || emFila;
     }
     function atualizarEtapas() {
       if (!ativo()) return;
@@ -277,20 +342,96 @@
       }
       atualizarEtapas();
     }
+    async function enviarParaPapiro(redacaoAlvo) {
+      if (s.ocupado || !redacaoAlvo) return;
+      try { R.preparar(redacaoAlvo, true); } catch (err) { aviso(err.message, true); return; }
+      ocupado(true);
+      aviso('Enviando sua redação para a fila do Papiro (OpenBot)…');
+      try {
+        const res = await api().enviarRedacaoOpenBot(redacaoAlvo);
+        if (atual !== s) return;
+        s.redacao = res.essay;
+        s.lista = [res.essay, ...s.lista.filter((r) => r.id !== res.essay.id)];
+        s.fila = { ...s.fila, [res.essay.id]: res.job };
+        s.sujo = false;
+        biblioteca();
+        preencher();
+        aviso(res.duplicated
+          ? 'Esta redação já está na fila do Papiro. Nenhum envio duplicado foi criado.'
+          : 'Redação enviada ao Papiro. O parecer voltará nesta mesma redação automaticamente.');
+        if (ativo()) abrirJanela('resultado');
+      } catch (err) {
+        aviso(window.QuestoesIA.mensagemErro(err).replace(/ Seu texto foi preservado\./g, '') + ' Seu texto foi preservado.', true);
+      } finally {
+        ocupado(false);
+      }
+    }
     function parecer() {
       if (!ativo()) { if (s.refresh) s.refresh(); return; }
       const el = root.querySelector('#red-parecer'),
         r = s.redacao,
+        est = estadoRedacao(r),
         original = r && r.avaliacao;
+      if (!r || (!original && !['s1', 's2', 's4'].includes(est.code))) {
+        el.hidden = true;
+        return;
+      }
+      el.hidden = false;
+      const palavras = R.palavras(r.texto);
+      if (!original) {
+        const job = est.job || {};
+        const tentativa = job.attempt > 1 ? ' · Tentativa ' + job.attempt : '';
+        const dtEnvio = formatarDataCurta(job.requestedAt || r.atualizadoEm || r.criadoEm);
+        const eyebrowFila = 'OPENBOT · PAPIRO' + (r.banca && r.banca.trim() ? ' · ' + esc(r.banca.trim().toUpperCase()) : '');
+        const corpoFila = est.code === 's4'
+          ? '<div class="notice pad"><strong class="danger">Não foi possível concluir a correção.</strong><p>' +
+            esc(job.errorMessage || 'O corretor não respondeu a tempo. Seu texto original foi preservado.') +
+            '</p><p class="sub">Tente novamente sem criar uma cópia duplicada ou revise o texto antes de reenviar.</p></div>' +
+            '<div class="start pad">' +
+            '<button type="button" class="btn" data-red-retry>Tentar novamente</button>' +
+            '<button type="button" class="soft" data-red-revisar>Revisar texto</button>' +
+            '</div>'
+          : '<div class="notice pad"><strong>' +
+            (est.code === 's2' ? 'Papiro está corrigindo sua redação agora.' : 'Redação na fila automática do Papiro.') +
+            '</strong><p>' +
+            (est.code === 's2'
+              ? 'O parecer formativo (pontos fortes, pontos fracos e Como melhorar) aparecerá nesta mesma redação assim que terminar.'
+              : 'A rotina do OpenBot verifica a fila a cada poucos minutos. Você pode continuar estudando; o parecer volta nesta mesma redação.') +
+            '</p></div>';
+        el.innerHTML =
+          '<button type="button" class="back text" data-library>‹ Minhas redações</button>' +
+          '<div class="red-parecer-cab">' +
+          '<div><p class="qia-eyebrow">' + eyebrowFila + '</p><h2 id="red-resultado-titulo">' + esc(r.tema) + '</h2>' +
+          '<p class="sub"><span class="status ' + est.code + '"><i aria-hidden="true"></i>' + esc(est.label) + '</span> · ' +
+          palavras.toLocaleString('pt-BR') + ' palavras' + (dtEnvio ? ' · ' + dtEnvio : '') + tentativa + '</p></div>' +
+          (est.code === 's4' ? '<button type="button" class="red-fechar-x" data-red-revisar aria-label="Voltar ao editor">×</button>' : '') +
+          '</div>' +
+          '<div class="red-parecer-corpo">' +
+          corpoFila +
+          '<details class="red-original-box" open><summary>Conferir o original preservado</summary><p class="red-original">' + esc(r.texto) + '</p></details>' +
+          '</div>';
+        el.querySelector('[data-library]').onclick = () => {
+          root.classList.remove('reading');
+          root.querySelector('#review').hidden = true;
+          root.querySelector('#red-biblioteca').scrollIntoView({ block: 'start' });
+        };
+        const btnRetry = el.querySelector('[data-red-retry]');
+        if (btnRetry) btnRetry.onclick = () => enviarParaPapiro(r);
+        el.querySelectorAll('[data-red-revisar]').forEach((b) => (b.onclick = () => {
+          if (s.ocupado) return;
+          root.classList.remove('reading');
+          preencher();
+          root.querySelector('#red-editor').scrollIntoView({ block: 'start' });
+          form.elements.texto.focus({ preventScroll: true });
+        }));
+        return;
+      }
       const a = original && {
         ...original,
         resumo: String(original.resumo || 'Resumo ausente.'),
         criterios: Array.isArray(original.criterios) ? original.criterios.filter(Boolean) : [],
         ajustes: Array.isArray(original.ajustes) ? original.ajustes.filter(Boolean) : []
       };
-      el.hidden = !a;
-      if (!a) return;
-      const palavras = R.palavras(r.texto);
       const partes = a.resumo.match(/^Pontos fortes:\s*([\s\S]+?)\s*Pontos fracos:\s*([\s\S]+)$/i);
       const diagnostico = partes
         ? '<div class="balance"><section><h3><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l4 4L19 6"/></svg>Pontos fortes</h3><p>'+esc(partes[1])+'</p></section><section><h3><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v5m0 3v.2M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0"/></svg>Pontos fracos</h3><p>'+esc(partes[2])+'</p></section></div>'
@@ -307,7 +448,9 @@
           '<p><strong>Como ajustar</strong>'+esc(c.sugestao)+'</p>'+
           exemplos.map(x=>'<blockquote><b>Reescrita possível</b>'+esc(x.sugestao)+'</blockquote>').join('')+'</div></details>';
       }
-      const eyebrow = 'PARECER FORMATIVO' + (r.banca && r.banca.trim() ? ' · ' + esc(r.banca.trim().toUpperCase()) : '');
+      const eyebrow = 'PARECER FORMATIVO' +
+        (r.banca && r.banca.trim() ? ' · ' + esc(r.banca.trim().toUpperCase()) : '') +
+        (r.corretor && r.corretor.trim() ? ' · ' + esc(r.corretor.trim().toUpperCase()) : '');
       el.innerHTML =
         '<button type="button" class="back text" data-library>‹ Minhas redações</button><div class="red-parecer-cab">' +
         '<div><p class="qia-eyebrow">' + eyebrow + '</p><h2 id="red-resultado-titulo">' + esc(r.tema) + '</h2>' +
@@ -349,7 +492,7 @@
       el.querySelector('[data-library]').onclick = () => {
         root.classList.remove('reading');
         root.querySelector('#review').hidden = true;
-        root.querySelector('#red-biblioteca').scrollIntoView({block:'start'});
+        root.querySelector('#red-biblioteca').scrollIntoView({ block: 'start' });
       };
       el.querySelectorAll('[data-red-salvar]').forEach((b) => (b.onclick = salvar));
       el.querySelectorAll('[data-red-fechar]').forEach((b) => (b.onclick = () => { if (!s.ocupado) fecharJanela(); }));
@@ -409,20 +552,21 @@
       root.querySelector('#red-lista').innerHTML = lista.length
         ? lista
             .map((r) => {
-              const dt = formatarDataCurta(r.corrigidaEm || r.atualizadoEm || r.criadoEm);
+              const est = estadoRedacao(r);
+              const dt = formatarDataCurta((est.job && est.job.updatedAt) || r.corrigidaEm || r.atualizadoEm || r.criadoEm);
               const isAtual = !!(s.redacao && s.redacao.id && s.redacao.id === r.id);
-              const badgeCls = r.avaliacao ? 's3' : 's0';
               const meta = [r.banca ? esc(r.banca) : '', R.palavras(r.texto).toLocaleString('pt-BR') + ' palavras'].filter(Boolean).join(' · ');
+              const acaoTxt = est.code === 's3' ? 'Ver correção' : (est.code === 's1' || est.code === 's2') ? 'Acompanhar' : est.code === 's4' ? 'Ver falha' : 'Continuar escrita';
               return (
                 '<article class="item' + (isAtual ? ' on' : '') + '">' +
-                '<div class="row"><span class="status ' + badgeCls + '"><i aria-hidden="true"></i>' + (r.avaliacao ? 'Corrigida' : 'Rascunho') + '</span>' +
+                '<div class="row"><span class="status ' + est.code + '"><i aria-hidden="true"></i>' + esc(est.label) + '</span>' +
                 (dt ? '<span class="red-item-data red-mono">' + dt + '</span>' : '') +
                 '</div>' +
                 '<h3>' + esc(r.tema) + '</h3>' +
                 '<p class="red-item-meta red-mono">' + meta + '</p>' +
                 '<div class="start">' +
                 (!r.excluidoEm
-                  ? '<button type="button" class="text" data-red-editar="' + esc(r.id) + '">' + (r.avaliacao ? 'Ver correção' : 'Continuar escrita') + '</button>' +
+                  ? '<button type="button" class="text" data-red-editar="' + esc(r.id) + '">' + acaoTxt + '</button>' +
                     '<button type="button" class="text danger red-trash" data-red-mutar="' + esc(r.id) + '">Excluir</button>'
                   : '<button type="button" class="text" data-red-mutar="' + esc(r.id) + '">Restaurar</button>') +
                 '</div></article>'
@@ -448,7 +592,8 @@
           s.sujo = false;
           preencher();
           biblioteca();
-          if (s.redacao.avaliacao) abrirJanela('resultado');
+          const est = estadoRedacao(s.redacao);
+          if (s.redacao.avaliacao || ['s1', 's2', 's4'].includes(est.code)) abrirJanela('resultado');
           else {
             const editor = root.querySelector('#red-editor');
             editor.scrollIntoView({ block: 'start' });
@@ -499,7 +644,11 @@
       contagem();
       atualizarCriteriosResumo();
       parecer();
-      root.querySelector('#red-ver-parecer').hidden = !(s.redacao && s.redacao.avaliacao);
+      const estVer = estadoRedacao(s.redacao);
+      const btnVer = root.querySelector('#red-ver-parecer');
+      btnVer.hidden = !(s.redacao && (s.redacao.avaliacao || ['s1', 's2', 's4'].includes(estVer.code)));
+      btnVer.textContent = s.redacao && s.redacao.avaliacao ? 'Ver correção' : 'Ver status';
+      ocupado(s.ocupado);
     }
     async function salvar() {
       if (!s.redacao || s.ocupado) return;
@@ -526,11 +675,37 @@
     };
     const redIaBtn = root.querySelector('#red-ia-btn');
     const redIaLabel = root.querySelector('#red-ia-label');
-    if (redIaBtn) redIaBtn.onclick = abrirIA;
+    if (redIaBtn) redIaBtn.onclick = () => {
+      if (podeOpenBot()) abrirJanela('corretor');
+      else abrirIA();
+    };
+    const corretorConfigBtn = root.querySelector('#red-corretor-config-ia');
+    if (corretorConfigBtn) corretorConfigBtn.onclick = () => { fecharJanela(); abrirIA(); };
+    const corretorSalvarBtn = root.querySelector('#red-corretor-salvar');
+    if (corretorSalvarBtn) corretorSalvarBtn.onclick = () => {
+      const marcado = root.querySelector('input[name="red-corretor-modo"]:checked');
+      s.modoCorretor = marcado && marcado.value === 'pessoal' ? 'pessoal' : 'openbot';
+      try { localStorage.setItem(CHAVE_CORRETOR, s.modoCorretor); } catch (_) {}
+      fecharJanela();
+      atualizarBadgeIA();
+      ocupado(s.ocupado);
+      aviso(s.modoCorretor === 'openbot'
+        ? 'Corretor definido para OpenBot · Papiro.'
+        : 'Corretor definido para sua IA pessoal gratuita.');
+    };
     const sobreIaBtn = root.querySelector('#red-sobre-ia');
     if (sobreIaBtn) sobreIaBtn.onclick = () => { fecharJanela(); abrirIA(); };
     const atualizarBadgeIA = () => {
-      if (!uid || !redIaLabel || !window.FirebaseSync || typeof window.FirebaseSync.statusIAPessoal !== 'function') return;
+      if (!uid || !redIaLabel) return;
+      if (podeOpenBot() && usarOpenBot()) {
+        redIaLabel.textContent = 'OpenBot · Papiro';
+        if (redIaBtn) {
+          redIaBtn.classList.remove('pendente');
+          redIaBtn.title = 'Correção automática ativa com Papiro (OpenBot). Clique para alternar para sua IA pessoal.';
+        }
+        return;
+      }
+      if (!window.FirebaseSync || typeof window.FirebaseSync.statusIAPessoal !== 'function') return;
       window.FirebaseSync.statusIAPessoal().then((info) => {
         if (!ativo() || !redIaLabel.isConnected) return;
         const nomes = { gemini: 'Gemini', groq: 'Groq', openrouter: 'OpenRouter' };
@@ -608,7 +783,7 @@
         for (let i = 0; i < bytes.length; i += 32768) binary += String.fromCharCode(...bytes.subarray(i, i + 32768));
         const resultado = await api().transcreverRedacao({ inlineData: { mimeType: mime, data: btoa(binary) } }, (t) => aviso(t));
         if (atual !== s) return;
-        if (s.redacao.avaliacao) s.redacao = { ...s.redacao, id: '', avaliacao: null, criadoEm: '', atualizadoEm: '', corrigidaEm: '' };
+        if (s.redacao.avaliacao) s.redacao = { ...s.redacao, id: '', avaliacao: null, criadoEm: '', atualizadoEm: '', corrigidaEm: '', corretor: '', openbotRequestId: '' };
         s.redacao.texto = resultado.texto;
         s.sujo = true;
         s.arquivo = null;
@@ -629,7 +804,7 @@
     form.oninput = (e) => {
       if (!s.redacao || !['tema', 'banca', 'proposta', 'criterios', 'texto'].includes(e.target.name)) return;
       if (s.redacao.avaliacao) {
-        s.redacao = { ...s.redacao, id: '', avaliacao: null, criadoEm: '', atualizadoEm: '', corrigidaEm: '' };
+        s.redacao = { ...s.redacao, id: '', avaliacao: null, criadoEm: '', atualizadoEm: '', corrigidaEm: '', corretor: '', openbotRequestId: '' };
         aviso('Você está criando uma nova versão. A correção anterior continua no histórico.');
         parecer();
       }
@@ -641,8 +816,12 @@
     form.onsubmit = async (e) => {
       e.preventDefault();
       if (s.ocupado || !s.redacao) return;
+      if (usarOpenBot()) {
+        await enviarParaPapiro(s.redacao);
+        return;
+      }
       try { R.preparar(s.redacao, true); } catch (err) { aviso(err.message, true); return; }
-      if (s.redacao.avaliacao) s.redacao = { ...s.redacao, id: '', avaliacao: null, criadoEm: '', atualizadoEm: '', corrigidaEm: '' };
+      if (s.redacao.avaliacao) s.redacao = { ...s.redacao, id: '', avaliacao: null, criadoEm: '', atualizadoEm: '', corrigidaEm: '', corretor: '', openbotRequestId: '' };
       ocupado(true);
       aviso('Lendo seu texto e os critérios informados…');
       try {
@@ -689,12 +868,52 @@
       root.querySelector('#red-lista').innerHTML = '<div class="estudo-vazio red-vazio"><strong>Entre para salvar suas redações</strong><p>Suas versões, rascunhos e pareceres ficam privados na sua conta Google.</p></div>';
       return;
     }
+    if (podeOpenBot() && typeof window.FirebaseSync.observarFilaRedacoesOpenBot === 'function' && !s.unsubFila) {
+      s.unsubFila = window.FirebaseSync.observarFilaRedacoesOpenBot(async (novoMapa) => {
+        if (atual !== s) return;
+        const anterior = s.fila || {};
+        s.fila = novoMapa || {};
+        const recarregar = [];
+        for (const [id, job] of Object.entries(s.fila)) {
+          const prev = anterior[id];
+          const itemLista = s.lista.find((r) => r.id === id);
+          if (job && job.status === 'completed' && ((itemLista && !itemLista.avaliacao) || (prev && prev.status !== 'completed'))) {
+            recarregar.push(id);
+          }
+        }
+        for (const id of recarregar) {
+          try {
+            const atualizada = await api().lerRedacaoPorId(id);
+            if (atual !== s || !atualizada) continue;
+            s.lista = [atualizada, ...s.lista.filter((r) => r.id !== atualizada.id)];
+            if (s.redacao && s.redacao.id === atualizada.id && !s.sujo) {
+              s.redacao = JSON.parse(JSON.stringify(atualizada));
+              if (ativo()) {
+                parecer();
+                abrirJanela('resultado');
+                aviso('Parecer do Papiro pronto nesta redação.');
+              }
+            }
+          } catch (_) {}
+        }
+        if (ativo()) {
+          biblioteca();
+          if (s.redacao && !s.sujo && root.classList.contains('reading')) parecer();
+          ocupado(s.ocupado);
+        }
+      });
+    }
     if (!s.carregada) {
       s.carregada = true;
       try {
-        api().listarRedacoes().then((items) => { if (atual === s) { s.lista = items;
+        Promise.all([
+          api().listarRedacoes(),
+          podeOpenBot() && typeof api().listarFilaRedacoesOpenBot === 'function'
+            ? api().listarFilaRedacoesOpenBot().catch(() => ({}))
+            : Promise.resolve({})
+        ]).then(([items, filaInicial]) => { if (atual === s) { s.lista = items; s.fila = { ...filaInicial, ...(s.fila || {}) };
           if (ativo() && root.clientWidth>900 && !s.redacao && !s.sujo && !s.ocupado && !s.janela && !s.filtro?.includes('lixeira')) {
-            const primeira = items.find(r=>!r.excluidoEm && r.avaliacao);
+            const primeira = items.find(r=>!r.excluidoEm && (r.avaliacao || ['s1','s2','s4'].includes(estadoRedacao(r).code)));
             if (primeira) {
               s.redacao = JSON.parse(JSON.stringify(primeira));
               preencher();
@@ -713,7 +932,14 @@
   window.RedacoesUI = {
     render,
     mount,
-    setUsuario: (uid) => { if (atual && atual.uid !== uid) atual = null; },
+    setUsuario: (uid) => {
+      if (atual && atual.uid !== uid) {
+        if (typeof atual.unsubFila === 'function') {
+          try { atual.unsubFila(); } catch (_) {}
+        }
+        atual = null;
+      }
+    },
     ocupado: () => !!(atual && (atual.ocupado || atual.sujo)),
   };
   window.addEventListener('beforeunload', (e) => { if (atual && (atual.ocupado || atual.sujo)) { e.preventDefault(); e.returnValue = ''; } });

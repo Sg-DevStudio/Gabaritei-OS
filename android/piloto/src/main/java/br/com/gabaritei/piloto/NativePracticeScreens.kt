@@ -92,7 +92,7 @@ import org.json.JSONObject
     deleting?.let{b->AlertDialog(onDismissRequest={deleting=null},title={Text("Excluir caderno?")},text={Text("As questões e respostas deste caderno serão excluídas definitivamente. Não será possível restaurá-lo.")},confirmButton={TextButton(onClick={deleting=null;repo.trash("questionSets",b)}){Text("Excluir definitivamente")}},dismissButton={TextButton(onClick={deleting=null}){Text("Cancelar")}})}
 }
 @Composable internal fun NativeEssaysScreen(repo:NativePracticeRepository,modifier:Modifier=Modifier){
-    val essays by repo.essays.collectAsState();val current by repo.essay.collectAsState();val busy by repo.busy.collectAsState();val file by repo.file.collectAsState();val context=LocalContext.current
+    val essays by repo.essays.collectAsState();val openBotJobs by repo.openBotJobs.collectAsState();val openBotAvailable by repo.openBotAvailable.collectAsState();val current by repo.essay.collectAsState();val busy by repo.busy.collectAsState();val file by repo.file.collectAsState();val context=LocalContext.current
     var editingCorrected by rememberSaveable(current?.optString("id")){mutableStateOf(false)}
     var about by remember {mutableStateOf(false)}
     var trash by rememberSaveable{mutableStateOf(false)};var deleting by remember{mutableStateOf<JSONObject?>(null)};var details by rememberSaveable{mutableStateOf(false)};var replace by remember{mutableStateOf(false)};var leaving by remember{mutableStateOf(false)}
@@ -107,7 +107,7 @@ import org.json.JSONObject
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(!trash,{trash=false},label={Text("Ativas")});FilterChip(trash,{trash=true},label={Text("Lixeira")});TextButton(onClick={repo.load("essays")},enabled=!busy){Text("Atualizar")}}
             val list=essays.filter{it.optString("excluidoEm").isNotBlank()==trash}
             if(list.isEmpty())PracticePanel{Text(if(trash)"Nenhuma redação na lixeira."else"Do seu texto ao próximo treino.",fontWeight=FontWeight.SemiBold);Text("Envie uma foto ou PDF, ou escreva no editor. Confira a transcrição antes de corrigir.",style=MaterialTheme.typography.bodyMedium)}
-            list.forEach{r->PracticePanel{Text(if(r.optJSONObject("avaliacao")!=null)"Corrigida"else"Rascunho",style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.primary);Text(r.optString("tema"),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold);Text("${r.optString("texto").trim().split(Regex("\\s+")).filter{it.isNotBlank()}.size} palavras",style=MaterialTheme.typography.bodySmall);Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Button(onClick={if(trash)repo.trash("essays",r)else repo.openEssay(r)},enabled=!busy){Text(if(trash)"Restaurar"else if(r.optJSONObject("avaliacao")!=null)"Ver correção"else"Continuar")};if(!trash)TextButton(onClick={deleting=r},enabled=!busy){Text("Excluir",color=MaterialTheme.colorScheme.error)}}}}
+            list.forEach{r->val job=openBotJobs[r.optString("id")];val stLabel=when{r.optJSONObject("avaliacao")!=null->"Corrigida";job?.optString("status")=="queued"->"Na fila · Papiro";job?.optString("status")=="processing"->"Em correção · Papiro";job?.optString("status")=="failed"->"Falha no envio";else->"Rascunho"};PracticePanel{Text(stLabel,style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.primary);Text(r.optString("tema"),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold);Text("${r.optString("texto").trim().split(Regex("\\s+")).filter{it.isNotBlank()}.size} palavras",style=MaterialTheme.typography.bodySmall);Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Button(onClick={if(trash)repo.trash("essays",r)else repo.openEssay(r)},enabled=!busy){Text(if(trash)"Restaurar"else if(r.optJSONObject("avaliacao")!=null)"Ver correção"else"Continuar")};if(!trash)TextButton(onClick={deleting=r},enabled=!busy){Text("Excluir",color=MaterialTheme.colorScheme.error)}}}}
         }else{
             val r=current!!
             TextButton(onClick={leave()},enabled=!busy){Icon(Icons.AutoMirrored.Outlined.ArrowBack,null);Text("Voltar às redações")}
@@ -121,7 +121,14 @@ import org.json.JSONObject
                 Text("${r.optString("texto").trim().split(Regex("\\s+")).filter{it.isNotBlank()}.size} palavras · texto original",style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(r.optString("texto"),{repo.editEssay("texto",it.take(16000))},Modifier.fillMaxWidth(),label={Text("Sua redação")},minLines=12,maxLines=20,enabled=!busy)
                 Text("Ao editar uma redação corrigida, uma nova versão é criada. A anterior continua no histórico.",style=MaterialTheme.typography.bodySmall)
-                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){OutlinedButton(onClick={repo.saveEssay()},enabled=!busy,modifier=Modifier.weight(1f)){Text("Salvar")};Button(onClick={repo.correctEssay()},enabled=!busy,modifier=Modifier.weight(1f)){Text("Corrigir")}}
+                val currentJob=openBotJobs[r.optString("id")]
+                if(openBotAvailable&&currentJob!=null&&r.optJSONObject("avaliacao")==null){
+                    val st=currentJob.optString("status")
+                    if(st=="queued"||st=="processing")Text(if(st=="processing")"Papiro está corrigindo sua redação. Atualize em instantes para ver o parecer nesta mesma redação."else"Na fila automática do Papiro (OpenBot). O parecer volta nesta mesma redação.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.primary)
+                    else if(st=="failed")Text("Falha na correção: ${currentJob.optString("errorMessage").ifBlank{"tente novamente sem duplicar."}}",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.error)
+                }
+                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){OutlinedButton(onClick={repo.saveEssay()},enabled=!busy,modifier=Modifier.weight(1f)){Text("Salvar")};Button(onClick={if(openBotAvailable)repo.submitEssayOpenBot()else repo.correctEssay()},enabled=!busy&&(currentJob?.optString("status") !in setOf("queued","processing")),modifier=Modifier.weight(1f)){Text(if(openBotAvailable)(if(currentJob?.optString("status")=="failed")"Tentar novamente"else"Enviar ao Papiro")else"Corrigir")}}
+                if(openBotAvailable)TextButton(onClick={repo.correctEssay()},enabled=!busy){Text("Corrigir com minha IA pessoal")}
                 TextButton(onClick={about=true}){Text("Privacidade e cota")}
             }
             else OutlinedButton(onClick={editingCorrected=true},enabled=!busy,modifier=Modifier.fillMaxWidth()){Text("Ver ou editar o texto original")}

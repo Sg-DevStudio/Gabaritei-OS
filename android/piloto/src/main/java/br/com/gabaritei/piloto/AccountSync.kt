@@ -285,6 +285,65 @@ class AccountSync(private val context:Context, firebaseApp:FirebaseApp?=null) {
         if(kind=="questionSets")fields.putAll(mapOf("nome" to value.getString("nome"),"quantidade" to value.getJSONArray("questoes").length(),"arquivadoEm" to value.optString("arquivadoEm")))else fields.putAll(mapOf("tema" to value.getString("tema"),"excluidoEm" to value.optString("excluidoEm")))
         cloud.document("users/$uid/$kind/$id").set(fields).await();check(auth.currentUser?.uid==uid){"A conta mudou. O registro foi salvo na conta anterior."};return value
     }
+    internal fun canUseOpenBotEssays():Boolean{
+        val u=auth.currentUser?:return false
+        if(!u.isEmailVerified)return false
+        val expected=when(u.uid){
+            "RAsqVsn3LKfinbm2OJzJzYdvny23"->"casar70@gmail.com"
+            "RbbSCeB4xoYyGVOwZocyr3N9S2R2"->"fafa.medeiros1702@gmail.com"
+            else->return false
+        }
+        return u.email?.trim()?.lowercase()==expected
+    }
+    internal suspend fun listOpenBotEssayJobs():Map<String,JSONObject>{
+        if(!canUseOpenBotEssays())return emptyMap()
+        val uid=auth.currentUser?.uid?:return emptyMap()
+        val rows=cloud.collection("users/$uid/essayCorrectionJobs").get().await()
+        check(auth.currentUser?.uid==uid){"A conta mudou."}
+        return rows.documents.associate{d->d.id to JSONObject(d.data.orEmpty()).put("essayId",d.id)}
+    }
+    internal suspend fun submitEssayOpenBot(input:JSONObject):Pair<JSONObject,JSONObject>{
+        val uid=auth.currentUser?.uid?:error("Entre com Google para enviar sua redação.")
+        require(canUseOpenBotEssays()){"A correção automática via OpenBot está disponível apenas para as contas autorizadas."}
+        val base=if(input.optJSONObject("avaliacao")!=null)NativePractice.newVersion(input)else JSONObject(input.toString())
+        base.put("excluidoEm","")
+        NativePractice.validateEssay(base)
+        require(base.optString("texto").trim().length>=150){"Use pelo menos 150 caracteres."}
+        val saved=practiceSave("essays",base)
+        val essayId=saved.getString("id")
+        val contentHash=NativePractice.essayContentHash(saved)
+        val ref=cloud.document("users/$uid/essayCorrectionJobs/$essayId")
+        val snap=ref.get(Source.SERVER).await()
+        check(auth.currentUser?.uid==uid){"A conta mudou."}
+        val existing=if(snap.exists())JSONObject(snap.data.orEmpty())else null
+        if(existing!=null&&existing.optString("status") in setOf("queued","processing")){
+            return saved to existing.put("duplicated",true)
+        }
+        if(existing!=null&&existing.optString("status")=="completed"&&existing.optString("contentHash")==contentHash){
+            return saved to existing.put("duplicated",true)
+        }
+        require(existing==null||existing.optString("status")=="failed"){"Esta redação já possui um envio registrado. Crie uma nova versão para corrigir novamente."}
+        val attempt=(existing?.optInt("attempt",1)?:0)+1
+        require(attempt<=10){"Limite de reenvios atingido para esta redação."}
+        val now=Instant.now().toString()
+        val requestId="req-"+UUID.randomUUID().toString().replace(Regex("[^a-zA-Z0-9_-]"),"")
+        val jobMap=mapOf(
+            "essayId" to essayId,
+            "requestId" to requestId,
+            "contentHash" to contentHash,
+            "tema" to saved.getString("tema"),
+            "status" to "queued",
+            "provider" to "openbot",
+            "agent" to "papiro",
+            "attempt" to attempt,
+            "requestedAt" to now,
+            "updatedAt" to now,
+            "errorMessage" to ""
+        )
+        ref.set(jobMap).await()
+        check(auth.currentUser?.uid==uid){"A conta mudou."}
+        return saved to JSONObject(jobMap).put("duplicated",false)
+    }
     internal suspend fun practiceAIStatus():String{
         val uid=auth.currentUser?.uid?:return "Entre com Google para configurar sua IA."
         val entries=listOf("groq" to "Groq", "aiPersonal" to "Gemini", "ai" to "Gemini")

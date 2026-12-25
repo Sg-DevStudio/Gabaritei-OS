@@ -14745,7 +14745,7 @@ onFilter(val,ord,n);
     opcoes = opcoes || {};
     if (modoDemo) { if (opcoes.aoConcluir) opcoes.aoConcluir(); return; }
     if (btn) btn.disabled = true;
-    fetch('data/exemplo-trf3.json?v=20261225-resultados-v349')
+    fetch('data/exemplo-trf3.json?v=20261225-openbot-v350')
       .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
       .then(function (json) {
         modoDemo = true;            // antes de adicionarPlano: salvar() vira no-op

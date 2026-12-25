@@ -12763,3 +12763,10 @@ html[data-tema=escuro] .retomar346{background:#1a1d26;color:#ecedf2;--ac:#95b2ff
 #red-lista .item:has([data-red-editar]):is(:hover,:focus-within,.on){box-shadow:inset 3px 0 var(--caneta);background:color-mix(in srgb,var(--caneta) 8%,var(--papel-card))}
 #red-lista .item:has([data-red-editar]):active{background:color-mix(in srgb,var(--caneta) 16%,var(--papel-card))}
 #redacoes :is(#review,#red-editor,#red-biblioteca){scroll-margin-top:80px}
+#redacoes .red-corretor-opcoes{display:grid;gap:10px;margin:12px 0}
+#redacoes .red-corretor-opt{display:flex;align-items:flex-start;gap:10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--soft);cursor:pointer}
+#redacoes .red-corretor-opt:has(input:checked){border-color:var(--blue);background:var(--wash)}
+#redacoes .red-corretor-opt input{margin-top:3px;flex-shrink:0}
+#redacoes .red-corretor-opt strong{display:block;font-size:14px;color:var(--ink)}
+#redacoes .red-corretor-opt small{display:block;margin-top:3px;font-size:12.5px;color:var(--sub);line-height:1.4}
+#redacoes .notice.pad p{margin-top:6px;line-height:1.45}

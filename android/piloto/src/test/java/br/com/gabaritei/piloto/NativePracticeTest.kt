@@ -19,4 +19,13 @@ class NativePracticeTest{
   assertThrows(IllegalArgumentException::class.java){NativePractice.withExplanations(old,0,JSONObject(output.toString()).put("erro","Referência insuficiente."))}
   assertThrows(IllegalArgumentException::class.java){NativePractice.withExplanations(old,0,JSONObject(output.toString()).put("explicacoes",JSONArray().put("Só uma")))}
  }
+ @Test fun essayContentHashMatchesWebCanonicalJsonWithSlashesQuotesAndNewlines(){
+  val sample=JSONObject()
+   .put("texto","  Primeiro parágrafo com barra / e aspas \"teste\".\n\nSegundo parágrafo com barra invertida \\ e acentuação.  ")
+   .put("criterios","Tema; coesão\ncoerência.")
+   .put("proposta","Discuta \"desafios\" e soluções (10/10).")
+   .put("banca","CESPE / Cebraspe")
+   .put("tema","Transformação digital e inclusão")
+  assertEquals("d454e0c8a7bc760096eef8b0b2b51ca4d5ee464891d92cd71210ecace8bb0ecb",NativePractice.essayContentHash(sample))
+ }
 }

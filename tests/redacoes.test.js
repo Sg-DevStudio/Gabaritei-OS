@@ -21,3 +21,12 @@ test('transcrição preserva grafia e dúvidas sem inventar texto legível',()=>
  assert.match(R.promptTranscricao(),/Não corrija/);
 });
 test('parecer aceita cerca JSON sem relaxar a validação de citações',()=>{assert.equal(R.validarAvaliacao('```json\n'+JSON.stringify(feedback())+'\n```',original).criterios.length,4);});
+test('canonico e metadados OpenBot preservam integridade do texto e da fila',()=>{
+  const c1=R.canonico(original);
+  const c2=R.canonico({...original,id:'abc',corretor:'OpenBot · Papiro',openbotRequestId:'req-12345678'});
+  assert.equal(c1,c2);
+  const doc=R.documento({...original,id:'essay-openbot-1',corretor:'OpenBot · Papiro',openbotRequestId:'req-12345678',avaliacao:feedback()});
+  assert.equal(doc.corretor,'OpenBot · Papiro');
+  assert.equal(doc.openbotRequestId,'req-12345678');
+  assert.throws(()=>R.documento({...original,openbotRequestId:'req com espaco!'}),/envio/);
+});

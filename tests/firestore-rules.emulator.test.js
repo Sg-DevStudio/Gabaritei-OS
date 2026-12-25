@@ -210,3 +210,68 @@ test('chave Groq é isolada por conta e limitada ao modelo permitido',{skip:!ati
  await assertSucceeds(setDoc(doc(owner,target),data));await assertSucceeds(getDoc(doc(owner,target)));await assertFails(getDoc(doc(other,target)));await assertFails(getDoc(doc(anon,target)));await assertFails(setDoc(doc(other,target),data));await assertFails(deleteDoc(doc(other,target)));
  await assertFails(setDoc(doc(owner,target),{...data,model:'other'}));await assertFails(setDoc(doc(owner,target),{...data,freeOnly:false}));await assertFails(setDoc(doc(owner,target),{...data,apiKey:'invalid'}));await assertSucceeds(deleteDoc(doc(owner,target)));
 });
+
+test('fila OpenBot de redações isola Samuel e Fáfa, bloqueia terceiros e impede duplicação ou forjamento', { skip: !ativo }, async () => {
+  const samuelUid = 'RAsqVsn3LKfinbm2OJzJzYdvny23';
+  const fafaUid = 'RbbSCeB4xoYyGVOwZocyr3N9S2R2';
+  const samuel = ambiente.authenticatedContext(samuelUid, { email: 'casar70@gmail.com', email_verified: true }).firestore();
+  const fafa = ambiente.authenticatedContext(fafaUid, { email: 'fafa.medeiros1702@gmail.com', email_verified: true }).firestore();
+  const samuelNaoVerificado = ambiente.authenticatedContext(samuelUid, { email: 'casar70@gmail.com', email_verified: false }).firestore();
+  const uidErrado = ambiente.authenticatedContext('terceiro-uid', { email: 'casar70@gmail.com', email_verified: true }).firestore();
+  const emailErrado = ambiente.authenticatedContext(samuelUid, { email: 'outro@gmail.com', email_verified: true }).firestore();
+  const terceiro = ambiente.authenticatedContext('terceiro-verificado', { email: 'terceiro@gmail.com', email_verified: true }).firestore();
+  const anon = ambiente.unauthenticatedContext().firestore();
+
+  const makeJob = (essayId, overrides = {}) => ({
+    essayId,
+    requestId: 'req-1234567890',
+    contentHash: 'a'.repeat(64),
+    tema: 'Tema de teste OpenBot',
+    status: 'queued',
+    provider: 'openbot',
+    agent: 'papiro',
+    attempt: 1,
+    requestedAt: '2026-12-25T12:00:00.000Z',
+    updatedAt: '2026-12-25T12:00:00.000Z',
+    errorMessage: '',
+    ...overrides
+  });
+
+  // Samuel e Fáfa criam e leem somente na própria conta.
+  await assertSucceeds(setDoc(doc(samuel, `users/${samuelUid}/essayCorrectionJobs/red-1`), makeJob('red-1')));
+  await assertSucceeds(getDoc(doc(samuel, `users/${samuelUid}/essayCorrectionJobs/red-1`)));
+  await assertSucceeds(setDoc(doc(fafa, `users/${fafaUid}/essayCorrectionJobs/red-f1`), makeJob('red-f1')));
+  await assertSucceeds(getDoc(doc(fafa, `users/${fafaUid}/essayCorrectionJobs/red-f1`)));
+
+  // Isolamento estrito entre Samuel e Fáfa.
+  await assertFails(getDoc(doc(samuel, `users/${fafaUid}/essayCorrectionJobs/red-f1`)));
+  await assertFails(setDoc(doc(samuel, `users/${fafaUid}/essayCorrectionJobs/red-f2`), makeJob('red-f2')));
+  await assertFails(getDoc(doc(fafa, `users/${samuelUid}/essayCorrectionJobs/red-1`)));
+  await assertFails(setDoc(doc(fafa, `users/${samuelUid}/essayCorrectionJobs/red-2`), makeJob('red-2')));
+
+  // Bloqueio total para terceiros, não verificados, UID/e-mail divergentes e anônimo.
+  await assertFails(setDoc(doc(samuelNaoVerificado, `users/${samuelUid}/essayCorrectionJobs/red-nv`), makeJob('red-nv')));
+  await assertFails(setDoc(doc(uidErrado, 'users/terceiro-uid/essayCorrectionJobs/red-t1'), makeJob('red-t1')));
+  await assertFails(setDoc(doc(emailErrado, `users/${samuelUid}/essayCorrectionJobs/red-ee`), makeJob('red-ee')));
+  await assertFails(setDoc(doc(terceiro, 'users/terceiro-verificado/essayCorrectionJobs/red-t2'), makeJob('red-t2')));
+  await assertFails(getDoc(doc(terceiro, `users/${samuelUid}/essayCorrectionJobs/red-1`)));
+  await assertFails(getDoc(doc(anon, `users/${samuelUid}/essayCorrectionJobs/red-1`)));
+
+  // Cliente não pode forjar status, deletar nem sobrescrever job ainda em fila.
+  await assertFails(setDoc(doc(samuel, `users/${samuelUid}/essayCorrectionJobs/red-forjado`), makeJob('red-forjado', { status: 'completed' })));
+  await assertFails(setDoc(doc(samuel, `users/${samuelUid}/essayCorrectionJobs/red-1`), makeJob('red-1', { requestId: 'req-outro-9999', attempt: 2 })));
+  await assertFails(deleteDoc(doc(samuel, `users/${samuelUid}/essayCorrectionJobs/red-1`)));
+
+  // Após falha registrada pelo servidor, titular pode reenviar o mesmo essayId incrementando attempt e mudando requestId.
+  await ambiente.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), `users/${samuelUid}/essayCorrectionJobs/red-1`), {
+      ...makeJob('red-1'),
+      status: 'failed',
+      failedAt: '2026-12-25T12:05:00.000Z',
+      errorMessage: 'Falha simulada'
+    });
+  });
+  await assertFails(setDoc(doc(samuel, `users/${samuelUid}/essayCorrectionJobs/red-1`), makeJob('red-1', { attempt: 2 }))); // mesmo requestId negado
+  await assertFails(setDoc(doc(samuel, `users/${samuelUid}/essayCorrectionJobs/red-1`), makeJob('red-1', { requestId: 'req-retry-2222', attempt: 1 }))); // attempt não incrementado negado
+  await assertSucceeds(setDoc(doc(samuel, `users/${samuelUid}/essayCorrectionJobs/red-1`), makeJob('red-1', { requestId: 'req-retry-2222', attempt: 2 })));
+});

@@ -148,6 +148,86 @@ service cloud.firestore {
         && request.resource.data.savedAt is timestamp;
     }
 
+    // ===============================================================
+    // Assumed Data Model — /users/{userId}/essayCorrectionJobs/{essayId}
+    // ===============================================================
+    // Collection: users/{userId}/essayCorrectionJobs
+    // Document ID: essayId (^[a-zA-Z0-9_-]{1,100}$)
+    // Access: strictly isolated to the two verified allowlisted accounts
+    //   for their own userId; client delete denied; worker updates via Admin SDK.
+    // Fields (all required on client create/retry, no extraneous keys):
+    //   - essayId: string (must equal document ID, immutable on retry)
+    //   - requestId: string (^[a-zA-Z0-9_-]{8,100}$, must change on retry)
+    //   - contentHash: string (^[a-f0-9]{64}$, SHA-256 hex)
+    //   - tema: string (4..240 chars)
+    //   - status: string (client writes only 'queued'; retry requires previous 'failed')
+    //   - provider: string ('openbot')
+    //   - agent: string ('papiro')
+    //   - attempt: int (1 on create; resource.data.attempt + 1 up to 10 on retry)
+    //   - requestedAt: string (10..40 chars)
+    //   - updatedAt: string (10..40 chars)
+    //   - errorMessage: string ('' on client create/retry)
+    // ===============================================================
+
+    function isOpenBotEssayUser(userId) {
+      return signedIn()
+        && request.auth.uid == userId
+        && ('email_verified' in request.auth.token)
+        && request.auth.token.email_verified == true
+        && ('email' in request.auth.token)
+        && ((userId == "RAsqVsn3LKfinbm2OJzJzYdvny23" && request.auth.token.email == "casar70@gmail.com")
+          || (userId == "RbbSCeB4xoYyGVOwZocyr3N9S2R2" && request.auth.token.email == "fafa.medeiros1702@gmail.com"));
+    }
+
+    function validOpenBotEssayJobPayload(essayId) {
+      return essayId.matches('^[a-zA-Z0-9_-]{1,100}$')
+        && request.resource.data.keys().hasOnly([
+          'essayId', 'requestId', 'contentHash', 'tema', 'status',
+          'provider', 'agent', 'attempt', 'requestedAt', 'updatedAt', 'errorMessage'
+        ])
+        && request.resource.data.keys().hasAll([
+          'essayId', 'requestId', 'contentHash', 'tema', 'status',
+          'provider', 'agent', 'attempt', 'requestedAt', 'updatedAt', 'errorMessage'
+        ])
+        && request.resource.data.essayId == essayId
+        && request.resource.data.requestId is string
+        && request.resource.data.requestId.matches('^[a-zA-Z0-9_-]{8,100}$')
+        && request.resource.data.contentHash is string
+        && request.resource.data.contentHash.matches('^[a-f0-9]{64}$')
+        && request.resource.data.tema is string
+        && request.resource.data.tema.size() >= 4
+        && request.resource.data.tema.size() <= 240
+        && request.resource.data.status == 'queued'
+        && request.resource.data.provider == 'openbot'
+        && request.resource.data.agent == 'papiro'
+        && request.resource.data.requestedAt is string
+        && request.resource.data.requestedAt.size() >= 10
+        && request.resource.data.requestedAt.size() <= 40
+        && request.resource.data.updatedAt is string
+        && request.resource.data.updatedAt.size() >= 10
+        && request.resource.data.updatedAt.size() <= 40
+        && request.resource.data.errorMessage == '';
+    }
+
+    function validOpenBotEssayJobCreate(essayId) {
+      return validOpenBotEssayJobPayload(essayId)
+        && request.resource.data.attempt is int
+        && request.resource.data.attempt == 1;
+    }
+
+    function validOpenBotEssayJobRetry(essayId) {
+      return validOpenBotEssayJobPayload(essayId)
+        && resource.data.status == 'failed'
+        && resource.data.essayId == essayId
+        && ('requestId' in resource.data)
+        && request.resource.data.requestId != resource.data.requestId
+        && resource.data.attempt is int
+        && resource.data.attempt >= 1
+        && request.resource.data.attempt is int
+        && request.resource.data.attempt == resource.data.attempt + 1
+        && request.resource.data.attempt <= 10;
+    }
+
     // Estado principal, sete backups e até 24 partes por estado. IDs arbitrários
     // são negados para impedir que uma conta crie documentos ilimitados.
     match /users/{userId}/state/{docId} {
@@ -233,6 +313,15 @@ service cloud.firestore {
         && request.resource.data.criadoEm is string && request.resource.data.criadoEm.size() <= 40
         && request.resource.data.atualizadoEm is string && request.resource.data.atualizadoEm.size() <= 40
         && request.resource.data.excluidoEm is string && request.resource.data.excluidoEm.size() <= 40;
+      allow delete: if false;
+    }
+
+    // Fila de correção automática de redações via OpenBot (Papiro):
+    // restrita às duas contas verificadas autorizadas, com isolamento por titular.
+    match /users/{userId}/essayCorrectionJobs/{essayId} {
+      allow read: if isOpenBotEssayUser(userId);
+      allow create: if isOpenBotEssayUser(userId) && validOpenBotEssayJobCreate(essayId);
+      allow update: if isOpenBotEssayUser(userId) && validOpenBotEssayJobRetry(essayId);
       allow delete: if false;
     }
 

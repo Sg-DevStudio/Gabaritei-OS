@@ -1153,8 +1153,19 @@ const PERFIS_NOTEBOOKLM = new Set([
   '8xdrkUV7W8WOy3NeRXM79mjnBnZ2'
 ]);
 
+const PERFIS_OPENBOT_REDACOES = Object.freeze({
+  RAsqVsn3LKfinbm2OJzJzYdvny23: 'casar70@gmail.com',
+  RbbSCeB4xoYyGVOwZocyr3N9S2R2: 'fafa.medeiros1702@gmail.com'
+});
+
 function podeTestarNotebookLM(user) {
   return user?.emailVerified === true && PERFIS_NOTEBOOKLM.has(user.uid);
+}
+
+function podeUsarOpenBotRedacoes(user) {
+  if (!user || user.emailVerified !== true) return false;
+  const emailAutorizado = PERFIS_OPENBOT_REDACOES[user.uid];
+  return !!emailAutorizado && String(user.email || '').trim().toLowerCase() === emailAutorizado;
 }
 
 async function logout(opcoesLogout) {
@@ -1615,13 +1626,95 @@ async function salvarRedacao(input){
   if(usuario!==user)throw new Error('A conta mudou. A redação foi salva na conta anterior.');return clean;
 }
 
+async function lerRedacaoPorId(essayId){
+  const user=usuarioQuestoesIA();
+  if(!/^[a-zA-Z0-9_-]{1,100}$/.test(String(essayId||'')))throw new Error('Identificador de redação inválido.');
+  const snap=await getDoc(doc(db,'users',user.uid,'essays',essayId));
+  if(usuario!==user)throw new Error('A conta mudou. Abra a aba novamente.');
+  if(!snap.exists())return null;
+  const raw=JSON.parse(snap.data().conteudo);
+  raw.id=snap.id;
+  return window.Redacoes.documento(raw);
+}
+async function sha256Hex(texto){
+  const data=new TextEncoder().encode(String(texto||''));
+  const buf=await crypto.subtle.digest('SHA-256',data);
+  return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+async function enviarRedacaoOpenBot(input){
+  const user=usuarioQuestoesIA();
+  if(!podeUsarOpenBotRedacoes(user))throw new Error('A correção automática via OpenBot está disponível apenas para as contas autorizadas.');
+  const cleanCheck=window.Redacoes.preparar(input,true);
+  const base=input&&input.avaliacao
+    ? {...cleanCheck,id:'',avaliacao:null,criadoEm:'',atualizadoEm:'',corrigidaEm:'',excluidoEm:'',corretor:'',openbotRequestId:''}
+    : {...input,...cleanCheck,excluidoEm:''};
+  const saved=await salvarRedacao(base);
+  if(usuario!==user)throw new Error('A conta mudou. A redação foi salva na conta anterior.');
+  const contentHash=await sha256Hex(window.Redacoes.canonico(saved));
+  const jobRef=doc(db,'users',user.uid,'essayCorrectionJobs',saved.id);
+  const existingSnap=await getDoc(jobRef);
+  if(usuario!==user)throw new Error('A conta mudou. Abra a aba novamente.');
+  const existing=existingSnap.exists()?(existingSnap.data()||{}):null;
+  if(existing&&(existing.status==='queued'||existing.status==='processing')){
+    return {essay:saved,job:existing,duplicated:true};
+  }
+  if(existing&&existing.status==='completed'&&existing.contentHash===contentHash){
+    return {essay:saved,job:existing,duplicated:true};
+  }
+  if(existing&&existing.status!=='failed'){
+    throw new Error('Esta redação já possui um envio registrado. Crie uma nova versão para corrigir novamente.');
+  }
+  const attempt=existing?(parseInt(existing.attempt,10)||1)+1:1;
+  if(attempt>10)throw new Error('Limite de reenvios atingido para esta redação. Crie uma nova versão para tentar novamente.');
+  const now=new Date().toISOString();
+  const job={
+    essayId:saved.id,
+    requestId:'req-'+crypto.randomUUID().replace(/[^a-zA-Z0-9_-]/g,''),
+    contentHash,
+    tema:saved.tema,
+    status:'queued',
+    provider:'openbot',
+    agent:'papiro',
+    attempt,
+    requestedAt:now,
+    updatedAt:now,
+    errorMessage:''
+  };
+  await setDoc(jobRef,job);
+  if(usuario!==user)throw new Error('A conta mudou. Abra a aba novamente.');
+  return {essay:saved,job,duplicated:false};
+}
+async function listarFilaRedacoesOpenBot(){
+  const user=usuarioQuestoesIA();
+  if(!podeUsarOpenBotRedacoes(user))return {};
+  const snap=await getDocs(collection(db,'users',user.uid,'essayCorrectionJobs'));
+  if(usuario!==user)throw new Error('A conta mudou. Abra a aba novamente.');
+  const map={};
+  snap.forEach(item=>{map[item.id]={...(item.data()||{}),essayId:item.id};});
+  return map;
+}
+function observarFilaRedacoesOpenBot(onChange,onError){
+  const user=usuario||auth.currentUser;
+  if(!user||!podeUsarOpenBotRedacoes(user))return ()=>{};
+  const uid=user.uid;
+  return onSnapshot(collection(db,'users',uid,'essayCorrectionJobs'),(snap)=>{
+    if((usuario&&usuario.uid)!==uid)return;
+    const map={};
+    snap.forEach(item=>{map[item.id]={...(item.data()||{}),essayId:item.id};});
+    try{onChange(map);}catch(e){console.warn('Erro ao atualizar fila OpenBot:',e);}
+  },(err)=>{
+    if(onError)onError(err);
+  });
+}
+
 window.FirebaseSync = {
   iniciar, agendarEnvio, sincronizarAgora, login, logout, status, ativo, temEnvioPendente,
   autorizarNotebookGoogle,
   autorizarDriveGoogle,
   notebookLMPiloto: () => podeTestarNotebookLM(auth.currentUser),
+  podeUsarOpenBotRedacoes: () => podeUsarOpenBotRedacoes(usuario || auth.currentUser),
   carregarCatalogoGlobal, observarCatalogoGlobal, publicarCatalogoGlobal, enviarPedidoEdital,
-  carregarPedidosEdital, marcarPedidoAtendido, gerarFlashcardsIA, gerarQuestoesIA, explicarAlternativas, listarCadernosIA, salvarCadernoIA, excluirCadernoIA, statusIAPessoal, configurarIAPessoal, desativarGemini, configurarGroq, desativarGroq, configurarOpenRouter, desativarOpenRouter, iniciarOAuthOpenRouter, selecionarProvedorIA, corrigirRedacao, transcreverRedacao, listarRedacoes, salvarRedacao, registrarPush,
+  carregarPedidosEdital, marcarPedidoAtendido, gerarFlashcardsIA, gerarQuestoesIA, explicarAlternativas, listarCadernosIA, salvarCadernoIA, excluirCadernoIA, statusIAPessoal, configurarIAPessoal, desativarGemini, configurarGroq, desativarGroq, configurarOpenRouter, desativarOpenRouter, iniciarOAuthOpenRouter, selecionarProvedorIA, corrigirRedacao, transcreverRedacao, listarRedacoes, salvarRedacao, lerRedacaoPorId, enviarRedacaoOpenBot, listarFilaRedacoesOpenBot, observarFilaRedacoesOpenBot, registrarPush,
   desativarPushAtual, pushConfigurado,
   listarBackupsNuvem, lerBackupNuvem
 };
