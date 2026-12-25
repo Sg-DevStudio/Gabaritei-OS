@@ -12752,3 +12752,14 @@ html[data-tema=escuro] .retomar346{background:#1a1d26;color:#ecedf2;--ac:#95b2ff
 }
 @media(prefers-reduced-motion:reduce){.cadpdf .icon,.cadpdf .file{transition:none}}
 @media(max-width:640px){.mat-topic-main .cadpdf{margin-left:-2.5rem}}
+
+/* A lista acompanha a coluna do histórico quando há erros classificados. */
+@container(min-width:901px){
+ .sr343.sr343 .sim-columns:has(.mistakes) .result{align-self:stretch;display:flex;flex-direction:column}
+ .sr343 .sim-columns:has(.mistakes) .result>.rule.pad:last-child{display:flex;flex-direction:column;flex:1}
+ .sr343 .sim-columns:has(.mistakes) .sim-scroll:has(>:nth-child(5)){height:clamp(300px,46vh,440px);flex:auto;max-height:none}
+}
+#red-lista .item:has([data-red-editar]){cursor:pointer}
+#red-lista .item:has([data-red-editar]):is(:hover,:focus-within,.on){box-shadow:inset 3px 0 var(--caneta);background:color-mix(in srgb,var(--caneta) 8%,var(--papel-card))}
+#red-lista .item:has([data-red-editar]):active{background:color-mix(in srgb,var(--caneta) 16%,var(--papel-card))}
+#redacoes :is(#review,#red-editor,#red-biblioteca){scroll-margin-top:80px}

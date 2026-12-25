@@ -38,7 +38,7 @@ test('arquivos críticos de sincronização são publicados na mesma versão da 
 
 test('service worker mantém disponíveis offline o plano de exemplo e os ícones do manifesto', () => {
   [
-    './data/exemplo-trf3.json?v=20261225-caderno-v348',
+    './data/exemplo-trf3.json?v=20261225-resultados-v349',
     './assets/carreiras/logo-trf3.png',
     './assets/carreiras/capa-inss-tecnico.png',
     './assets/carreiras/capa-trf2-tjaa.svg',

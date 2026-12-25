@@ -176,6 +176,8 @@
         review.replaceChildren(root.querySelector('#red-parecer'));
         review.hidden = false;
         root.querySelector('#red-editor').hidden = true;
+        review.tabIndex = -1;
+        review.focus({preventScroll:true});
         review.scrollIntoView({block:'start'});
         return;
       }
@@ -279,7 +281,13 @@
       if (!ativo()) { if (s.refresh) s.refresh(); return; }
       const el = root.querySelector('#red-parecer'),
         r = s.redacao,
-        a = r && r.avaliacao;
+        original = r && r.avaliacao;
+      const a = original && {
+        ...original,
+        resumo: String(original.resumo || 'Resumo ausente.'),
+        criterios: Array.isArray(original.criterios) ? original.criterios.filter(Boolean) : [],
+        ajustes: Array.isArray(original.ajustes) ? original.ajustes.filter(Boolean) : []
+      };
       el.hidden = !a;
       if (!a) return;
       const palavras = R.palavras(r.texto);
@@ -331,7 +339,7 @@
               .join('')
           : '<p class="sub">Não foram apontados ajustes pontuais neste parecer.</p>') +
         '</div></div>') +
-        '<section class="exercise"><h3>Seu próximo treino</h3><p>' + esc(a.proximoTreino) + '</p></section>' +
+        '<section class="exercise"><h3>Seu próximo treino</h3><p>' + esc(a.proximoTreino || 'Nenhum treino registrado.') + '</p></section>' +
         '<details class="red-original-box"><summary>Conferir o original preservado</summary><p class="red-original">' + esc(r.texto) + '</p></details>' +
         '</div>' +
         '<div class="red-parecer-rodape rule">' +
@@ -428,16 +436,24 @@
           '</p></div>';
 
       root.querySelectorAll('[data-red-editar]').forEach((b) => {
+        const card = b.closest('article');
+        card.onclick = (event) => {
+          if (!event.target.closest('button, a') && window.getSelection()?.type !== 'Range') b.click();
+        };
         b.onclick = async () => {
           if (s.ocupado) return;
           if (s.sujo && !(await confirmar('Há alterações não salvas. Abrir outra redação sem guardá-las?', 'Abrir outra', 'Alterações não salvas'))) return;
-          if (atual !== s) return;
+          if (!ativo()) return;
           s.redacao = JSON.parse(JSON.stringify(s.lista.find((r) => r.id === b.dataset.redEditar)));
           s.sujo = false;
           preencher();
           biblioteca();
           if (s.redacao.avaliacao) abrirJanela('resultado');
-          else root.querySelector('#red-editor').scrollIntoView({ behavior: 'smooth', block: 'start' });
+          else {
+            const editor = root.querySelector('#red-editor');
+            editor.scrollIntoView({ block: 'start' });
+            form.elements.tema.focus({ preventScroll: true });
+          }
         };
       });
       root.querySelectorAll('[data-red-mutar]').forEach((b) => {

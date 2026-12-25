@@ -4919,11 +4919,10 @@
       <div class="start"><button class="soft" data-act="key" id="btn-novo-simulado"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11v7a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3h9M8 11l4 4L21 5"/></svg>Preencher gabarito</button>
       <button class="btn" data-act="newSim"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>Novo simulado</button></div></div>${banner}</section>`;
     const simuladosAtivos = doAtivo(state.simulados);
-    const semTipos = '<section class="panel mistakes"><h3>Erros predominantes</h3><p class="sub">Ainda não há erros classificados. Escolha o erro predominante de cada disciplina ao preencher o gabarito para ver a distribuição aqui.</p></section>';
     if (simuladosAtivos.length === 0) {
       html += '<div class="card"><div class="estado-vazio"><span class="bolha bolha-pendente"></span>' +
         '<strong>Nenhum simulado registrado</strong>Registre o resultado por disciplina e acompanhe sua evolução.</div></div>';
-      return html + rankingAcionavelHtml() + semTipos + '</div>';
+      return html + rankingAcionavelHtml() + '</div>';
     }
 
     const ordenados = [...simuladosAtivos].sort(function (a, b) { return b.data.localeCompare(a.data); });
@@ -4982,7 +4981,6 @@
 
     // Análise de erros: onde o aluno perde ponto + remediação dirigida.
     const ana = D.analisarErrosSimulados(simuladosAtivos);
-    if (!ana.totalClassificado) html += semTipos;
     if (ana.totalClassificado > 0) {
       const rem = D.remediacaoErro(ana.dominante);
       html += '<div class="panel mistakes"><h3>Erros predominantes</h3><p class="sub">Distribuição aproximada ponderada pelos erros de cada disciplina. O tipo predominante não classifica individualmente todos os erros.</p>';
@@ -14747,7 +14745,7 @@ onFilter(val,ord,n);
     opcoes = opcoes || {};
     if (modoDemo) { if (opcoes.aoConcluir) opcoes.aoConcluir(); return; }
     if (btn) btn.disabled = true;
-    fetch('data/exemplo-trf3.json?v=20261225-caderno-v348')
+    fetch('data/exemplo-trf3.json?v=20261225-resultados-v349')
       .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
       .then(function (json) {
         modoDemo = true;            // antes de adicionarPlano: salvar() vira no-op
