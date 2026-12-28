@@ -487,7 +487,7 @@
                 '<h3>' + esc(titulo) + '</h3>' +
                 (topico || tempoMeta ? '<p class="sub">' + esc([topico, tempoMeta].filter(Boolean).join(' · ')) + '</p>' : '') +
               '</div>' +
-              '<button type="button" class="modal-x" id="trilha-video-fechar" aria-label="Fechar vídeo">×</button>' +
+              '<button type="button" class="modal-x" id="trilha-video-fechar" aria-label="Fechar vídeo" title="Fechar"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>' +
             '</div>' +
             '<div class="caderno-video-frame-wrap">' +
               '<iframe class="caderno-video-frame" src="' + esc(embedUrl) + '" title="' + esc(titulo) + '" loading="eager" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>' +

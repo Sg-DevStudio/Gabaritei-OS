@@ -843,3 +843,45 @@ test('Modal Resolver questões renderiza player 16:9 sob demanda com link origin
   assert.match(cssSrc, /\.mat-q-video-stage\s*\{[\s\S]*?aspect-ratio:\s*16\s*\/\s*9;/);
   assert.match(cssSrc, /\.caderno \.caderno-acessos-divisoria\s*\{/);
 });
+
+
+test('Modal de vídeo direto usa estilo estudo-dialogo e botão de fechar circular com ícone SVG', () => {
+  const qiaSrc = fs.readFileSync(path.join(__dirname, '../js/questoes-ia-ui.js'), 'utf8');
+  const cssSrc = fs.readFileSync(path.join(__dirname, '../css/styles.css'), 'utf8');
+
+  assert.match(qiaSrc, /modalVideoDireto\.className\s*=\s*'estudo-dialogo mat-video-direto-modal'/);
+  assert.match(qiaSrc, /class="mat-modal-x" data-mat-vd-fechar aria-label="Fechar vídeo" title="Fechar"><svg viewBox="0 0 16 16"/);
+  assert.match(cssSrc, /\.mat-video-direto-modal \.mat-modal-head\s*\{[\s\S]*?display:\s*flex;/);
+  assert.match(cssSrc, /\.mat-video-direto-modal \.mat-modal-x\s*\{[\s\S]*?border-radius:\s*999px;[\s\S]*?background:\s*transparent;/);
+});
+
+test('Login com Google solicita escopo drive.file e notifica interface ao conectar sessão do Drive', () => {
+  const fbSrc = fs.readFileSync(path.join(__dirname, '../js/firebase-sync.js'), 'utf8');
+  const qiaSrc = fs.readFileSync(path.join(__dirname, '../js/questoes-ia-ui.js'), 'utf8');
+  assert.match(fbSrc, /const provider = new GoogleAuthProvider\(\);\s*provider\.addScope\('https:\/\/www\.googleapis\.com\/auth\/drive\.file'\);/);
+  assert.match(fbSrc, /async function conectarDrivePosLogin\(uid, token\)/);
+  assert.match(fbSrc, /conectarDrivePosLogin\(uid, token\);/);
+  assert.match(qiaSrc, /addEventListener\('gabaritei-drive-change'/);
+
+  const dados = new Map();
+  const eventos = [];
+  const storage = { getItem: k => dados.get(k) || null, setItem: (k, v) => dados.set(k, v), removeItem: k => dados.delete(k) };
+  const source = fs.readFileSync(path.join(__dirname, '../js/materiais-drive.js'), 'utf8');
+  const ctx = {
+    sessionStorage: storage,
+    CustomEvent: class CustomEvent { constructor(type, init) { this.type = type; this.detail = init?.detail; } },
+    dispatchEvent: ev => eventos.push(ev),
+  };
+  ctx.globalThis = ctx;
+  vm.runInNewContext(source, ctx);
+  const M2 = ctx.GabariteiMateriais;
+  M2.identificarUsuarioDrive('u-1');
+  M2.definirSessaoDrive('tok-1', 'pasta-1');
+  M2.identificarUsuarioDrive('u-1');
+  assert.equal(M2.driveConectado(), true);
+  assert.equal(M2.obterSessaoDrive().token, 'tok-1');
+  assert.ok(eventos.some(e => e.type === 'gabaritei-drive-change' && e.detail.conectado === true && e.detail.uid === 'u-1'));
+  M2.identificarUsuarioDrive('u-2');
+  assert.equal(M2.driveConectado(), false);
+  assert.ok(eventos.some(e => e.type === 'gabaritei-drive-change' && e.detail.conectado === false && e.detail.uid === 'u-2'));
+});

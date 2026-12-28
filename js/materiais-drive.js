@@ -805,6 +805,15 @@
   function driveConectado() {
     return !!driveTokenCache;
   }
+  function notificarSessaoDrive() {
+    try {
+      if (typeof global.dispatchEvent === 'function' && typeof global.CustomEvent === 'function') {
+        global.dispatchEvent(new global.CustomEvent('gabaritei-drive-change', {
+          detail: { uid: driveUsuario, conectado: !!driveTokenCache, pastaId: drivePastaIdCache },
+        }));
+      }
+    } catch (_) {}
+  }
   function definirSessaoDrive(token, pastaId) {
     driveTokenCache = token || '';
     if (pastaId !== undefined) drivePastaIdCache = pastaId || '';
@@ -812,9 +821,12 @@
       if (driveTokenCache && driveUsuario) sessionStorage.setItem(DRIVE_SESSAO, JSON.stringify({ uid: driveUsuario, token: driveTokenCache, pasta: drivePastaIdCache, ate: Date.now() + 45 * 60000 }));
       else sessionStorage.removeItem(DRIVE_SESSAO);
     } catch (_) { /* A conexão continua ativa nesta página. */ }
+    notificarSessaoDrive();
   }
   function identificarUsuarioDrive(uid) {
-    driveUsuario = uid || '';
+    const proximo = uid || '';
+    if (proximo && proximo === driveUsuario && driveTokenCache) return;
+    driveUsuario = proximo;
     driveTokenCache = ''; drivePastaIdCache = '';
     try {
       const sessao = JSON.parse(sessionStorage.getItem(DRIVE_SESSAO) || 'null');
@@ -822,6 +834,7 @@
         driveTokenCache = sessao.token || ''; drivePastaIdCache = sessao.pasta || '';
       } else sessionStorage.removeItem(DRIVE_SESSAO);
     } catch (_) { /* Sem persistência, será necessário reconectar. */ }
+    notificarSessaoDrive();
   }
   function obterSessaoDrive() {
     return { token: driveTokenCache, pastaId: drivePastaIdCache };

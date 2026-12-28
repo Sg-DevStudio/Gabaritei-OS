@@ -39,7 +39,7 @@ function loadFirebaseSync(initial, remote, options = {}) {
     setTimeout: (fn, delay) => { timers.set(++timerId, { fn, delay }); return timerId; },
     clearTimeout: id => timers.delete(id), setInterval: () => 1,
     initializeApp: () => ({}), getAuth: () => ({}), getFirestore: () => ({}),
-    getFunctions: () => ({}), GoogleAuthProvider: function () {},
+    getFunctions: () => ({}), GoogleAuthProvider: function () { this.scopes = []; this.addScope = sc => this.scopes.push(sc); },
     doc: (_db, ...segments) => segments.join('/'), collection: () => ({}),
     serverTimestamp: () => new Date(),
     getDoc: async ref => {

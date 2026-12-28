@@ -341,6 +341,13 @@
     }
     if (driveBtn) driveBtn.onclick = conectarDriveCalmo;
     if (driveAvisoCta) driveAvisoCta.onclick = conectarDriveCalmo;
+    if (window.__qiaDriveChangeHandler) window.removeEventListener('gabaritei-drive-change', window.__qiaDriveChangeHandler);
+    window.__qiaDriveChangeHandler = () => {
+      if (!document.body.contains(root)) return;
+      atualizarPillDrive();
+      if (M && M.driveConectado() && typeof s.retomarPdfs === 'function') s.retomarPdfs().catch(() => {});
+    };
+    window.addEventListener('gabaritei-drive-change', window.__qiaDriveChangeHandler);
     atualizarPillDrive();
 
     const planos = ctx.planos ? ctx.planos() : [];
@@ -743,9 +750,13 @@
     if (!modalVideoDireto) {
       modalVideoDireto = document.createElement('dialog');
       modalVideoDireto.id = 'qia-modal-video-direto';
-      modalVideoDireto.className = 'mat-modal mat-video-direto-modal';
+      modalVideoDireto.className = 'estudo-dialogo mat-video-direto-modal';
+      modalVideoDireto.setAttribute('aria-labelledby', 'mat-vd-titulo');
       modalVideoDireto.innerHTML =
-        '<div class="mat-modal-head"><div><small data-mat-vd-disc></small><h3 data-mat-vd-titulo></h3></div><button type="button" class="mat-modal-x" data-mat-vd-fechar aria-label="Fechar">×</button></div>' +
+        '<div class="mat-modal-head">' +
+          '<div class="mat-video-direto-head-info"><small data-mat-vd-disc></small><h3 id="mat-vd-titulo" data-mat-vd-titulo></h3></div>' +
+          '<button type="button" class="mat-modal-x" data-mat-vd-fechar aria-label="Fechar vídeo" title="Fechar"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>' +
+        '</div>' +
         '<div class="mat-video-direto-body"><div class="mat-q-video-stage" data-mat-vd-stage></div><div class="mat-video-direto-foot"><small data-mat-vd-meta></small><a class="botao-mini botao-secundario" data-mat-vd-origem target="_blank" rel="noopener noreferrer">Abrir no YouTube ↗</a></div></div>';
       root.appendChild(modalVideoDireto);
       modalVideoDireto.querySelector('[data-mat-vd-fechar]').onclick = () => modalVideoDireto.close();

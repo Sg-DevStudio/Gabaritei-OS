@@ -66,6 +66,7 @@ const db = getFirestore(app);
 // Região fixa, igual à definida na Cloud Function (setGlobalOptions).
 const functions = getFunctions(app, 'us-central1');
 const provider = new GoogleAuthProvider();
+provider.addScope('https://www.googleapis.com/auth/drive.file');
 const refCatalogo = doc(db, 'public', 'catalogo');
 const pedidosCollection = collection(db, 'pedidosEdital');
 
@@ -1105,9 +1106,32 @@ function sincronizarAgora(opcoesSync) {
   return reconciliarComRemoto(!(opcoesSync && opcoesSync.silencioso === false));
 }
 
-function login() {
+async function conectarDrivePosLogin(uid, token) {
+  const M = window.GabariteiMateriais;
+  if (!uid || !token || !M || typeof M.criarClienteDrive !== 'function') return false;
+  try {
+    const cliente = M.criarClienteDrive(token);
+    const pastaId = await cliente.garantirPasta();
+    if (auth.currentUser?.uid !== uid) return false;
+    M.identificarUsuarioDrive(uid);
+    M.definirSessaoDrive(token, pastaId);
+    return true;
+  } catch (_) {
+    // Se o usuário desmarcou o acesso ao Drive no consentimento do Google ou está sem rede,
+    // o login principal continua normalmente e o Drive segue opcional.
+    return false;
+  }
+}
+
+async function login() {
   definirStatus('entrando', 'Abrindo login do Google');
-  return signInWithPopup(auth, provider);
+  const resultado = await signInWithPopup(auth, provider);
+  const uid = resultado?.user?.uid || auth.currentUser?.uid || '';
+  const token = GoogleAuthProvider.credentialFromResult(resultado)?.accessToken || '';
+  if (uid && token) {
+    conectarDrivePosLogin(uid, token);
+  }
+  return resultado;
 }
 
 async function autorizarNotebookGoogle() {
